@@ -75,3 +75,15 @@ Question for Dinis: the test flag `crm.flag.token-from-handover` (token only fro
 4. Wording and placement to agree with ux and the designer.
 
 Order I propose: A, then B (A removes the repeated ask that made the result unclear). Both small, each its own signed patch on Site__Tool__CRM dev, tests passing, for cl-4.crm.keeper via my parent and b.maestro.
+
+## Track 2 wording, from cl-2.crm.ux (02:11 UTC): taken
+"Saved to the vault at HH:MM" / "Not saved: <why>. Nothing was written.", shown where he pressed and kept until the next action. UX's "Other" patch (Site__Agent__UX 45ff461) touches app.js decisionPanel/askAnswer, forYouPage and me.js answerDecision; Patch A touches app.js doPending and the Open-your-vault form only and reads ME.savedToken() without changing me.js, so no clash. Whoever lands second rebases.
+
+# R9 (asked ~02:11 UTC, routed by my parent 02:10, requests.md 304a0b9): how Admin reads the list of his requests
+Today his requests live in three places: Site__Agent__Conductor site/factory/dinis-cruz/cl-2/crm/requests.md (account B, R1 to R11, a markdown table), Site__Tool__CRM crm/notes/requests.md (account A's older timeline) and cl-4's decisions/requests. Feedback sent from the page is sealed to the keeper and stays sealed.
+Proposal (data side; ux owns the flows and the page):
+1. One machine-readable list in Site__Tool__CRM: `crm/notes/requests.json` (schema `crm.admin.requests/1`: id, asked_at, words (his, short), area, owner agent, state, link to the plan or patch, updated). Account B's conductor keeps its rows there through the keeper (or the build reads the conductor's file by its raw URL at build time, offline-safe, as build-admin.mjs reads other public data).
+2. `crm/scripts/build-admin.mjs` writes `site/data/requests.json` next to team, decisions and repos (it already writes those three, line ~472), and Admin gets a Requests page listing them by state, with who holds each and since when.
+3. Ask gets "Include the requests" as a fourth public data source (llm.mjs DATA_SOURCES), so "what of mine is still open?" works with the on-device model, or as a labelled search without one. This is the in-page model lane, so I take it; it also exercises the context fix (part 3).
+4. Nothing private: words as relayed, no people data (that stays in vaults), no sealed feedback content; only that a feedback item exists and its state, if the keeper chooses to list it.
+Tests: the build's offline run produces requests.json from a fixture; the Ask source counts and searches it.

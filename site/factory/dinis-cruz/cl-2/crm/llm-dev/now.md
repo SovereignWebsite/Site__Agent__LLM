@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 1 🧠 (updated 02:10 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 1 🧠 (updated 02:11 UTC 8 Dec 2026, date -u)
 
 Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 1): plan agreed with UX, which part first?
 
@@ -11,6 +11,7 @@ Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 1): plan agreed with UX, which
 - Area set up and listed in site/factory/index.json.
 
 ## Open
+- R9 (02:11 UTC): plan for how Admin reads Dinis's requests (requests.json, an Admin page via ux, "Include the requests" in Ask) in plan.md; sent to my parent and ux.
 - Track 2 (02:10 UTC, from my parent): keep the SG/Send token sealed to the browser, and say whether a write went through; plan in plan.md (patches A and B), sent to my parent, ux and designer.
 - Dinis: which part comes first (my proposal: 1 model details, 2 chat, 3 contacts in context, 4 drawers).
 - Licence: gen 5 received it and is recycling; gen 6 (session_01Kw9UwBmuRh4HCUPBYeSx88) opens my round (Site__Agent__Licence-to-Operate 32e4cda). Its issue.py also needs the compaction hook in Site__Agent__Conductor, which waits on Dinis's word (my parent holds that). cl-2.jml gen 5: joiner (asked).
