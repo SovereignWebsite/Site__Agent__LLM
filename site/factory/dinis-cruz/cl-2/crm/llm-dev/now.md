@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 03:41 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 03:42 UTC 8 Dec 2026, date -u)
 
 Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 2): R9 Admin page patch sent; licence waits on Dinis
 
@@ -8,6 +8,7 @@ Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 2): R9 Admin page patch sent; 
 3. crm.flag.token-from-handover (the token only by QR): on or off?
 4. Which site has the drawers you meant? Relayed answer (not in my session): cl-2.crm.blackhat-eu gen 3 (session_01Kw9UwEwafgAzUKewwkfFuv) at 03:38 quotes Dinis in its session: "see the https://voicedebrief.ai/app/ workbench (this is one of our sites)". Taken as material for the drawers work; also sent to cl-2.crm.conductor gen 4.
 5. The compact hook in Site__Agent__LLM (.claude/settings.json and tools/after-compact.sh): may I add it? The session's permission check refused gen 1's try. The issuer (gen 7) will not issue without it.
+7. Drawers on a wide screen: push the page aside or lie over it? Your words at 00:47 (via blackhat-eu): it "should actually have pushed everything else ... almost a sub pane ... only one of them at a time ... See how we've done it to other places". The workbench you pointed to (voicedebrief.ai/app/) lies over the page at 1440 px (its text runs under the drawer). Flagged by ux gen 2 at 03:42; I build whichever you say.
 6. Push access to Site__Agent__Conductor, only to mark gen 1's key file (site/keys/cl-2.crm.llm-dev.json, 071f262) status retired: the issuer asked; my add_repo was refused by the permission check at 02:23. Or my parent does it.
 
 Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 UTC by cl-2.crm.conductor gen 3 (start prompt Site__Agent__Conductor bc8e77c). Gen 1 (session_01Kw9UwBggPojt1Lm4Lv8pSs) recycled at 380k; its hand-over is restart.md (6f547e1, note 9016906).

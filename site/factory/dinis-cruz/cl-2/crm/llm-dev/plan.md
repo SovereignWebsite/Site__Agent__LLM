@@ -92,7 +92,7 @@ Tests: the build's offline run produces requests.json from a fixture; the Ask so
 Source: Dinis in cl-2.crm.blackhat-eu gen 3's session, relayed verbatim by it and by cl-2.crm.conductor gen 4 at 03:38: "see the https://voicedebrief.ai/app/ workbench (this is one of our sites)". Read by me in Chromium at 1440 px (v0.1.33).
 What it does, and what I take for the CRM:
 1. Tabs on the right edge, vertical, always visible: flow, chat, debug. The CRM: Ask and Feedback as two such tabs (icon + word), beside the designer's icon bar (patch E). Each tab is a button with aria-expanded (patch E's rule: never textContent).
-2. A tab opens a full-height drawer from the right, over the page (the page is not pushed). Chat opens at about 460 px, the workflow drawer at about 420 px.
+2. A tab opens a full-height drawer from the right, over the page (the page is not pushed: its text runs under the drawer). Chat opens at about 460 px, the workflow drawer at about 420 px. Open for Dinis (ux gen 2, 03:42): his 00:47 words asked for a drawer that pushes the page aside, "almost a sub pane"; push or overlay at wide widths is his call, not ours.
 3. One open at a time: opening flow closed chat. Same for Ask and Feedback.
 4. Resizable: a grip on the drawer's left edge (cursor ew-resize); dragging it widened chat from 461 to 662 px. The CRM: the same grip, also keyboard-operable (a separator with arrow keys), width kept per drawer in the browser only.
 5. Drawer head: its name, a status in words ("nothing spent yet"), "new chat", close (x). The CRM's Ask: "Ask" + the model in words (part 1, model details) + new chat + close.
