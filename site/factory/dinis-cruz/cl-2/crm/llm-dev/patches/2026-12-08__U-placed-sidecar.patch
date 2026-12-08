@@ -1,0 +1,110 @@
+From f923abc6ac4ac07bcc7c009b23d63b8790da2549 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 22:17:40 +0000
+Subject: [PATCH] crm: "draft made" read from a placement sidecar; frame
+ refusal words (on T)
+
+- cl-2.crm.gmail and cl-2.crm.outreach gen 2 (22:15 UTC): a placed field inside
+  drafts/<id>.json would void its sign-off (the approval hashes the draft). Both
+  proposed a sidecar instead; the model now reads drafts/<id>.placed.json
+  { v: 1, draft_id, where: gmail | linkedin | other, at, by, draft_sha256?,
+  ref? } as v.placements (present only when a vault has any, so /api/v1's frozen
+  readVault answers do not change), keeps it out of drafts and the outbox, and
+  pathSteps takes "draft made" from it (or a send). The draft_sha256 check
+  against the draft as placed is not built yet.
+- cl-2.crm.ux gen 4: the frame's refusal reads "Experiments run here only when
+  the CRM tool opens this page in its sealed frame. Open Admin, Experiments in
+  the CRM tool."
+411 tests pass; tools/check.sh passes.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd
+---
+ crm/model/crm.mjs                | 16 +++++++++++-----
+ crm/site/experiments/frame.js    |  2 +-
+ crm/tests/experiments.test.mjs   |  2 +-
+ crm/tests/path-priority.test.mjs |  3 ++-
+ 4 files changed, 15 insertions(+), 8 deletions(-)
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 7f7eda1..9e0c568 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -198,9 +198,13 @@ export function readVault(files, { vault_id = null } = {}) {
+     people_in_both: ppl.both,
+     // drafts/: the twin's own drafts (any shape but v:1), the outbox drafts (v:1, the signed-batch format agreed with
+     // mail.dev.a and a.mail.conductor, 24 Nov 2026) and their sign-offs (drafts/<id>.approved.json); sent/: what the cell sent.
+-    drafts: Object.keys(files).filter((p) => p.startsWith('drafts/') && p.endsWith('.json') && !p.endsWith('.approved.json')).sort().map((p) => json(files[p])).filter((d) => d.v !== 1),
+-    outbox: Object.keys(files).filter((p) => /^drafts\/[^/]+\.json$/.test(p) && !p.endsWith('.approved.json')).sort().map((p) => json(files[p])).filter((d) => d.v === 1),
++    drafts: Object.keys(files).filter((p) => p.startsWith('drafts/') && p.endsWith('.json') && !p.endsWith('.approved.json') && !p.endsWith('.placed.json')).sort().map((p) => json(files[p])).filter((d) => d.v !== 1),
++    outbox: Object.keys(files).filter((p) => /^drafts\/[^/]+\.json$/.test(p) && !p.endsWith('.approved.json') && !p.endsWith('.placed.json')).sort().map((p) => json(files[p])).filter((d) => d.v === 1),
+     approvals: Object.keys(files).filter((p) => /^drafts\/[^/]+\.approved\.json$/.test(p)).sort().map((p) => json(files[p])),
++    // Where an approved draft was placed to be sent (drafts/<id>.placed.json, a sidecar like the sign-off, so the signed draft
++    // never changes; agreed by cl-2.crm.gmail and outreach gen 2, 8 Dec 2026).
++    // Only when there are any, so /api/v1's frozen readVault answers stay the same for vaults without them.
++    ...(Object.keys(files).some((p) => /^drafts\/[^/]+\.placed\.json$/.test(p)) ? { placements: Object.keys(files).filter((p) => /^drafts\/[^/]+\.placed\.json$/.test(p)).sort().map((p) => json(files[p])) } : {}),
+     sent: under(files, 'sent/'),
+     threads: under(files, 'mail/threads/'),
+     messages,
+@@ -3229,8 +3233,9 @@ export const PATH_STEPS = [
+   { id: 'sale', label: 'Sale' },
+ ];
+ const firstAt = (xs) => xs.filter(Boolean).map((t) => String(t)).filter((t) => !Number.isNaN(Date.parse(t))).sort((a, b) => Date.parse(a) - Date.parse(b))[0] || null;
+-// Draft made: an approved draft placed where it is sent. The outbox draft's placed: { where: 'gmail' | 'linkedin' | 'other',
+-// at, ref? } is the field proposed for this (cl-2.crm.gmail and outreach to agree); a send also proves it.
++// Draft made: an approved draft placed where it is sent: its sidecar drafts/<id>.placed.json { v: 1, draft_id, where:
++// 'gmail' | 'linkedin' | 'other', at, by, draft_sha256?, ref? } (cl-2.crm.gmail and outreach gen 2: a field inside the draft
++// would void its sign-off, which hashes the draft); a send also proves it.
+ export function pathSteps(v, id) {
+   const p = v.people.find((x) => x.id === id);
+   const done = (at) => ({ done: !!at, at: at || null });
+@@ -3247,7 +3252,8 @@ export function pathSteps(v, id) {
+     ...(v.actions || []).filter((a) => a.person === id && a.direction === 'in').map((a) => a.at)].filter(Boolean);
+   const sent = outs[0] || null;
+   const reply = sent ? firstAt(ins.filter((t) => Date.parse(t) > Date.parse(sent))) : null;
+-  const placed = firstAt(mine.filter((o) => o.approved).map((o) => o.draft.placed?.at || o.sent?.sent_at));
++  const placedAt = (d) => (v.placements || []).filter((x) => x?.draft_id === d.id).map((x) => x.at);
++  const placed = firstAt(mine.filter((o) => o.approved).flatMap((o) => [...placedAt(o.draft), o.sent?.sent_at]));
+   const fuDrafted = sent ? firstAt(approvedAt.filter((t) => Date.parse(t) > Date.parse(reply || sent))) : null;
+   const lead = (v.leads || []).find((l) => l.org === p.org);
+   const at = {
+diff --git a/crm/site/experiments/frame.js b/crm/site/experiments/frame.js
+index 4fe1fc8..f68dd39 100644
+--- a/crm/site/experiments/frame.js
++++ b/crm/site/experiments/frame.js
+@@ -27,4 +27,4 @@ port.onmessage = async (ev) => {
+ // R28 / L-1 (cl-2.crm.security gen 2): run nothing unless this frame really is sandboxed (an opaque origin) and framed.
+ // A page that frames this file without the sandbox would otherwise get a port and run code on the CRM's own origin.
+ if (self.origin === 'null' && parent !== self) parent.postMessage({ channel: 'crm-exp', kind: 'hello', nonce }, '*', [ch.port2]);
+-else root.textContent = 'This page runs experiments only inside the CRM tool, sealed off from it.';
++else root.textContent = 'Experiments run here only when the CRM tool opens this page in its sealed frame. Open Admin, Experiments in the CRM tool.';
+diff --git a/crm/tests/experiments.test.mjs b/crm/tests/experiments.test.mjs
+index 1b14d72..f37b3f5 100644
+--- a/crm/tests/experiments.test.mjs
++++ b/crm/tests/experiments.test.mjs
+@@ -132,7 +132,7 @@ test('L-1: the frame sends no hello unless its origin is opaque and it is framed
+   assert.equal((await runFrame({ origin: 'null' })).sent.length, 1, 'sandboxed and framed: one hello');
+   for (const o of [{ origin: 'https://crm.tool.sovereignweb.site' }, { origin: 'http://localhost:8766' }, { origin: 'null', framed: false }]) {
+     const r = await runFrame(o);
+-    assert.equal(r.sent.length, 0, JSON.stringify(o)); assert.match(r.text, /only inside the CRM tool/);
++    assert.equal(r.sent.length, 0, JSON.stringify(o)); assert.match(r.text, /^Experiments run here only when the CRM tool opens this page in its sealed frame\./);
+   }
+ });
+ 
+diff --git a/crm/tests/path-priority.test.mjs b/crm/tests/path-priority.test.mjs
+index b07a5ab..85e303d 100644
+--- a/crm/tests/path-priority.test.mjs
++++ b/crm/tests/path-priority.test.mjs
+@@ -38,7 +38,8 @@ test('each step is ticked only from data, with the date it first held; the rest
+   f['drafts/d1.approved.json'] = j({ draft_id: 'd1', signed_at: '2026-12-02T10:00:00Z' });
+   assert.equal(steps(f)['message-defined'], '2026-12-02T10:00:00Z');
+   assert.equal(steps(f)['draft-made'], 'not yet', 'approved but not placed');
+-  f['drafts/d1.json'] = j({ v: 1, id: 'd1', crm: { org: 'acme', person: 'p1' }, subject: 'Hello', created_at: '2026-12-02T09:00:00Z', placed: { where: 'gmail', at: '2026-12-02T11:00:00Z' } });
++  f['drafts/d1.placed.json'] = j({ v: 1, draft_id: 'd1', where: 'gmail', at: '2026-12-02T11:00:00Z', by: 'cl-2.crm.gmail', ref: { gmail_draft_id: 'r-made-up' } });
++  { const v = CRM.readVault(f); assert.equal(v.outbox.length, 1, 'the sidecar is not a draft'); assert.equal(v.placements.length, 1); }
+   f['crm/actions/a1.json'] = j({ schema: 'crm.action/1', id: 'a1', org: 'acme', person: 'p1', kind: 'email', direction: 'out', at: '2026-12-03T09:00:00Z', by: 'dinis', summary: 'sent', logged_at: '2026-12-03T09:05:00Z' });
+   f['crm/actions/a2.json'] = j({ schema: 'crm.action/1', id: 'a2', org: 'acme', person: 'p1', kind: 'email', direction: 'in', at: '2026-12-04T09:00:00Z', by: 'dinis', summary: 'reply', logged_at: '2026-12-04T09:05:00Z' });
+   f['drafts/d2.json'] = j({ v: 1, id: 'd2', crm: { org: 'acme', person: 'p1' }, subject: 'Re', created_at: '2026-12-05T09:00:00Z' });
+-- 
+2.43.0
+
