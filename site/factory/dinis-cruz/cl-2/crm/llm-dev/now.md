@@ -18,7 +18,7 @@ Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 1): plan agreed with UX, which
 - Dinis's exact words received (01:02 UTC, plan.md): part 3 is a bug in "Include the team", not a contacts feature; order now proposed 3, 1, 2, 4.
 
 ## Cost
-Cost line (01:03 UTC, get_session): context_usage.used_tokens 0 reported of 1,000,000; no cost figure reported; pushes today 11 (this one included); paid tools none; in-page model on the device, cost 0. An off-device model provider would be a paid run, quoted to Dinis first.
+Cost line (02:11 UTC, get_session): context 292,738 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 9.24 as reported by get_session; paid tools none; in-page model on the device, cost 0.
 
 ## Joiner (cl-2.jml gen 5, Site__Agent__JML 808206e): conditions, none blocking
 - J1 times: fixed here (01:00 UTC); c9e90e6 had 01:10 written ahead of the clock (00:58 real). From now every time comes from date -u in the same call.

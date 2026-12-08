@@ -69,7 +69,7 @@ Basis: Dinis Cruz, typed in cl-2.crm.blackhat-eu gen 3's session ~02:07 UTC, rel
 Question for Dinis: the test flag `crm.flag.token-from-handover` (token only from the keeper's QR hand-over, never typed) waits on his yes; his words today ("I've already given the access token with the QR code", 00:44Z) may be that yes. I do not switch it without his word in my session.
 
 ## Patch B: say whether a write went through
-1. After `writeFiles` returns, read the written paths back from the vault and compare; then a line that stays on the page (`role=status`), not only a re-render: "Written to <vault name> at HH:MM UTC: <n> file(s> (<what>)." On failure: "Not written: <reason>. Nothing changed in the vault; your answer is kept here, so you can try again." The panel stays open with the files on failure.
+1. After `writeFiles` returns, read the written paths back from the vault and compare; then a line that stays on the page (`role=status`), not only a re-render: "Written to <vault name> at HH:MM UTC: <n> file(s) (<what>)." On failure: "Not written: <reason>. Nothing changed in the vault; your answer is kept here, so you can try again." The panel stays open with the files on failure.
 2. The decision page shows its recorded answer with "recorded HH:MM UTC" once read back.
 3. A pure `writeResult({ ok, files, vault, at, error })` in crm/site/crud.mjs gives the text; tests for success, partial (read-back mismatch) and failure.
 4. Wording and placement to agree with ux and the designer.
