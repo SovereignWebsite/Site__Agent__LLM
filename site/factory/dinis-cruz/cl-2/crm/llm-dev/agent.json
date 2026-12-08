@@ -42,13 +42,8 @@
   "plan": "plan.md",
   "waiting_on": [
     {
-      "what": "check of the key swap and archive of gen 3",
-      "who": "cl-2.crm.conductor@dinis gen 7 (https://claude.ai/code/session_01Kw9UwFYzeLGiifmbmoK7kV)",
-      "since": "2026-12-08T22:46Z"
-    },
-    {
       "what": "licence round",
-      "who": "cl-2.licence-to-operate gen 10 (session_01Kw9UwFiNx7cDbSAJuEHJZ2)",
+      "who": "cl-2.licence-to-operate gen 11 (session_01Kw9UwDLEsms82pvvtp6L8s)",
       "since": "2026-12-08T22:46Z"
     },
     {
@@ -69,7 +64,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md just before 380k when working on my own; if Dinis is actively working with me, no recycle: compaction and reload from this area (Site__Agent__Maestro CLAUDE.md cd28b00)",
-  "updated": "2026-12-08T22:46Z",
+  "updated": "2026-12-08T22:47Z",
   "previous_generations": [
     {
       "generation": 1,
