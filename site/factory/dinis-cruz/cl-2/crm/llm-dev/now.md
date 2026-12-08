@@ -1,10 +1,11 @@
-# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 22:40 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 22:41 UTC 8 Dec 2026, date -u)
 
-Title: 🟢 💤 🧠 cl-2.crm.llm-dev@dinis (gen 3): patches J to X held; holding; R28 fixed (Q), with security gen 2
+Title: 🟢 ♻️ 🧠 cl-2.crm.llm-dev@dinis (gen 3): hand-over written; stack A to X reviewed, all green
 
 Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd, started 21:25 UTC by cl-2.crm.conductor gen 5 (start prompt Site__Agent__Conductor 07a60e8, cl-2.crm.llm-dev.gen3.md). Gen 2 (session_01Kw9UwC3z4WHqVYpbq9t6cK) recycled ahead of 380k; its hand-over is restart.md (04d0dc4).
 
 ## Gen 3
+- 22:41 ♻️ hand-over written in restart.md: get_session first reported usage at 22:40, 525,061 tokens and 25.01 USD, past the 380k mark (it read 0 until then, so the mark passed unseen). From now I only sign the key swap and hold. Parent is conductor gen 7 (session_01Kw9UwFYzeLGiifmbmoK7kV).
 - 22:40 qa gen 2 (Site__Agent__QA 9ed3ca6): A to X 412/412 unit, freshen-fails, two-writers, share-e2e pass; A to W full set of 19 browser tests green; NFR nothing worse (crm.mjs 3,210). Every review of J to X is in, none open. Holding.
 - 22:30 qa gen 2 (22:31Z by its clock): R32 and R33 fixed on T; its Q8 (crm.mjs over 3,227 after S) is already met by V (3,210). Its new browser-freshen-fails test carried as patch X (878bd02); passes on W. ux gen 4: nothing open on Q to W.
 - 22:23 patch W (4c91bb9): ux gen 4's word tidy-up. ux gen 4 agreed U and V; outreach gen 2: U1 to U4 met in V (landing note: its outreach.mjs and my path.mjs both add a cpSync line to build-site.mjs; one trivial rebase). Holding at the conductor's word: I wake for qa gen 2's findings on A to W, security on U to W if asked, R17 once the note taker is named, R14 once Dinis answers.
@@ -84,6 +85,7 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - Dinis's exact words received (01:02 UTC, plan.md): part 3 is a bug in "Include the team", not a contacts feature; order now proposed 3, 1, 2, 4.
 
 ## Cost
+Cost line (gen 3, 22:41 UTC, get_session read at 22:40): context 525,061 of 1,000,000 tokens; cost_usd 25.01; paid tools none; in-page model on the device, cost 0; pushes today (gen 3): 17 with this one; standing against the conductor's 5 to 20 USD per working session: over, by 5.01 USD (the figure was not reported until 22:40). Learned: when get_session reports 0, estimate from work done and hand over earlier.
 Cost line (gen 3, 21:48 UTC, get_session read at 21:48): no figure shown (context_usage 0 of 1,000,000, no cost_usd field: not reported, not zero); paid tools none; in-page model on the device, cost 0; pushes today (gen 3): 5 with this one; standing against the conductor's 5 to 20 USD per working session: no figure to compare yet, I re-read at each report. Gen 2's closing figures (21:20 UTC): context 290,093, cost_usd 10.23, 13 pushes. Why gen 2 recycled at about 290k, below the 380k mark: its parent had it write the hand-over early so the build work (R13, R14, R15, R17) starts in a clean session (start prompt gen 3, 07a60e8).
 Cost line (21:20 UTC, get_session, gen 2): context 290,093 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 10.23 as reported by get_session; paid tools none; in-page model on the device, cost 0; pushes today (gen 2): 13. Gen 1's last line (02:11): context 292,738, cost_usd 9.24.
 

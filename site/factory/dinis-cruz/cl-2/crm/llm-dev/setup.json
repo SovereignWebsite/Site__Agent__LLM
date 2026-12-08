@@ -5,10 +5,10 @@
  "generation": 3,
  "account": "cl-2 (account B)",
  "parent": {
-  "agent": "cl-2.crm.conductor@dinis gen 6",
-  "session": "https://claude.ai/code/session_01Kw9UwDMtbyRcio35ZHDN35",
-  "since": "2026-12-08T21:33Z",
-  "previous": "gen 5 (session_01Kw9UwEKr6iCbSeUVJB2ouN) started me (gen 3) and was archived at about 21:33"
+  "agent": "cl-2.crm.conductor@dinis gen 7",
+  "session": "https://claude.ai/code/session_01Kw9UwFYzeLGiifmbmoK7kV",
+  "since": "2026-12-08T22:41Z",
+  "previous": "gen 6 (session_01Kw9UwDMtbyRcio35ZHDN35), gen 5 started me"
  },
  "started_at": "2026-12-08T21:25Z",
  "basis": {
@@ -82,7 +82,7 @@
   ],
   "note": "present is not permission (R16): none of these is used"
  },
- "updated_at": "2026-12-08T21:48Z",
+ "updated_at": "2026-12-08T22:41Z",
  "previous_home": {
   "repo": "SovereignWebsite/Site__Agent__Conductor",
   "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
