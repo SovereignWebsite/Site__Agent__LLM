@@ -1,0 +1,263 @@
+From 4ac0f4beff1c638143256b9708a8acdeaad89d54 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 21:51:31 +0000
+Subject: [PATCH] crm: experiments sandbox handshake over a MessagePort with a
+ per-run nonce (on M)
+
+Review of patch L by cl-2.crm.security gen 1 and cl-2.crm.ux gen 3:
+- The page gives the frame a fresh nonce in its address (#nonce); the frame
+  answers with one window message, a hello carrying the nonce and a
+  MessagePort; the page takes it only from its frame's window, an opaque
+  origin, this run's nonce and exactly one port, then sends the run and takes
+  every answer on that port only. No postMessage to a window with "*"; a frame
+  that has navigated cannot receive the run. The frame no longer listens on
+  the window at all.
+- Vault-loaded experiments carry a one-line warning on Admin and in the tag:
+  they see only what the page gives them, which they could still send
+  elsewhere (a frame can navigate itself; no CSP stops that).
+- UX words: "On in this browser only. Open the app to try it."; the row's
+  line reads state, built by, since; the crm.flag name moves to a title.
+395 tests pass; tools/check.sh passes. Chromium: the sandboxed code ran over the
+port with localStorage, IndexedDB and the parent blocked; a stray window hello
+with a wrong nonce was ignored.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd
+---
+ crm/admin/experiments.mjs      | 10 +++++--
+ crm/site/experiments.mjs       |  2 +-
+ crm/site/experiments/frame.js  | 18 +++++++------
+ crm/site/sandbox.mjs           | 49 ++++++++++++++++++++++------------
+ crm/tests/experiments.test.mjs | 45 ++++++++++++++++++++++++-------
+ 5 files changed, 86 insertions(+), 38 deletions(-)
+
+diff --git a/crm/admin/experiments.mjs b/crm/admin/experiments.mjs
+index 74bd9a0..d07f7ca 100644
+--- a/crm/admin/experiments.mjs
++++ b/crm/admin/experiments.mjs
+@@ -14,10 +14,15 @@ export function readExperiments(url = new URL('../site/experiments.json', import
+   return list;
+ }
+ 
++// The one-line warning on an experiment whose code comes from a vault (cl-2.crm.security gen 1: a sandboxed frame can
++// still carry what it was given out in its own address, which no CSP stops).
++export const VAULT_WARNING = 'Its code comes from a vault: it runs apart from your vault keys and sees only what this page gives it, which it could still send elsewhere.';
++
+ const rowHtml = (x) => `<li class="exp" id="exp-${esc(x.id)}" data-exp="${esc(x.id)}" data-state="${esc(x.state)}" data-variants="${esc(JSON.stringify(x.variants))}" data-title="${esc(x.title)}">
+ <h2>${esc(x.title)}</h2>
+ <p>${esc(x.line)}</p>
+-<p class="exp-meta">${x.state === 'promoted' ? 'Promoted' : '<span class="exp-state">Off</span>'} · since ${esc(x.since)} · built by ${esc(x.owner)}${x.source === 'vault' ? ' · its code comes from a vault and runs apart from your vault keys' : ''} · <code>crm.flag.${esc(x.id)}</code></p>
++<p class="exp-meta" title="crm.flag.${esc(x.id)}">${x.state === 'promoted' ? 'Promoted' : '<span class="exp-state">Off</span>'} · built by ${esc(x.owner)} · since ${esc(x.since)}</p>
++${x.source === 'vault' ? `<p class="exp-warn">${esc(VAULT_WARNING)}</p>` : ''}
+ ${x.state === 'promoted' ? '' : `<div class="exp-switch" role="group" aria-label="${esc(x.title)}" hidden>
+ <button type="button" data-v="" aria-pressed="true">Off</button>
+ ${x.variants.map((v) => `<button type="button" data-v="${esc(v.id)}" aria-pressed="false">${esc(x.variants.length > 1 ? v.title : 'On for me')}</button>`).join('\n')}
+@@ -52,6 +57,7 @@ export const EXPERIMENTS_CSS = `/* /admin/experiments/ (crm/admin/experiments.mj
+ .exp-switch button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+ .exp-switch .exp-promote { border-style: dashed; margin-left: auto; }
+ .exp-status:empty { display: none; }
++.exp-warn { font-size: 0.9rem; font-style: italic; }
+ `;
+ 
+ // Classic script, no imports: the same rules as experiments.mjs stateOf/setState (a test checks they agree).
+@@ -83,7 +89,7 @@ export const EXPERIMENTS_JS = `// /admin/experiments/ only (crm/admin/experiment
+       }
+       var want = b.getAttribute('data-v') || '';
+       if (!set(id, want)) { st.textContent = 'This browser would not keep the switch (storage is blocked).'; return; }
+-      show(); st.textContent = want ? 'On in this browser. Open the app to try it.' : 'Off. The app is as before.';
++      show(); st.textContent = want ? 'On in this browser only. Open the app to try it.' : 'Off. The app is as before.';
+     });
+   })(rows[i]);
+ })();
+diff --git a/crm/site/experiments.mjs b/crm/site/experiments.mjs
+index 445be11..b5c556e 100644
+--- a/crm/site/experiments.mjs
++++ b/crm/site/experiments.mjs
+@@ -53,7 +53,7 @@ export function stateWords(x, storage) {
+ 
+ // The small tag shown where an experiment appears (E2). Vault code says it runs apart (Security F-B1).
+ export function tagHtml(x, esc) {
+-  const apart = x.source === 'vault' ? ', runs apart from your vault keys' : '';
++  const apart = x.source === 'vault' ? ', runs apart from your vault keys, sees only what this page gives it' : '';
+   return `<span class="exp-tag" data-exp="${esc(x.id)}">Experiment${esc(apart)} <a href="/admin/experiments/#exp-${esc(x.id)}">${esc(x.title)}</a></span>`;
+ }
+ 
+diff --git a/crm/site/experiments/frame.js b/crm/site/experiments/frame.js
+index d069683..b8d0177 100644
+--- a/crm/site/experiments/frame.js
++++ b/crm/site/experiments/frame.js
+@@ -2,14 +2,15 @@
+ // Inside the sandboxed frame (opaque origin, sandbox="allow-scripts"): takes one run message from the page that holds
+ // this frame, loads the experiment's code as a module from a blob, and calls its default export with the root element
+ // and the data. The code can reach nothing of the CRM's origin: no storage, no cookies, no keys, no network (this
+-// frame's CSP has connect-src 'none'). It talks back only by message: height, error, propose-write (the page asks the
+-// person first). Security F-B1. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++// frame's CSP has connect-src 'none'). It talks back only on its MessagePort: height, error, propose-write (the page asks
++// the person first). Security F-B1. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
+ const root = document.getElementById('exp');
+-const say = (kind, extra) => parent.postMessage({ channel: 'crm-exp', kind, ...extra }, '*');
++const nonce = location.hash.slice(1);
++const ch = new MessageChannel(), port = ch.port1;
++const say = (kind, extra) => port.postMessage({ channel: 'crm-exp', kind, ...extra });
+ let ran = false;
+-addEventListener('message', async (ev) => {
+-  if (ev.source !== parent || ran) return;
+-  const d = ev.data; if (!d || d.channel !== 'crm-exp' || d.kind !== 'run' || typeof d.code !== 'string') return;
++port.onmessage = async (ev) => {
++  const d = ev.data; if (ran || !d || d.channel !== 'crm-exp' || d.kind !== 'run' || typeof d.code !== 'string') return;
+   ran = true;
+   const url = URL.createObjectURL(new Blob([d.code], { type: 'text/javascript' }));
+   try {
+@@ -21,5 +22,6 @@ addEventListener('message', async (ev) => {
+   finally { URL.revokeObjectURL(url); }
+   const fit = () => say('height', { px: document.documentElement.scrollHeight });
+   fit(); new ResizeObserver(fit).observe(document.body);
+-});
+-say('ready');
++};
++// The hello carries this run's nonce (from the address the page gave) and the port; the run comes back on the port only.
++parent.postMessage({ channel: 'crm-exp', kind: 'hello', nonce }, '*', [ch.port2]);
+diff --git a/crm/site/sandbox.mjs b/crm/site/sandbox.mjs
+index 0642764..e023c43 100644
+--- a/crm/site/sandbox.mjs
++++ b/crm/site/sandbox.mjs
+@@ -8,14 +8,24 @@
+ 
+ export const FRAME_SRC = new URL('./experiments/frame.html', import.meta.url).href; // next to this module, wherever the app is served (/app/ on the site)
+ export const SANDBOX = 'allow-scripts'; // exactly this: no allow-same-origin, forms, popups, top-navigation or modals
+-const KINDS = new Set(['ready', 'height', 'propose-write', 'error']);
++const KINDS = new Set(['height', 'propose-write', 'error']);
+ 
+-// Pure: is this message event one we take, and as what? Only from our frame's window, only from an opaque origin
+-// ("null"), only a known kind; everything else is dropped.
+-export function acceptMessage(ev, frameWindow) {
+-  if (!ev || !frameWindow || ev.source !== frameWindow) return null;
+-  if (ev.origin !== 'null') return null;
+-  const d = ev.data; if (!d || typeof d !== 'object' || d.channel !== 'crm-exp' || !KINDS.has(d.kind)) return null;
++// A fresh value for each run, put in the frame's address (#nonce) and echoed in its hello, so a frame that has
++// navigated elsewhere, or any other window, cannot take the run (cl-2.crm.security gen 1, on patch L).
++export const newNonce = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
++
++// Pure: is this window message our frame's hello? Only from our frame's window, only from an opaque origin ("null"),
++// only with this run's nonce and one MessagePort; everything after goes over that port, never the window.
++export function acceptHello(ev, frameWindow, nonce) {
++  if (!ev || !frameWindow || ev.source !== frameWindow || ev.origin !== 'null') return null;
++  const d = ev.data;
++  if (!d || typeof d !== 'object' || d.channel !== 'crm-exp' || d.kind !== 'hello' || !nonce || d.nonce !== nonce) return null;
++  return ev.ports?.length === 1 ? ev.ports[0] : null;
++}
++
++// Pure: a message on the port, as data we take, or null.
++export function acceptPortMessage(d) {
++  if (!d || typeof d !== 'object' || d.channel !== 'crm-exp' || !KINDS.has(d.kind)) return null;
+   if (d.kind === 'height') return { kind: 'height', px: Math.max(40, Math.min(4000, Number(d.px) || 0)) };
+   if (d.kind === 'propose-write') {
+     const files = Array.isArray(d.files) ? d.files.slice(0, 20).filter((f) => typeof f?.path === 'string' && (typeof f.text === 'string' || f.text === null)) : [];
+@@ -45,16 +55,21 @@ export function cleanData(x, depth = 0) {
+ // `data`. onPropose(files, title) is called for a proposed write (the caller shows its confirm panel). Returns stop().
+ export function runSandboxed(box, { code, data = {}, title = 'Experiment', onPropose = () => {}, onError = () => {} }) {
+   const payload = { channel: 'crm-exp', kind: 'run', code: String(code || ''), data: cleanData(data) };
+-  const f = document.createElement('iframe');
+-  f.setAttribute('sandbox', SANDBOX); f.setAttribute('src', FRAME_SRC); f.setAttribute('title', title);
++  const nonce = newNonce(), f = document.createElement('iframe');
++  f.setAttribute('sandbox', SANDBOX); f.setAttribute('src', `${FRAME_SRC}#${nonce}`); f.setAttribute('title', title);
+   f.setAttribute('referrerpolicy', 'no-referrer'); f.className = 'exp-frame';
+-  const on = (ev) => {
+-    const m = acceptMessage(ev, f.contentWindow); if (!m) return;
+-    if (m.kind === 'ready') f.contentWindow.postMessage(payload, '*'); // an opaque origin has no name to target
+-    else if (m.kind === 'height') f.style.height = m.px + 'px';
+-    else if (m.kind === 'propose-write') onPropose(m.files, m.title);
+-    else if (m.kind === 'error') onError(m.text);
++  let port = null;
++  const hello = (ev) => {
++    const p = acceptHello(ev, f.contentWindow, nonce); if (!p || port) return;
++    port = p; removeEventListener('message', hello);
++    port.onmessage = (e) => {
++      const m = acceptPortMessage(e.data); if (!m) return;
++      if (m.kind === 'height') f.style.height = m.px + 'px';
++      else if (m.kind === 'propose-write') onPropose(m.files, m.title);
++      else if (m.kind === 'error') onError(m.text);
++    };
++    port.postMessage(payload); // over the frame's own port: no window, no targetOrigin "*"
+   };
+-  addEventListener('message', on); box.replaceChildren(f);
+-  return () => { removeEventListener('message', on); f.remove(); };
++  addEventListener('message', hello); box.replaceChildren(f);
++  return () => { removeEventListener('message', hello); port?.close(); f.remove(); };
+ }
+diff --git a/crm/tests/experiments.test.mjs b/crm/tests/experiments.test.mjs
+index 2d2f530..9dc79cd 100644
+--- a/crm/tests/experiments.test.mjs
++++ b/crm/tests/experiments.test.mjs
+@@ -46,7 +46,7 @@ test('a switch is kept in this browser only and names a variant, or it is off (E
+ 
+ test('the tag says when code runs apart, and promote names the variant (E2, E4)', () => {
+   const e = (s) => String(s).replace(/[&<>"']/g, '');
+-  assert.match(EX.tagHtml({ ...X, source: 'vault' }, e), /Experiment, runs apart from your vault keys/);
++  assert.match(EX.tagHtml({ ...X, source: 'vault' }, e), /Experiment, runs apart from your vault keys, sees only what this page gives it/);
+   assert.doesNotMatch(EX.tagHtml(X, e), /apart/);
+   assert.equal(EX.promoteText(X, 'B'), 'Please promote the experiment "Two ways" (two-ways, B) into the main UI.');
+ });
+@@ -54,7 +54,11 @@ test('the tag says when code runs apart, and promote names the variant (E2, E4)'
+ test('Admin lists every experiment with its switch, works without script, and its script uses the same flag', () => {
+   const a = experimentsPageArgs(LIST);
+   assert.equal(a.path, '/admin/experiments/');
+-  for (const x of LIST.experiments) { assert.match(a.body, new RegExp(`id="exp-${x.id}"`)); assert.match(a.body, new RegExp(`crm\\.flag\\.${x.id}`)); }
++  for (const x of LIST.experiments) { assert.match(a.body, new RegExp(`id="exp-${x.id}"`)); assert.match(a.body, new RegExp(`title="crm\\.flag\\.${x.id}"`)); }
++  assert.doesNotMatch(a.body, /<code>crm\.flag/, 'the flag name is for agents, in a title, not in the line');
++  const v = experimentsPageArgs({ ...LIST, experiments: [{ ...X, source: 'vault' }] }).body;
++  assert.match(v, /class="exp-warn">Its code comes from a vault: it runs apart from your vault keys and sees only what this page gives it, which it could still send elsewhere\./);
++  assert.match(EXPERIMENTS_JS, /On in this browser only\. Open the app to try it\./);
+   assert.match(a.body, /class="exp-switch" role="group"[^>]*hidden/);
+   assert.match(a.body, /aria-pressed="true">Off</);
+   assert.match(EXPERIMENTS_JS, /'crm\.flag\.' \+ id/);
+@@ -75,17 +79,38 @@ test('the sandbox is allow-scripts only, from its own path, with its own CSP (F-
+   assert.doesNotMatch(main, /blob:[^;]*;?\s*$|script-src[^;]*blob:/);
+ });
+ 
+-test('messages are taken only from our frame, from an opaque origin, as data', () => {
+-  const win = {}, other = {};
+-  assert.equal(SB.acceptMessage({ source: other, origin: 'null', data: { channel: 'crm-exp', kind: 'ready' } }, win), null);
+-  assert.equal(SB.acceptMessage({ source: win, origin: 'https://crm.tool.sovereignweb.site', data: { channel: 'crm-exp', kind: 'ready' } }, win), null);
+-  assert.equal(SB.acceptMessage({ source: win, origin: 'null', data: { channel: 'crm-exp', kind: 'run-code' } }, win), null);
+-  assert.equal(SB.acceptMessage({ source: win, origin: 'null', data: 'ready' }, win), null);
+-  assert.deepEqual(SB.acceptMessage({ source: win, origin: 'null', data: { channel: 'crm-exp', kind: 'height', px: 1e9 } }, win), { kind: 'height', px: 4000 });
+-  const p = SB.acceptMessage({ source: win, origin: 'null', data: { channel: 'crm-exp', kind: 'propose-write', title: 'Add a note', files: [{ path: 'crm/notes/x.json', text: '{}' }, { path: 5 }, { path: 'y', text: {} }] } }, win);
++test('the hello is taken only from our frame, an opaque origin, with this run\'s nonce and one port', () => {
++  const win = {}, other = {}, port = { p: 1 }, n = SB.newNonce();
++  assert.match(n, /^[0-9a-f]{32}$/); assert.notEqual(n, SB.newNonce());
++  const hello = (o) => ({ source: win, origin: 'null', ports: [port], data: { channel: 'crm-exp', kind: 'hello', nonce: n }, ...o });
++  assert.equal(SB.acceptHello(hello(), win, n), port);
++  assert.equal(SB.acceptHello(hello({ source: other }), win, n), null);
++  assert.equal(SB.acceptHello(hello({ origin: 'https://crm.tool.sovereignweb.site' }), win, n), null);
++  assert.equal(SB.acceptHello(hello({ data: { channel: 'crm-exp', kind: 'hello', nonce: 'old' } }), win, n), null, 'a navigated or stale frame');
++  assert.equal(SB.acceptHello(hello({ ports: [] }), win, n), null);
++  assert.equal(SB.acceptHello(hello({ ports: [port, port] }), win, n), null);
++  assert.equal(SB.acceptHello(hello(), win, ''), null);
++});
++
++test('port messages are data of known kinds only', () => {
++  assert.equal(SB.acceptPortMessage({ channel: 'crm-exp', kind: 'run-code' }), null);
++  assert.equal(SB.acceptPortMessage('height'), null);
++  assert.deepEqual(SB.acceptPortMessage({ channel: 'crm-exp', kind: 'height', px: 1e9 }), { kind: 'height', px: 4000 });
++  const p = SB.acceptPortMessage({ channel: 'crm-exp', kind: 'propose-write', title: 'Add a note', files: [{ path: 'crm/notes/x.json', text: '{}' }, { path: 5 }, { path: 'y', text: {} }] });
+   assert.deepEqual(p, { kind: 'propose-write', title: 'Add a note', files: [{ path: 'crm/notes/x.json', text: '{}' }] });
+ });
+ 
++test('the run goes over the frame\'s port, never to a window with targetOrigin "*" (reads the code)', async () => {
++  const src = (await read('../site/sandbox.mjs')).replace(/\/\/[^\n]*/g, '');
++  assert.match(src, /port\.postMessage\(payload\)/);
++  assert.doesNotMatch(src, /contentWindow\.postMessage/);
++  assert.match(src, /`\$\{FRAME_SRC\}#\$\{nonce\}`/);
++  const frame = await read('../site/experiments/frame.js');
++  assert.match(frame, /new MessageChannel\(\)/);
++  assert.match(frame, /parent\.postMessage\(\{ channel: 'crm-exp', kind: 'hello', nonce \}, '\*', \[ch\.port2\]\)/);
++  assert.doesNotMatch(frame, /addEventListener\('message'/, 'the frame takes nothing from the window');
++});
++
+ test('a run never carries a key or a token to the frame', () => {
+   assert.deepEqual(SB.cleanData({ name: 'Ana Example', list: [1, true, null, { org: 'example.org' }] }), { name: 'Ana Example', list: [1, true, null, { org: 'example.org' }] });
+   for (const bad of [{ token: 'x' }, { nested: { accessToken: 'x' } }, { vault_key: 'x' }, { key: 'x' }, { password: 'x' }, { note: 'abcdefabcdefabcdef12:abcdef12' }, { d: new Date() }])
+-- 
+2.43.0
+
