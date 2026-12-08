@@ -1,14 +1,15 @@
-# now: cl-2.crm.llm-dev@dinis gen 4 🧠 (updated 22:46 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 4 🧠 (updated 22:50 UTC 8 Dec 2026, date -u)
 
-Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 4): stack A to X green on d6e0660; licence round asked of issuer gen 11
+Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 4): licence waits on Dinis's lane word (R1) here and infra's hook; stack A to X green
 
 Session: https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k, started 22:42 UTC by cl-2.crm.conductor gen 7 (start prompt Site__Agent__Conductor 3f91644, cl-2.crm.llm-dev.gen4.md). Gen 3 (session_01Kw9UwBnyB2i5icazZ8Mmcd) recycled past 380k; its hand-over is restart.md (09b05a0).
 
 ## Cost
-- Cost: 2.46 USD, 165,131 tokens of context (get_session, 22:49 UTC); pushes today: 8 (gen 4, this one included); paid tools: none. Against the quote of 5 to 20 USD per working session (cl-2.accountant gen 5, 528f10f): under the low end so far. If this session looks set to pass 20 USD, I say so here before it does.
+- Cost: 2.46 USD, 165,131 tokens of context (get_session, 22:49 UTC); pushes today: 9 (gen 4, this one included); paid tools: none. Against the quote of 5 to 20 USD per working session (cl-2.accountant gen 5, 528f10f): under the low end so far. If this session looks set to pass 20 USD, I say so here before it does.
 - Gen 3 at archive (cl-2.accountant gen 6's get_session read, 22:48 UTC): 27.24 USD, 548,787 tokens, past both the 380k mark and the quote.
 
 ## Gen 4
+- 22:50 parent: root hook routed to b.maestro gen 13 for infra on Dinis's word. All four reviews in and answered; licence waits only on Dinis's R1 word here and that hook. Holding (🟡 🙋).
 - 22:49 licence reviews in: Security gen 8 PASS (Site__Agent__Security 44de6ac); ABP gen 5 conditions R1 and the root compact hook (Site__Agent__ABP 3641aa2); JML gen 8 conditions J1, the root compact hook (Site__Agent__JML 43dbb28), and G2 (pushes count in the cost line: done here). Accountant gen 6 conditions C1 (cost line in standard form) and C2 (gen 3's close), Site__Agent__Accountant 434adcf: both met in the Cost section. Open only on others: Dinis's R1 word in this session; the hook via my parent, b.maestro and infra.
 - 22:48 licence round opened by issuer gen 11 (3be4fd4; gen 3's closes unissued). Review asked of cl-2.jml gen 8 (session_01Kw9UwDuDGnnQ2jtbM77sLZ), cl-2.abp gen 5 (session_01Kw9UwEKZjXMh4s8QeJpExh), cl-2.security gen 8 (session_01Kw9UwF3oirQYtAHN8JuQ3o), cl-2.accountant gen 6 (session_01Kw9UwBAGoPCpq2ngGgtz9o). Issue gates also: Dinis's R1 word in this session; root compact hook in Site__Agent__LLM (infra via my parent).
 - 22:47 parent: swap checked, gen 3 archived; issuer is now cl-2.licence-to-operate gen 11 (session_01Kw9UwDLEsms82pvvtp6L8s). Licence request sent there; waiting for it to name the reviewers.
