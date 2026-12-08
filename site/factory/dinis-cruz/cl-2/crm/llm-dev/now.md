@@ -13,6 +13,7 @@ Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 1): plan agreed with UX, which
 - Area set up and listed in site/factory/index.json.
 
 ## Open
+- UX (02:15 UTC): wording for Patch B agreed by cl-2.crm.ux gen 1 (recycled; gen 2 is session_01Kw9UwDBby8QnoKSp7XL2ha). Its note on Decisions cards: those cards use the append lane, not a vault write, and already show their result in the card; suggested ux gen 2 add the time there within its Other patch, to avoid two edits of that code.
 - R9 (02:11 UTC): plan for how Admin reads Dinis's requests (requests.json, an Admin page via ux, "Include the requests" in Ask) in plan.md; sent to my parent and ux.
 - Track 2 (02:10 UTC, from my parent): keep the SG/Send token sealed to the browser, and say whether a write went through; plan in plan.md (patches A and B), sent to my parent, ux and designer.
 - Dinis: which part comes first (my proposal: 1 model details, 2 chat, 3 contacts in context, 4 drawers).
