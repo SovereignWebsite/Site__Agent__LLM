@@ -1,0 +1,206 @@
+From dae485d1e689f95fc86ca4334c2aade5b94e6f95 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 22:07:37 +0000
+Subject: [PATCH] crm/model: priority on a person and the eight-step path, from
+ data only (on R)
+
+Data needs agreed by cl-2.crm.ux gen 3 and cl-2.crm.designer gen 2 (8 Dec 2026),
+from Dinis's brain dump ("the contacts, and the priority contacts"; the whole
+path from contact to sale):
+- crm.person/1 gains optional priority { on, by, at } (who set it and when,
+  always); personPriorityFile writes it to the person's own file;
+  isPriorityPerson reads it. (The model's priorityFile for decisions is
+  untouched.) EDGE_EXEMPT says priority.on is a yes or no, not a reference.
+- PATH_STEPS: contact found, message defined, draft made, sent, reply
+  received, follow-up drafted, follow-up sent, sale. pathSteps(v, person)
+  ticks each only from data, with the date it first held (ux's rules: an
+  approved draft; an approved draft placed (outbox placed { where, at, ref? },
+  proposed, or its send); the first outgoing message, send or logged
+  email/linkedin action; the first incoming after it; an approved draft after
+  the reply (or after sent); the second outgoing; the lead won). Anything the
+  data cannot tell stays not yet.
+409 tests pass (path-priority.test.mjs, 4, synthetic people at example
+domains); tools/check.sh passes.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd
+---
+ crm/model/crm.mjs                   | 62 +++++++++++++++++++++++++++++
+ crm/model/schemas/crm.person-1.json | 23 +++++++++++
+ crm/tests/path-priority.test.mjs    | 53 ++++++++++++++++++++++++
+ 3 files changed, 138 insertions(+)
+ create mode 100644 crm/tests/path-priority.test.mjs
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 42b4b9f..7f7eda1 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -2244,6 +2244,7 @@ export const EDGES = [
+ export const EDGE_EXEMPT = {
+   'initiative.about': 'plain text about the initiative, not an id',
+   'org.crm': 'opens another vault (crmOf), outside this graph',
++  'person.priority.on': 'a yes or no (a priority contact), not a reference',
+ };
+ const EDGE_RECORDS = {
+   org: (v) => v.orgs.map((x) => [x.id, x]), person: (v) => v.people.map((x) => [x.id, x]), lead: (v) => v.leads.map((x) => [x.org, x]),
+@@ -3200,3 +3201,64 @@ export function checkBrowserMessage(x) {
+   return e;
+ }
+ export const browserMessagePath = (x, where = 'personal') => (where === 'personal' ? 'inbox/' : `for/${String(x.to_fp).slice(7)}/`) + `${String(x.at).replace(/[:]/g, '').slice(0, 15)}-${String(x.from).split('@')[0]}.json`;
++
++// Priority on a person (cl-2.crm.ux gen 3 and cl-2.crm.designer gen 2, 8 Dec 2026, from Dinis's brain dump: "the contacts,
++// and the priority contacts"): an optional priority { on, by, at } on crm.person/1, written by the UI or an agent, who and
++// when always said. Returns the one file to write. By cl-2.crm.llm-dev@dinis, 8 Dec 2026.
++export function personPriorityFile(v, id, { on, by, at }) {
++  const p = v.people.find((x) => x.id === id);
++  if (!p) throw new Error(`no such person ${id}`);
++  if (!String(by || '').trim()) throw new Error('say who set the priority');
++  if (!(at = wIso(at))) throw new Error('needs the time, as an ISO time');
++  const next = { ...p, priority: { on: !!on, by: String(by).trim(), at } };
++  return [{ path: personPath(v, id), record: next, text: JSON.stringify(next, null, 2) + '\n' }];
++}
++export const isPriorityPerson = (p) => p?.priority?.on === true;
++
++// The path one person has come along, in one vocabulary for the person card and Admin's Where we are (cl-2.crm.ux gen 3,
++// 21:39 and 21:55 UTC 8 Dec, data rules as it wrote them). Each step is ticked only from data, with the date it first held;
++// where the data cannot tell, it is not done (the view says "not yet"), never guessed. Views may fold steps, never rename.
++export const PATH_STEPS = [
++  { id: 'contact-found', label: 'Contact found' },
++  { id: 'message-defined', label: 'Message defined' },
++  { id: 'draft-made', label: 'Draft made' },
++  { id: 'sent', label: 'Sent' },
++  { id: 'reply-received', label: 'Reply received' },
++  { id: 'follow-up-drafted', label: 'Follow-up drafted' },
++  { id: 'follow-up-sent', label: 'Follow-up sent' },
++  { id: 'sale', label: 'Sale' },
++];
++const firstAt = (xs) => xs.filter(Boolean).map((t) => String(t)).filter((t) => !Number.isNaN(Date.parse(t))).sort((a, b) => Date.parse(a) - Date.parse(b))[0] || null;
++// Draft made: an approved draft placed where it is sent. The outbox draft's placed: { where: 'gmail' | 'linkedin' | 'other',
++// at, ref? } is the field proposed for this (cl-2.crm.gmail and outreach to agree); a send also proves it.
++export function pathSteps(v, id) {
++  const p = v.people.find((x) => x.id === id);
++  const done = (at) => ({ done: !!at, at: at || null });
++  if (!p) return PATH_STEPS.map((s) => ({ ...s, done: false, at: null }));
++  const mine = outbox(v).filter((o) => o.draft.crm?.person === id);
++  const approvedAt = mine.filter((o) => o.approved).map((o) => o.approved.signed_at);
++  const idx = index(v);
++  const msgs = (v.threads || []).filter((t) => threadOrg(v, t, idx)?.person === id)
++    .flatMap((t) => (t.messages || []).map((m) => v.messages?.get?.(m)).filter(Boolean));
++  const outs = [...msgs.filter((m) => m.direction === 'outbound').map((m) => m.date), ...mine.filter((o) => o.sent).map((o) => o.sent.sent_at),
++    ...(v.actions || []).filter((a) => a.person === id && a.direction === 'out' && ['email', 'linkedin'].includes(a.kind)).map((a) => a.at)].filter(Boolean)
++    .sort((a, b) => Date.parse(a) - Date.parse(b));
++  const ins = [...msgs.filter((m) => m.direction === 'inbound').map((m) => m.date),
++    ...(v.actions || []).filter((a) => a.person === id && a.direction === 'in').map((a) => a.at)].filter(Boolean);
++  const sent = outs[0] || null;
++  const reply = sent ? firstAt(ins.filter((t) => Date.parse(t) > Date.parse(sent))) : null;
++  const placed = firstAt(mine.filter((o) => o.approved).map((o) => o.draft.placed?.at || o.sent?.sent_at));
++  const fuDrafted = sent ? firstAt(approvedAt.filter((t) => Date.parse(t) > Date.parse(reply || sent))) : null;
++  const lead = (v.leads || []).find((l) => l.org === p.org);
++  const at = {
++    'contact-found': p.added_at || firstAt([p.met]) || (p ? 'known' : null),
++    'message-defined': firstAt(approvedAt),
++    'draft-made': placed,
++    'sent': sent,
++    'reply-received': reply,
++    'follow-up-drafted': fuDrafted,
++    'follow-up-sent': outs[1] || null,
++    'sale': lead?.stage === 'won' ? (lead.updated_at || 'known') : null,
++  };
++  return PATH_STEPS.map((s) => { const a = at[s.id]; return { ...s, ...done(a), at: a && a !== 'known' ? a : null }; });
++}
+diff --git a/crm/model/schemas/crm.person-1.json b/crm/model/schemas/crm.person-1.json
+index d7701dc..169019f 100644
+--- a/crm/model/schemas/crm.person-1.json
++++ b/crm/model/schemas/crm.person-1.json
+@@ -184,6 +184,29 @@
+         }
+       },
+       "additionalProperties": false
++    },
++    "priority": {
++      "type": "object",
++      "description": "optional: a priority contact. Who set it and when, always (the UI or an agent).",
++      "required": [
++        "on",
++        "by",
++        "at"
++      ],
++      "additionalProperties": false,
++      "properties": {
++        "on": {
++          "type": "boolean"
++        },
++        "by": {
++          "type": "string",
++          "minLength": 1
++        },
++        "at": {
++          "type": "string",
++          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
++        }
++      }
+     }
+   },
+   "allOf": [
+diff --git a/crm/tests/path-priority.test.mjs b/crm/tests/path-priority.test.mjs
+new file mode 100644
+index 0000000..b07a5ab
+--- /dev/null
++++ b/crm/tests/path-priority.test.mjs
+@@ -0,0 +1,53 @@
++// Priority on a person and the eight-step path (cl-2.crm.ux gen 3, cl-2.crm.designer gen 2, 8 Dec 2026). Synthetic people at
++// example domains only. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import * as CRM from '../model/crm.mjs';
++
++const j = (o) => JSON.stringify(o);
++const base = () => ({
++  'manifest.json': j({ schema: 'crm.vault/1', name: 'Test' }),
++  'orgs/acme.json': j({ schema: 'crm.org/1', id: 'acme', name: 'Acme Example', domain: 'acme.example' }),
++  'people/p1.json': j({ schema: 'crm.person/1', id: 'p1', name: 'Ana Example', org: 'acme', emails: ['ana@acme.example'], added_at: '2026-12-01T10:00:00Z' }),
++  'crm/leads/acme.json': j({ schema: 'crm.lead/1', org: 'acme', stage: 'talking', owner: 'dinis', updated_at: '2026-12-01T10:00:00Z' }),
++});
++const steps = (files) => Object.fromEntries(CRM.pathSteps(CRM.readVault(files), 'p1').map((s) => [s.id, s.at || (s.done ? 'done' : 'not yet')]));
++
++test('a priority says who set it and when, and is written to the person\'s own file', () => {
++  const v = CRM.readVault(base());
++  const [f] = CRM.personPriorityFile(v, 'p1', { on: true, by: 'dinis', at: '2026-12-08T22:00:00.123Z' });
++  assert.equal(f.path, 'people/p1.json');
++  assert.deepEqual(f.record.priority, { on: true, by: 'dinis', at: '2026-12-08T22:00:00Z' });
++  assert.ok(CRM.isPriorityPerson(f.record)); assert.ok(!CRM.isPriorityPerson(v.people[0]));
++  assert.throws(() => CRM.personPriorityFile(v, 'p1', { on: true, by: '', at: '2026-12-08T22:00:00Z' }), /who set/);
++  assert.throws(() => CRM.personPriorityFile(v, 'nobody', { on: true, by: 'x', at: '2026-12-08T22:00:00Z' }), /no such person/);
++  const schema = JSON.parse(readFileSync(new URL('../model/schemas/crm.person-1.json', import.meta.url)));
++  assert.deepEqual(schema.properties.priority.required, ['on', 'by', 'at']);
++});
++
++test('the path has eight steps in one order, named as agreed', () => {
++  assert.deepEqual(CRM.PATH_STEPS.map((s) => s.label), ['Contact found', 'Message defined', 'Draft made', 'Sent', 'Reply received', 'Follow-up drafted', 'Follow-up sent', 'Sale']);
++});
++
++test('each step is ticked only from data, with the date it first held; the rest are not yet', () => {
++  assert.deepEqual(steps(base()), { 'contact-found': '2026-12-01T10:00:00Z', 'message-defined': 'not yet', 'draft-made': 'not yet', sent: 'not yet', 'reply-received': 'not yet', 'follow-up-drafted': 'not yet', 'follow-up-sent': 'not yet', sale: 'not yet' });
++  const f = base();
++  f['drafts/d1.json'] = j({ v: 1, id: 'd1', crm: { org: 'acme', person: 'p1' }, subject: 'Hello', created_at: '2026-12-02T09:00:00Z' });
++  assert.equal(steps(f)['message-defined'], 'not yet', 'a draft not approved does not count');
++  f['drafts/d1.approved.json'] = j({ draft_id: 'd1', signed_at: '2026-12-02T10:00:00Z' });
++  assert.equal(steps(f)['message-defined'], '2026-12-02T10:00:00Z');
++  assert.equal(steps(f)['draft-made'], 'not yet', 'approved but not placed');
++  f['drafts/d1.json'] = j({ v: 1, id: 'd1', crm: { org: 'acme', person: 'p1' }, subject: 'Hello', created_at: '2026-12-02T09:00:00Z', placed: { where: 'gmail', at: '2026-12-02T11:00:00Z' } });
++  f['crm/actions/a1.json'] = j({ schema: 'crm.action/1', id: 'a1', org: 'acme', person: 'p1', kind: 'email', direction: 'out', at: '2026-12-03T09:00:00Z', by: 'dinis', summary: 'sent', logged_at: '2026-12-03T09:05:00Z' });
++  f['crm/actions/a2.json'] = j({ schema: 'crm.action/1', id: 'a2', org: 'acme', person: 'p1', kind: 'email', direction: 'in', at: '2026-12-04T09:00:00Z', by: 'dinis', summary: 'reply', logged_at: '2026-12-04T09:05:00Z' });
++  f['drafts/d2.json'] = j({ v: 1, id: 'd2', crm: { org: 'acme', person: 'p1' }, subject: 'Re', created_at: '2026-12-05T09:00:00Z' });
++  f['drafts/d2.approved.json'] = j({ draft_id: 'd2', signed_at: '2026-12-05T10:00:00Z' });
++  f['crm/actions/a3.json'] = j({ schema: 'crm.action/1', id: 'a3', org: 'acme', person: 'p1', kind: 'linkedin', direction: 'out', at: '2026-12-06T09:00:00Z', by: 'dinis', summary: 'follow-up', logged_at: '2026-12-06T09:05:00Z' });
++  f['crm/leads/acme.json'] = j({ schema: 'crm.lead/1', org: 'acme', stage: 'won', owner: 'dinis', updated_at: '2026-12-07T09:00:00Z' });
++  assert.deepEqual(steps(f), { 'contact-found': '2026-12-01T10:00:00Z', 'message-defined': '2026-12-02T10:00:00Z', 'draft-made': '2026-12-02T11:00:00Z', sent: '2026-12-03T09:00:00Z', 'reply-received': '2026-12-04T09:00:00Z', 'follow-up-drafted': '2026-12-05T10:00:00Z', 'follow-up-sent': '2026-12-06T09:00:00Z', sale: '2026-12-07T09:00:00Z' });
++});
++
++test('an unknown person has every step not yet', () => {
++  assert.ok(CRM.pathSteps(CRM.readVault(base()), 'nobody').every((s) => !s.done && s.at === null));
++});
+-- 
+2.43.0
+
