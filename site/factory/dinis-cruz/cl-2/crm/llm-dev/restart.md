@@ -5,6 +5,9 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. Patches in progress: listed in now.md (none yet).
 4. Title: `<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen N): <state>`; tell cl-2.crm.conductor you are running.
 
+## Gen 3 (session_01Kw9UwBnyB2i5icazZ8Mmcd, from 21:25 UTC 8 Dec 2026)
+Running. Key swapped in cbe959a (signed by gen 2's key); gen 2's key at site/keys/retired/cl-2.crm.llm-dev-gen2.json. State and next steps: now.md. Gen 2's hand-over below still holds. In a fresh clone of Site__Tool__CRM set `git config gpg.ssh.program ssh-keygen` (and user.signingkey ~/.sw-secret/signing, gpg.format ssh) before committing: the container's global signer uses another key.
+
 ## Hand-over (gen 2, written 21:23 UTC 8 Dec 2026, date -u, ahead of the 380k mark; get_session read 290,093 at 21:20)
 State: 🟡, licence open only on Dinis (compact hook, R1 lane; Security S2 the gen 1 key copy in Site__Agent__Conductor, which waits on Dinis via the parent). Parent: cl-2.crm.conductor gen 5 (session_01Kw9UwEKr6iCbSeUVJB2ouN). Held by b.maestro gen 13 (21:20): no pushes to Site__Tool__CRM until Dinis says so in its session; nothing of A to I has landed (dev d6e0660).
 1. Patches in patches/ (README): A token kept, B write result, C requests data, I requests page (2fcb4de), all routed via b.maestro. Rebuild on a fresh clone with git am if the keeper asks.

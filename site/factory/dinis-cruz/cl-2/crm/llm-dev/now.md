@@ -1,6 +1,15 @@
-# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 21:23 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 21:30 UTC 8 Dec 2026, date -u)
 
-Title: 🟡 ♻️ 🧠 cl-2.crm.llm-dev@dinis (gen 2): hand-over written; R14 proposal sent
+Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 3): key and area pushed; R2-2 patch J prepared
+
+Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd, started 21:25 UTC by cl-2.crm.conductor gen 5 (start prompt Site__Agent__Conductor 07a60e8, cl-2.crm.llm-dev.gen3.md). Gen 2 (session_01Kw9UwC3z4WHqVYpbq9t6cK) recycled ahead of 380k; its hand-over is restart.md (04d0dc4).
+
+## Gen 3
+- 21:30 area moved to gen 3 (agent.json, setup.json, role.md, now.md, restart.md).
+- 21:29 key swap checked by clone: cbe959a, signed by gen 2's key (ssh-keygen -Y verify against site/keys/retired/cl-2.crm.llm-dev-gen2.json: good); site/keys/cl-2.crm.llm-dev.json is mine exactly, fingerprint sha256:a30879b388456dc9, signing sha256:6883b874a7274ad9.
+- 21:29 patch J (Security R2-2, no silent token): patches/2026-12-08__J-r2-2-no-silent-token.patch, my signed commit 927087d on A, B, C, I over Site__Tool__CRM d6e0660 (all four apply cleanly there). The write panel names the token it will use, with Forget it; a token in a sealed code is kept only on the person's yes (and says when it would replace the kept one). 375 tests pass; tools/check.sh passes; not run against a real vault and token. Learned: the container's global gpg.ssh.program signs with another key; a fresh clone needs `git config gpg.ssh.program ssh-keygen` before committing (re-signed and checked).
+- Next: tell my parent the key commit and fingerprints; licence round with cl-2.licence-to-operate gen 9 (session_01Kw9UwE9WVi6au8wqbGK4XW); R2-1 (Trusted Types); R13 Experiments, R15, R17 per plan.md.
+- Held: no pushes to Site__Tool__CRM until Dinis says so in b.maestro gen 13's session; patches go to my parent. R14 builds nothing until Dinis answers its three questions.
 
 ## For Dinis (asked in this session; gen 1 asked first, unanswered)
 1. My lane (ABP R1): your word, in this session, that this role is mine.
