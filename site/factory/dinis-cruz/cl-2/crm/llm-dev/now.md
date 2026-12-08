@@ -1,16 +1,18 @@
-# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 21:34 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 21:44 UTC 8 Dec 2026, date -u)
 
-Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 3): patches J (R2-2) and K (R2-1) prepared; R13 next
+Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 3): patches J, K, L prepared; R17 next
 
 Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd, started 21:25 UTC by cl-2.crm.conductor gen 5 (start prompt Site__Agent__Conductor 07a60e8, cl-2.crm.llm-dev.gen3.md). Gen 2 (session_01Kw9UwC3z4WHqVYpbq9t6cK) recycled ahead of 380k; its hand-over is restart.md (04d0dc4).
 
 ## Gen 3
+- 21:44 patch L (R13 Experiments): patches/2026-12-08__L-r13-experiments.patch, my signed commit 629b86c on K. One list (experiments.json), /admin/experiments/ with switches kept in this browser only and Ask to promote (opens Feedback with the words), and the sandbox for vault-loaded code (Security F-B1: allow-scripts only, own CSP, no network, data cleaned of keys and tokens, messages taken only from the frame, as data). 388 tests pass; check.sh passes; Chromium proved the isolation. Learned: a module script in an opaque-origin frame is fetched with CORS, so the frame's host script is classic; the app is served at /app/, so paths are relative to the module.
+- 21:36 parent is cl-2.crm.conductor gen 6 (session_01Kw9UwDMtbyRcio35ZHDN35); gen 5 was archived at about 21:33, after my 21:31 report; report resent in full to gen 6.
 - 21:34 patch K (Security R2-1, Trusted Types): patches/2026-12-08__K-r2-1-trusted-types.patch, my signed commit 79f5b45 on J. CSP require-trusted-types-for 'script'; trusted-types crm-html on both pages; one policy (crm/site/tt.mjs) for all 34 HTML writes. 380 tests pass; check.sh passes; Chromium: ten routes, Feedback, problem report, /send/ render as before, no violation, a raw write blocked. Sent to Security to check with the CSP, and to my parent.
 - 21:31 key commit, fingerprints and patch J sent to my parent; licence round asked of cl-2.licence-to-operate gen 9; patch J sent to Security.
 - 21:30 area moved to gen 3 (agent.json, setup.json, role.md, now.md, restart.md).
 - 21:29 key swap checked by clone: cbe959a, signed by gen 2's key (ssh-keygen -Y verify against site/keys/retired/cl-2.crm.llm-dev-gen2.json: good); site/keys/cl-2.crm.llm-dev.json is mine exactly, fingerprint sha256:a30879b388456dc9, signing sha256:6883b874a7274ad9.
 - 21:29 patch J (Security R2-2, no silent token): patches/2026-12-08__J-r2-2-no-silent-token.patch, my signed commit 927087d on A, B, C, I over Site__Tool__CRM d6e0660 (all four apply cleanly there). The write panel names the token it will use, with Forget it; a token in a sealed code is kept only on the person's yes (and says when it would replace the kept one). 375 tests pass; tools/check.sh passes; not run against a real vault and token. Learned: the container's global gpg.ssh.program signs with another key; a fresh clone needs `git config gpg.ssh.program ssh-keygen` before committing (re-signed and checked).
-- Next: R13 Experiments (the flag section and variant loader, F-B1 sandbox), then R17 and R15 per plan.md.
+- Next: R17 (two users of one data: who wrote a note and when, no silent overwrite), then R15 POCs with gmail and outreach; the drawers as an R13 experiment with push and overlay variants (Dinis's question 6) once he orders the drawers.
 - Held: no pushes to Site__Tool__CRM until Dinis says so in b.maestro gen 13's session; patches go to my parent. R14 builds nothing until Dinis answers its three questions.
 
 ## For Dinis (asked in this session; gen 1 asked first, unanswered)
@@ -67,6 +69,7 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - Dinis's exact words received (01:02 UTC, plan.md): part 3 is a bug in "Include the team", not a contacts feature; order now proposed 3, 1, 2, 4.
 
 ## Cost
+Cost line (gen 3, 21:44 UTC, get_session): context_usage reports 0 of 1,000,000 and no cost_usd yet for this session (not reported, not zero); paid tools none; in-page model on the device, cost 0; pushes today (gen 3): 4 with this one.
 Cost line (21:20 UTC, get_session, gen 2): context 290,093 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 10.23 as reported by get_session; paid tools none; in-page model on the device, cost 0; pushes today (gen 2): 13. Gen 1's last line (02:11): context 292,738, cost_usd 9.24.
 
 ## Joiner (cl-2.jml gen 5, Site__Agent__JML 808206e): conditions, none blocking

@@ -1,0 +1,526 @@
+From 629b86c3e32e7b89231af629cc3a75b41a39fe12 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 21:44:04 +0000
+Subject: [PATCH] crm: Experiments (R13), with vault-loaded code only in an
+ opaque-origin sandbox (F-B1)
+
+Dinis's brain dump (Site__Agent__CRM 763af0a): POCs and MVPs as feature toggles,
+"2 or 3 views", good ones promoted to the main UI. Flows E1 to E4 by cl-2.crm.ux
+gen 3 (Site__Agent__UX 90fbc8e, 2b94153, 6d911f9); security rule F-B1 by
+cl-2.crm.security (Site__Agent__Security 8cbaaab, 78dfc1c).
+- crm/site/experiments.json (crm.experiments/1): one list; today the two flags the
+  page already reads (token-from-handover, share-from). A test fails when a
+  crm.flag.* in the page code has no row.
+- crm/site/experiments.mjs: checkList, stateOf/setState (localStorage
+  crm.flag.<id>, this browser only, one to three variants), stateWords, tagHtml
+  ("Experiment, runs apart from your vault keys" for vault code), promoteText.
+- /admin/experiments/ (crm/admin/experiments.mjs): a row per experiment, works
+  without script; /admin/experiments.js adds the switches (aria-pressed) and
+  "Ask to promote", which opens Feedback in the app with the words drafted
+  (app.js: ?feedback=open). Nothing writes to a vault.
+- crm/site/sandbox.mjs + crm/site/experiments/frame.html, frame.js: code from a
+  vault runs in an iframe with sandbox="allow-scripts" only, from its own path
+  with its own CSP (default-src 'none'; script-src 'self' blob:; connect-src
+  'none'), loaded as a module from a blob; it gets only cleaned data (no key or
+  token, by name or shape); messages are taken only from that frame's window and
+  an opaque origin, as data; a proposed write goes to the caller's confirm panel.
+  The main CSP is unchanged.
+- drift-check knows crm.experiments/1.
+388 tests pass; tools/check.sh passes (axe included). Chromium, built site with
+this app at /app/: the sandboxed code ran with its data while localStorage,
+IndexedDB, cookies, the parent page and fetch were all blocked; its proposed
+write arrived as data. Admin at 390 px: switches set and clear crm.flag.*, no
+sideways scroll; Ask to promote opened Feedback with its words.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd
+---
+ crm/admin/experiments.mjs       | 90 +++++++++++++++++++++++++++++++
+ crm/admin/pages.mjs             |  5 +-
+ crm/site/app.js                 |  2 +
+ crm/site/experiments.json       | 26 +++++++++
+ crm/site/experiments.mjs        | 61 +++++++++++++++++++++
+ crm/site/experiments/frame.html | 14 +++++
+ crm/site/experiments/frame.js   | 25 +++++++++
+ crm/site/sandbox.mjs            | 60 +++++++++++++++++++++
+ crm/tests/experiments.test.mjs  | 93 +++++++++++++++++++++++++++++++++
+ crm/tools/drift-check.mjs       |  2 +-
+ 10 files changed, 376 insertions(+), 2 deletions(-)
+ create mode 100644 crm/admin/experiments.mjs
+ create mode 100644 crm/site/experiments.json
+ create mode 100644 crm/site/experiments.mjs
+ create mode 100644 crm/site/experiments/frame.html
+ create mode 100644 crm/site/experiments/frame.js
+ create mode 100644 crm/site/sandbox.mjs
+ create mode 100644 crm/tests/experiments.test.mjs
+
+diff --git a/crm/admin/experiments.mjs b/crm/admin/experiments.mjs
+new file mode 100644
+index 0000000..74bd9a0
+--- /dev/null
++++ b/crm/admin/experiments.mjs
+@@ -0,0 +1,90 @@
++// /admin/experiments/ (R13, flows E1 to E4 by cl-2.crm.ux gen 3, Site__Agent__UX 90fbc8e section 8, 2b94153, 6d911f9):
++// every experiment in crm/site/experiments.json, one row each (name, what it does, state, since, who builds it). The
++// rows work without script; one same-origin script, /admin/experiments.js, adds the switches (aria-pressed, kept in
++// this browser only, as crm.flag.<id> in localStorage, which the app reads) and "Ask to promote", which puts a draft in
++// Feedback. Nothing here writes to a vault. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++import { readFileSync } from 'node:fs';
++import { checkList } from '../site/experiments.mjs';
++
++const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
++
++export function readExperiments(url = new URL('../site/experiments.json', import.meta.url)) {
++  const list = JSON.parse(readFileSync(url, 'utf8'));
++  const errs = checkList(list); if (errs.length) throw new Error('experiments.json: ' + errs.join('; '));
++  return list;
++}
++
++const rowHtml = (x) => `<li class="exp" id="exp-${esc(x.id)}" data-exp="${esc(x.id)}" data-state="${esc(x.state)}" data-variants="${esc(JSON.stringify(x.variants))}" data-title="${esc(x.title)}">
++<h2>${esc(x.title)}</h2>
++<p>${esc(x.line)}</p>
++<p class="exp-meta">${x.state === 'promoted' ? 'Promoted' : '<span class="exp-state">Off</span>'} · since ${esc(x.since)} · built by ${esc(x.owner)}${x.source === 'vault' ? ' · its code comes from a vault and runs apart from your vault keys' : ''} · <code>crm.flag.${esc(x.id)}</code></p>
++${x.state === 'promoted' ? '' : `<div class="exp-switch" role="group" aria-label="${esc(x.title)}" hidden>
++<button type="button" data-v="" aria-pressed="true">Off</button>
++${x.variants.map((v) => `<button type="button" data-v="${esc(v.id)}" aria-pressed="false">${esc(x.variants.length > 1 ? v.title : 'On for me')}</button>`).join('\n')}
++<button type="button" class="exp-promote" data-promote>Ask to promote</button>
++</div>`}</li>`;
++
++export function experimentsPageArgs(list) {
++  const xs = list.experiments, off = xs.filter((x) => x.state !== 'promoted');
++  return {
++    path: '/admin/experiments/', title: 'Experiments', mark: 'Admin · Experiments', h1: 'Experiments', css: '/admin/experiments.css', script: '/admin/experiments.js',
++    description: 'Features being tried in the CRM tool: switch one on in this browser, try it, and ask for the good ones to be promoted.',
++    next: off.length ? 'Switch one on for yourself, try it in the app, then ask to promote it or switch it off.' : 'Nothing is being tried just now.',
++    body: `<p>Features being tried, ${xs.length} in all. A switch is kept in this browser only and never changes a vault; switching off puts the app back as it was. Code that comes from a vault runs in a sealed-off frame, apart from your vault keys.</p>
++<p class="exp-noscript">Switching needs this page's script; without it the list is shown and every experiment stays off.</p>
++<p id="exp-status" role="status" class="exp-status"></p>
++<ul class="exp-list">
++${xs.map(rowHtml).join('\n')}
++</ul>`,
++  };
++}
++
++export const experimentsIndexLine = (list) => `<a href="/admin/experiments/">Experiments: ${list.experiments.filter((x) => x.state !== 'promoted').length} to try →</a>`;
++
++export const EXPERIMENTS_CSS = `/* /admin/experiments/ (crm/admin/experiments.mjs). Colours come from /policy/policy.css. */
++.exp-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
++.exp { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; }
++.exp h2 { margin: 0 0 4px; font-size: 1.05rem; }
++.exp p { margin: 4px 0; }
++.exp-meta { font-size: 0.9rem; }
++.exp-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
++.exp-switch button { font: inherit; color: var(--fg); padding: 6px 12px; border-radius: 99px; border: 1px solid currentColor; background: transparent; cursor: pointer; min-height: 32px; }
++.exp-switch button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
++.exp-switch .exp-promote { border-style: dashed; margin-left: auto; }
++.exp-status:empty { display: none; }
++`;
++
++// Classic script, no imports: the same rules as experiments.mjs stateOf/setState (a test checks they agree).
++export const EXPERIMENTS_JS = `// /admin/experiments/ only (crm/admin/experiments.mjs): the switches and Ask to promote. Kept in this browser only
++// (localStorage crm.flag.<id>); never a vault write.
++(function () {
++  'use strict';
++  var st = document.getElementById('exp-status');
++  var ns = document.querySelector('.exp-noscript'); if (ns) ns.hidden = true;
++  function get(id) { try { return localStorage.getItem('crm.flag.' + id); } catch (e) { return null; } }
++  function set(id, v) { try { if (v) localStorage.setItem('crm.flag.' + id, v); else localStorage.removeItem('crm.flag.' + id); return true; } catch (e) { return false; } }
++  var rows = document.querySelectorAll('.exp');
++  for (var i = 0; i < rows.length; i++) (function (row) {
++    var sw = row.querySelector('.exp-switch'); if (!sw) return;
++    var id = row.getAttribute('data-exp'), variants = JSON.parse(row.getAttribute('data-variants') || '[]');
++    function on() { var raw = get(id); for (var k = 0; k < variants.length; k++) if (variants[k].id === raw) return variants[k]; return null; }
++    function show() {
++      var v = on(), bs = sw.querySelectorAll('button[data-v]');
++      for (var j = 0; j < bs.length; j++) bs[j].setAttribute('aria-pressed', (bs[j].getAttribute('data-v') || '') === (v ? v.id : '') ? 'true' : 'false');
++      var s = row.querySelector('.exp-state'); if (s) s.textContent = v ? (variants.length > 1 ? 'On for you: ' + v.title : 'On for you') : 'Off';
++    }
++    sw.hidden = false; show();
++    sw.addEventListener('click', function (e) {
++      var b = e.target.closest('button'); if (!b) return;
++      if (b.hasAttribute('data-promote')) {
++        var v = on(), text = 'Please promote the experiment "' + row.getAttribute('data-title') + '" (' + id + (v && variants.length > 1 ? ', ' + v.title : '') + ') into the main UI.';
++        try { sessionStorage.setItem('crm.feedback.draft', text); } catch (e2) {}
++        location.href = '/app/#/today?feedback=open'; return;
++      }
++      var want = b.getAttribute('data-v') || '';
++      if (!set(id, want)) { st.textContent = 'This browser would not keep the switch (storage is blocked).'; return; }
++      show(); st.textContent = want ? 'On in this browser. Open the app to try it.' : 'Off. The app is as before.';
++    });
++  })(rows[i]);
++})();
++`;
+diff --git a/crm/admin/pages.mjs b/crm/admin/pages.mjs
+index cb2ff9d..fdecdaf 100644
+--- a/crm/admin/pages.mjs
++++ b/crm/admin/pages.mjs
+@@ -10,6 +10,7 @@ import { recordPage, recordsIndex, recordsData, PAGES_CSS } from './page-records
+ import { workshopFiles, workshopData } from './workshop.mjs';
+ import { peopleFiles, peopleData } from './people.mjs';
+ import { requestsPageArgs, requestsIndexLine, REQUESTS_CSS, REQUESTS_JS } from './requests.mjs'; // R9: the CRM of the CRM
++import { experimentsPageArgs, experimentsIndexLine, readExperiments, EXPERIMENTS_CSS, EXPERIMENTS_JS } from './experiments.mjs'; // R13
+ 
+ const SITE = 'https://crm.tool.sovereignweb.site';
+ const GH = 'https://github.com';
+@@ -104,7 +105,8 @@ ${decisionsTable(decisions.decisions)}
+ 
+ <h2>The section</h2>
+ <ul class="plain">
+-${requests ? `<li>${requestsIndexLine(requests)}</li>\n` : ''}<li><a href="/admin/map/">The agent map</a>: every agent, what it is wired to and what it can push, and a cleanup list.</li>
++${requests ? `<li>${requestsIndexLine(requests)}</li>\n` : ''}<li>${experimentsIndexLine(readExperiments())}</li>
++<li><a href="/admin/map/">The agent map</a>: every agent, what it is wired to and what it can push, and a cleanup list.</li>
+ <li><a href="/admin/team/">The team</a>: every agent on the CRM, its account, role, state, what it waits on and its latest commits.</li>
+ <li><a href="/admin/repos/">Repositories and vaults</a>: what is wired to the CRM, its last commit and checks, who pushes, and whether it is active.</li>
+ <li><a href="/admin/how/">How it works</a>: the build, the checks, signing, and how a change reaches the live site.</li>
+@@ -426,6 +428,7 @@ export function renderPages(data) {
+     'admin/how/index.html': howPage(),
+     // Dinis's requests of the CRM tool (R9): /admin/requests/, its one script and its styles.
+     ...(data.requests ? { 'admin/requests/index.html': page(requestsPageArgs(data.requests)), 'admin/requests.js': REQUESTS_JS, 'admin/requests.css': REQUESTS_CSS } : {}),
++    'admin/experiments/index.html': page(experimentsPageArgs(readExperiments())), 'admin/experiments.js': EXPERIMENTS_JS, 'admin/experiments.css': EXPERIMENTS_CSS,
+     'join/index.html': joinPage(),
+     'admin/admin.css': ADMIN_CSS,
+     'admin/team.css': TEAM_CSS,
+diff --git a/crm/site/app.js b/crm/site/app.js
+index deba3cf..3894df3 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -2094,6 +2094,8 @@ async function route() {
+   if (DM_DONE_NOTE) { addHTML($('#main h1'), 'afterend', doneNote(DM_DONE_NOTE)); DM_DONE_NOTE = ''; wireDoneNote(); }
+   if (WRITE_RESULT) { if (WRITE_RESULT.page === pagePath() && !PENDING) { const h = WR.resultHtml(WRITE_RESULT, esc); $('#main h1') ? addHTML($('#main h1'), 'afterend', h) : addHTML($('#main'), 'afterbegin', h); } else WRITE_RESULT = null; } // kept on its page until the next action
+   if (TOKEN_NOTE) { addHTML($('#main h1'), 'afterend', `<p class="small muted" id="token-kept" role="status">${esc(TOKEN_NOTE)}</p>`); TOKEN_NOTE = ''; } // once, after a typed token is kept
++  // Admin's Experiments "Ask to promote" (R13 E4) comes here with ?feedback=open and its words already in the draft.
++  if (new URLSearchParams(query || '').get('feedback') === 'open') { history.replaceState(null, '', location.hash.replace(/([?&])feedback=open&?/, '$1').replace(/[?&]$/, '')); openFeedback(null); }
+   $('#main').classList.toggle('has-nfy', !!$('#main > .next-for-you'));
+   document.body.classList.toggle('setup', page === 'me' && MODE === 'demo');
+   drawMenu(page); drawVaultHead(page, query); const trail = knownPage(page) ? stepTrail(page || 'today', id, query) : readTrail(); drawTrail(FV.isTopPage(page) || !knownPage(page) ? [] : trail); // recorded on top pages, drawn below them
+diff --git a/crm/site/experiments.json b/crm/site/experiments.json
+new file mode 100644
+index 0000000..528a28b
+--- /dev/null
++++ b/crm/site/experiments.json
+@@ -0,0 +1,26 @@
++{
++ "schema": "crm.experiments/1",
++ "about": "Experiments in the CRM tool (R13): each one off until the owner switches it on in this browser on /admin/experiments/. A switch is kept in this browser only (localStorage crm.flag.<id>) and never writes to a vault. Promoted ones become part of the main UI in a new version. Code that comes from a vault runs only in the sandboxed frame (experiments/frame.html, next to the app), never on this page's origin.",
++ "experiments": [
++  {
++   "id": "token-from-handover",
++   "title": "Access token only from a keeper's QR hand-over",
++   "line": "Hides the typed access-token fields: a token arrives only inside a sealed hand-over from a keeper.",
++   "owner": "cl-2.crm.llm-dev",
++   "since": "2026-12-08",
++   "state": "off",
++   "source": "repo",
++   "variants": [{ "id": "1", "title": "On" }]
++  },
++  {
++   "id": "share-from",
++   "title": "Who may hand this browser a vault key (narrower, for testing)",
++   "line": "Narrows who may hand this browser a vault key: only the keeper, or the keeper and browsers already known. Off means all three, as Dinis answered.",
++   "owner": "cl-1.crm.vault-app",
++   "since": "2026-12-02",
++   "state": "off",
++   "source": "repo",
++   "variants": [{ "id": "keeper", "title": "The keeper only" }, { "id": "keeper,known", "title": "The keeper and known browsers" }]
++  }
++ ]
++}
+diff --git a/crm/site/experiments.mjs b/crm/site/experiments.mjs
+new file mode 100644
+index 0000000..445be11
+--- /dev/null
++++ b/crm/site/experiments.mjs
+@@ -0,0 +1,61 @@
++// Experiments (R13, Dinis Cruz's brain dump, 8 Dec 2026, Site__Agent__CRM 763af0a: POCs and MVPs as feature toggles,
++// "2 or 3 views of this", good ones promoted to the main UI; flows by cl-2.crm.ux gen 3, Site__Agent__UX 90fbc8e,
++// 2b94153, 6d911f9). One list, experiments.json, read by this module, Admin's /admin/experiments/ and the tests. A
++// switch is kept in this browser only, as localStorage crm.flag.<id> (the pattern the page already used), and never
++// writes to a vault. Pure: the storage is passed in. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++
++export const SCHEMA = 'crm.experiments/1';
++export const flagKey = (id) => `crm.flag.${id}`;
++const ID = /^[a-z0-9][a-z0-9-]{1,40}$/;
++
++// The reasons a list does not check out ([] when it does).
++export function checkList(list) {
++  const errs = [];
++  if (list?.schema !== SCHEMA) errs.push(`schema must be ${SCHEMA}`);
++  const seen = new Set();
++  for (const [i, x] of (list?.experiments || []).entries()) {
++    const at = `experiment ${i + 1} (${x?.id || 'no id'})`;
++    if (!ID.test(x?.id || '')) errs.push(`${at}: id must be lower case letters, digits and hyphens`);
++    if (seen.has(x?.id)) errs.push(`${at}: id used twice`); seen.add(x?.id);
++    for (const k of ['title', 'line', 'owner', 'since']) if (!String(x?.[k] || '').trim()) errs.push(`${at}: ${k} is missing`);
++    if (!['off', 'promoted'].includes(x?.state)) errs.push(`${at}: state must be off or promoted`);
++    if (!['repo', 'vault'].includes(x?.source)) errs.push(`${at}: source must be repo or vault`);
++    const v = x?.variants || [];
++    if (v.length < 1 || v.length > 3) errs.push(`${at}: one to three variants`);
++    if (v.some((y) => !String(y?.id || '').trim() || !String(y?.title || '').trim())) errs.push(`${at}: every variant needs an id and a title`);
++    if (v.some((y) => y?.id === '0')) errs.push(`${at}: variant id 0 means off`);
++  }
++  return errs;
++}
++
++// Which variant is on in this browser, or null when off. A value that names no variant counts as off.
++export function stateOf(x, storage) {
++  let raw = null; try { raw = storage?.getItem(flagKey(x.id)); } catch {}
++  if (raw == null || raw === '' || raw === '0') return null;
++  return (x.variants || []).some((v) => v.id === raw) ? raw : null;
++}
++export const isOn = (x, storage) => stateOf(x, storage) !== null;
++
++// Switch a variant on (variantId) or the experiment off (null). Throws on a variant the list does not name.
++export function setState(x, storage, variantId) {
++  if (variantId == null) { storage.removeItem(flagKey(x.id)); return null; }
++  if (!(x.variants || []).some((v) => v.id === variantId)) throw new Error(`${x.id} has no variant ${variantId}`);
++  storage.setItem(flagKey(x.id), variantId); return variantId;
++}
++
++// The words for a row's state: "Off", "On for you: <variant>", "Promoted".
++export function stateWords(x, storage) {
++  if (x.state === 'promoted') return 'Promoted';
++  const on = stateOf(x, storage); if (on === null) return 'Off';
++  const v = x.variants.find((y) => y.id === on);
++  return x.variants.length > 1 ? `On for you: ${v.title}` : 'On for you';
++}
++
++// The small tag shown where an experiment appears (E2). Vault code says it runs apart (Security F-B1).
++export function tagHtml(x, esc) {
++  const apart = x.source === 'vault' ? ', runs apart from your vault keys' : '';
++  return `<span class="exp-tag" data-exp="${esc(x.id)}">Experiment${esc(apart)} <a href="/admin/experiments/#exp-${esc(x.id)}">${esc(x.title)}</a></span>`;
++}
++
++// The Feedback text for "Ask to promote" (E4).
++export const promoteText = (x, variantTitle) => `Please promote the experiment "${x.title}" (${x.id}${variantTitle ? `, ${variantTitle}` : ''}) into the main UI.`;
+diff --git a/crm/site/experiments/frame.html b/crm/site/experiments/frame.html
+new file mode 100644
+index 0000000..562603e
+--- /dev/null
++++ b/crm/site/experiments/frame.html
+@@ -0,0 +1,14 @@
++<!doctype html>
++<html lang="en-GB">
++<head>
++<meta charset="utf-8">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self'; img-src data: blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<meta name="robots" content="noindex">
++<title>Experiment</title>
++<script defer src="frame.js"></script>
++</head>
++<body>
++<main id="exp"><p>Loading the experiment…</p></main>
++</body>
++</html>
+diff --git a/crm/site/experiments/frame.js b/crm/site/experiments/frame.js
+new file mode 100644
+index 0000000..d069683
+--- /dev/null
++++ b/crm/site/experiments/frame.js
+@@ -0,0 +1,25 @@
++// A classic script, not a module: a module in an opaque-origin frame is fetched with CORS, which a static host may not send.
++// Inside the sandboxed frame (opaque origin, sandbox="allow-scripts"): takes one run message from the page that holds
++// this frame, loads the experiment's code as a module from a blob, and calls its default export with the root element
++// and the data. The code can reach nothing of the CRM's origin: no storage, no cookies, no keys, no network (this
++// frame's CSP has connect-src 'none'). It talks back only by message: height, error, propose-write (the page asks the
++// person first). Security F-B1. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++const root = document.getElementById('exp');
++const say = (kind, extra) => parent.postMessage({ channel: 'crm-exp', kind, ...extra }, '*');
++let ran = false;
++addEventListener('message', async (ev) => {
++  if (ev.source !== parent || ran) return;
++  const d = ev.data; if (!d || d.channel !== 'crm-exp' || d.kind !== 'run' || typeof d.code !== 'string') return;
++  ran = true;
++  const url = URL.createObjectURL(new Blob([d.code], { type: 'text/javascript' }));
++  try {
++    const mod = await import(url);
++    root.replaceChildren();
++    const api = { proposeWrite: (files, title) => say('propose-write', { files, title }) };
++    await (mod.default || (() => {}))(root, d.data || {}, api);
++  } catch (e) { root.textContent = 'This experiment could not run: ' + (e?.message || e); say('error', { text: String(e?.message || e) }); }
++  finally { URL.revokeObjectURL(url); }
++  const fit = () => say('height', { px: document.documentElement.scrollHeight });
++  fit(); new ResizeObserver(fit).observe(document.body);
++});
++say('ready');
+diff --git a/crm/site/sandbox.mjs b/crm/site/sandbox.mjs
+new file mode 100644
+index 0000000..0642764
+--- /dev/null
++++ b/crm/site/sandbox.mjs
+@@ -0,0 +1,60 @@
++// The sandbox for experiment code that comes from a vault (cl-2.crm.security F-B1, high, Site__Agent__Security 8cbaaab
++// and 78dfc1c): such code never runs on this origin, which holds vault keys and tokens. It runs in a frame with an
++// opaque origin (sandbox="allow-scripts", never allow-same-origin), served from its own path with its own CSP
++// (experiments/frame.html, next to the app), and gets only the data the page passes by message: never a token or a key. Messages back
++// are data: accepted only from that frame, and any write they ask for goes through the page's shown-first confirm
++// panel, never straight from a message. Promotion to the main UI is only as signed, versioned files in the repository.
++// By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++
++export const FRAME_SRC = new URL('./experiments/frame.html', import.meta.url).href; // next to this module, wherever the app is served (/app/ on the site)
++export const SANDBOX = 'allow-scripts'; // exactly this: no allow-same-origin, forms, popups, top-navigation or modals
++const KINDS = new Set(['ready', 'height', 'propose-write', 'error']);
++
++// Pure: is this message event one we take, and as what? Only from our frame's window, only from an opaque origin
++// ("null"), only a known kind; everything else is dropped.
++export function acceptMessage(ev, frameWindow) {
++  if (!ev || !frameWindow || ev.source !== frameWindow) return null;
++  if (ev.origin !== 'null') return null;
++  const d = ev.data; if (!d || typeof d !== 'object' || d.channel !== 'crm-exp' || !KINDS.has(d.kind)) return null;
++  if (d.kind === 'height') return { kind: 'height', px: Math.max(40, Math.min(4000, Number(d.px) || 0)) };
++  if (d.kind === 'propose-write') {
++    const files = Array.isArray(d.files) ? d.files.slice(0, 20).filter((f) => typeof f?.path === 'string' && (typeof f.text === 'string' || f.text === null)) : [];
++    return { kind: 'propose-write', title: String(d.title || 'An experiment proposes a change').slice(0, 120), files: files.map((f) => ({ path: f.path, text: f.text })) };
++  }
++  return { kind: d.kind, text: String(d.text || '').slice(0, 500) };
++}
++
++// Pure: the data a run may carry. Strings, numbers, booleans, arrays and plain objects only, and no key or token
++// anywhere in it (by name or by shape), so a slip in a caller cannot hand the frame a secret.
++const SECRETISH = /token|secret|password|passkey|private|vault_?key|^key$/i;
++const KEYSHAPE = /(?:sgit_private_vault_)?[a-z0-9]{16,64}:[a-z0-9]{6,32}|k1\.[A-Za-z0-9_.-]{100,}/;
++export function cleanData(x, depth = 0) {
++  if (depth > 6) throw new Error('experiment data is nested too deep');
++  if (x == null || typeof x === 'number' || typeof x === 'boolean') return x;
++  if (typeof x === 'string') { if (KEYSHAPE.test(x)) throw new Error('experiment data holds something shaped like a key'); return x; }
++  if (Array.isArray(x)) return x.map((y) => cleanData(y, depth + 1));
++  if (typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype) {
++    const o = {};
++    for (const [k, v] of Object.entries(x)) { if (SECRETISH.test(k)) throw new Error(`experiment data may not carry "${k}"`); o[k] = cleanData(v, depth + 1); }
++    return o;
++  }
++  throw new Error('experiment data must be plain JSON');
++}
++
++// Browser: put a sandboxed frame in `box` and run `code` (the experiment's module text, read from a vault) with
++// `data`. onPropose(files, title) is called for a proposed write (the caller shows its confirm panel). Returns stop().
++export function runSandboxed(box, { code, data = {}, title = 'Experiment', onPropose = () => {}, onError = () => {} }) {
++  const payload = { channel: 'crm-exp', kind: 'run', code: String(code || ''), data: cleanData(data) };
++  const f = document.createElement('iframe');
++  f.setAttribute('sandbox', SANDBOX); f.setAttribute('src', FRAME_SRC); f.setAttribute('title', title);
++  f.setAttribute('referrerpolicy', 'no-referrer'); f.className = 'exp-frame';
++  const on = (ev) => {
++    const m = acceptMessage(ev, f.contentWindow); if (!m) return;
++    if (m.kind === 'ready') f.contentWindow.postMessage(payload, '*'); // an opaque origin has no name to target
++    else if (m.kind === 'height') f.style.height = m.px + 'px';
++    else if (m.kind === 'propose-write') onPropose(m.files, m.title);
++    else if (m.kind === 'error') onError(m.text);
++  };
++  addEventListener('message', on); box.replaceChildren(f);
++  return () => { removeEventListener('message', on); f.remove(); };
++}
+diff --git a/crm/tests/experiments.test.mjs b/crm/tests/experiments.test.mjs
+new file mode 100644
+index 0000000..2d2f530
+--- /dev/null
++++ b/crm/tests/experiments.test.mjs
+@@ -0,0 +1,93 @@
++// Experiments (R13) and the sandbox for vault-loaded code (Security F-B1). Synthetic data only.
++// By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { readFile, readdir } from 'node:fs/promises';
++import * as EX from '../site/experiments.mjs';
++import * as SB from '../site/sandbox.mjs';
++import { readExperiments, experimentsPageArgs, EXPERIMENTS_JS } from '../admin/experiments.mjs';
++
++const read = (p) => readFile(new URL(p, import.meta.url), 'utf8');
++const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
++const LIST = readExperiments();
++const X = { id: 'two-ways', title: 'Two ways', line: 'x', owner: 'o', since: '2026-12-08', state: 'off', source: 'repo', variants: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }] };
++
++test('the list checks out, and a bad one says why', () => {
++  assert.deepEqual(EX.checkList(LIST), []);
++  const bad = { schema: 'crm.experiments/1', experiments: [{ ...X, id: 'Bad Id', variants: [] }, { ...X, state: 'on', source: 'web' }, { ...X, variants: [1, 2, 3, 4].map((i) => ({ id: String(i), title: 't' })) }] };
++  const errs = EX.checkList(bad).join('\n');
++  for (const w of ['id must be', 'one to three variants', 'state must be', 'source must be', 'id used twice']) assert.match(errs, new RegExp(w));
++});
++
++test('every crm.flag.* the page reads has a row (E1)', async () => {
++  const dir = new URL('../site/', import.meta.url), found = new Set();
++  for (const f of await readdir(dir)) {
++    if (!/\.(m?js)$/.test(f) || f === 'experiments.mjs') continue;
++    for (const m of (await read('../site/' + f)).matchAll(/crm\.flag\.([a-z0-9-]+)/g)) found.add(m[1]);
++  }
++  const ids = new Set(LIST.experiments.map((x) => x.id));
++  assert.ok(found.size >= 2);
++  for (const id of found) assert.ok(ids.has(id), `crm.flag.${id} has no row in experiments.json`);
++});
++
++test('a switch is kept in this browser only and names a variant, or it is off (E2, E3)', () => {
++  const s = mem();
++  assert.equal(EX.stateOf(X, s), null); assert.equal(EX.stateWords(X, s), 'Off');
++  EX.setState(X, s, 'b'); assert.equal(s.m.get('crm.flag.two-ways'), 'b'); assert.equal(EX.stateWords(X, s), 'On for you: B'); assert.ok(EX.isOn(X, s));
++  assert.throws(() => EX.setState(X, s, 'c'), /no variant c/);
++  EX.setState(X, s, null); assert.equal(s.m.has('crm.flag.two-ways'), false);
++  s.setItem('crm.flag.two-ways', 'zzz'); assert.equal(EX.stateOf(X, s), null, 'a value naming no variant is off');
++  s.setItem('crm.flag.two-ways', '0'); assert.equal(EX.stateOf(X, s), null);
++  assert.equal(EX.stateOf(X, { getItem() { throw new Error('blocked'); } }), null, 'blocked storage is off');
++  assert.equal(EX.stateWords({ ...X, state: 'promoted' }, s), 'Promoted');
++  const one = LIST.experiments.find((x) => x.id === 'token-from-handover'); const t = mem(); EX.setState(one, t, '1');
++  assert.equal(t.getItem('crm.flag.token-from-handover'), '1', 'the page\'s own check (=== "1") still reads it');
++});
++
++test('the tag says when code runs apart, and promote names the variant (E2, E4)', () => {
++  const e = (s) => String(s).replace(/[&<>"']/g, '');
++  assert.match(EX.tagHtml({ ...X, source: 'vault' }, e), /Experiment, runs apart from your vault keys/);
++  assert.doesNotMatch(EX.tagHtml(X, e), /apart/);
++  assert.equal(EX.promoteText(X, 'B'), 'Please promote the experiment "Two ways" (two-ways, B) into the main UI.');
++});
++
++test('Admin lists every experiment with its switch, works without script, and its script uses the same flag', () => {
++  const a = experimentsPageArgs(LIST);
++  assert.equal(a.path, '/admin/experiments/');
++  for (const x of LIST.experiments) { assert.match(a.body, new RegExp(`id="exp-${x.id}"`)); assert.match(a.body, new RegExp(`crm\\.flag\\.${x.id}`)); }
++  assert.match(a.body, /class="exp-switch" role="group"[^>]*hidden/);
++  assert.match(a.body, /aria-pressed="true">Off</);
++  assert.match(EXPERIMENTS_JS, /'crm\.flag\.' \+ id/);
++  assert.match(EXPERIMENTS_JS, /crm\.feedback\.draft/);
++  assert.doesNotMatch(EXPERIMENTS_JS, /fetch\(|XMLHttpRequest|indexedDB/, 'no network, no vault');
++});
++
++test('the sandbox is allow-scripts only, from its own path, with its own CSP (F-B1)', async () => {
++  assert.equal(SB.SANDBOX, 'allow-scripts');
++  const src = await read('../site/sandbox.mjs');
++  assert.doesNotMatch(src.replace(/\/\/[^\n]*/g, ''), /allow-same-origin|allow-top-navigation|allow-popups|allow-forms|srcdoc/);
++  const frame = await read('../site/experiments/frame.html');
++  const csp = frame.match(/Content-Security-Policy" content="([^"]+)"/)[1];
++  for (const d of ["default-src 'none'", "connect-src 'none'", "frame-src 'none'", "form-action 'none'", "base-uri 'none'"]) assert.ok(csp.includes(d), d);
++  assert.doesNotMatch(csp, /unsafe-(inline|eval)/);
++  const main = (await read('../site/index.html')).match(/Content-Security-Policy" content="([^"]+)"/)[1];
++  assert.match(main, /script-src 'self';/, 'the main page CSP is not loosened for experiments');
++  assert.doesNotMatch(main, /blob:[^;]*;?\s*$|script-src[^;]*blob:/);
++});
++
++test('messages are taken only from our frame, from an opaque origin, as data', () => {
++  const win = {}, other = {};
++  assert.equal(SB.acceptMessage({ source: other, origin: 'null', data: { channel: 'crm-exp', kind: 'ready' } }, win), null);
++  assert.equal(SB.acceptMessage({ source: win, origin: 'https://crm.tool.sovereignweb.site', data: { channel: 'crm-exp', kind: 'ready' } }, win), null);
++  assert.equal(SB.acceptMessage({ source: win, origin: 'null', data: { channel: 'crm-exp', kind: 'run-code' } }, win), null);
++  assert.equal(SB.acceptMessage({ source: win, origin: 'null', data: 'ready' }, win), null);
++  assert.deepEqual(SB.acceptMessage({ source: win, origin: 'null', data: { channel: 'crm-exp', kind: 'height', px: 1e9 } }, win), { kind: 'height', px: 4000 });
++  const p = SB.acceptMessage({ source: win, origin: 'null', data: { channel: 'crm-exp', kind: 'propose-write', title: 'Add a note', files: [{ path: 'crm/notes/x.json', text: '{}' }, { path: 5 }, { path: 'y', text: {} }] } }, win);
++  assert.deepEqual(p, { kind: 'propose-write', title: 'Add a note', files: [{ path: 'crm/notes/x.json', text: '{}' }] });
++});
++
++test('a run never carries a key or a token to the frame', () => {
++  assert.deepEqual(SB.cleanData({ name: 'Ana Example', list: [1, true, null, { org: 'example.org' }] }), { name: 'Ana Example', list: [1, true, null, { org: 'example.org' }] });
++  for (const bad of [{ token: 'x' }, { nested: { accessToken: 'x' } }, { vault_key: 'x' }, { key: 'x' }, { password: 'x' }, { note: 'abcdefabcdefabcdef12:abcdef12' }, { d: new Date() }])
++    assert.throws(() => SB.cleanData(bad), undefined, JSON.stringify(bad));
++});
+diff --git a/crm/tools/drift-check.mjs b/crm/tools/drift-check.mjs
+index 3c3322b..66acf0f 100644
+--- a/crm/tools/drift-check.mjs
++++ b/crm/tools/drift-check.mjs
+@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
+ const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..', '..'), SCHEMAS = join(ROOT, 'crm', 'model', 'schemas');
+ const schemas = Object.fromEntries(readdirSync(SCHEMAS).filter((n) => n.endsWith('.json')).map((n) => { const s = JSON.parse(readFileSync(join(SCHEMAS, n), 'utf8')); return [s.title, s]; }));
+ // Schema names used in the project but outside the ontology so far: agent files, admin pages, the twin, the vault app's demo.
+-const KNOWN_OUTSIDE = ['crm.agent/1', 'crm.admin.team/1', 'crm.vault-app.demo/1', 'crm.proposal/1', 'demo.twin/1'];
++const KNOWN_OUTSIDE = ['crm.agent/1', 'crm.admin.team/1', 'crm.vault-app.demo/1', 'crm.proposal/1', 'demo.twin/1', 'crm.experiments/1'];  // crm.experiments/1: the site's own list of experiments (crm/site/experiments.json, R13), not a vault record
+ const known = new Set([...Object.keys(schemas), ...Object.values(schemas).flatMap((s) => s['x-crm'].read_as_same), ...KNOWN_OUTSIDE]);
+ 
+ // Every time a record says something happened (fields named at or *_at), with its field path, two levels deep. A deadline
+-- 
+2.43.0
+
