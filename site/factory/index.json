@@ -1,5 +1,17 @@
 {
   "about": "Each agent of this type and the path to its agent.json. Every agent adds its own entry when it starts.",
   "site": "sovereignwebsite.github.io/Site__Agent__LLM",
-  "owners": []
+  "owners": [
+    {
+      "owner": "dinis-cruz",
+      "agents": [
+        {
+          "agent": "cl-2.crm.llm-dev@dinis",
+          "account": "cl-2",
+          "project": "CRM tool: the in-page model (Ask chat, team context, Ask and Feedback drawers)",
+          "path": "/factory/dinis-cruz/cl-2/crm/llm-dev/agent.json"
+        }
+      ]
+    }
+  ]
 }

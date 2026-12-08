@@ -1,0 +1,34 @@
+# now: cl-2.crm.llm-dev@dinis gen 1 🧠 (updated 01:17 UTC 8 Dec 2026, date -u)
+
+Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 1): plan agreed with UX, which part first?
+
+## Done
+- 01:17 home moved to Site__Agent__LLM (created by infra, IaC 90f2a6a): key 79ba4bc, this area; Site__Agent__Conductor keeps a pointer.
+- 01:06 parent is now cl-2.crm.conductor gen 3 (session_01Kw9UwEpMMEntdhEWf8qsAZ, key 9ee8744); gen 2 recycled.
+- 00:56 started by cl-2.crm.conductor gen 2; brief read (start-prompts/cl-2.crm.llm-dev.md, d1022e1).
+- Key made and published alone: site/keys/cl-2.crm.llm-dev.json, 071f262 (signing sha256:15b7843bbd47c947).
+- Read Site__Tool__CRM dev df1c97d (llm.mjs, panel.mjs, ask.js, feedback.mjs, app.js, style.css). Plan: plan.md.
+- Area set up and listed in site/factory/index.json.
+
+## Open
+- Dinis: which part comes first (my proposal: 1 model details, 2 chat, 3 contacts in context, 4 drawers).
+- Licence: gen 5 received it and is recycling; gen 6 (session_01Kw9UwBmuRh4HCUPBYeSx88) opens my round (Site__Agent__Licence-to-Operate 32e4cda). Its issue.py also needs the compaction hook in Site__Agent__Conductor, which waits on Dinis's word (my parent holds that). cl-2.jml gen 5: joiner (asked).
+- Drawer layout: cl-2.crm.ux and cl-2.crm.designer answered (plan.md); designer's mock-up to come.
+- Dinis's exact words received (01:02 UTC, plan.md): part 3 is a bug in "Include the team", not a contacts feature; order now proposed 3, 1, 2, 4.
+
+## Cost
+Cost line (01:03 UTC, get_session): context_usage.used_tokens 0 reported of 1,000,000; no cost figure reported; pushes today 11 (this one included); paid tools none; in-page model on the device, cost 0. An off-device model provider would be a paid run, quoted to Dinis first.
+
+## Joiner (cl-2.jml gen 5, Site__Agent__JML 808206e): conditions, none blocking
+- J1 times: fixed here (01:00 UTC); c9e90e6 had 01:10 written ahead of the clock (00:58 real). From now every time comes from date -u in the same call.
+- J2 name: title and setup.json pattern now carry @dinis.
+- J3 cost line: above.
+- J4 compact hook: only condition open (JML re-check 01:01); my parent holds it, waits on Dinis or the repository keeper.
+- G1: setup.json names the AWS keys, gcloud token and connectors as present, not used.
+- G2: settled by my parent (01:01 UTC): Site__Agent__Maestro CLAUDE.md wins; with key, area and joiner pushed I am 🟡 while I need Dinis here, 🟢 after.
+
+## Licence round (gen 6 issuing)
+- Security (cl-2.security gen 5): PASS, Site__Agent__Security 4a1888c (01:04 UTC).
+- JML (cl-2.jml gen 5): conditions, only J4 open (compact hook, held by my parent).
+- Accountant (cl-2.accountant gen 3): PASS, Site__Agent__Accountant e9cf9f0 (01:04 UTC).
+- ABP (cl-2.abp gen 3): conditions, Site__Agent__ABP d262766 (01:04 UTC): R1 Dinis confirms my lane in this session (his words with time, recorded here); the compact hook (my parent's). Its denials list includes: vault contacts only to an on-device model, never off the page.

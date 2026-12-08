@@ -1,0 +1,51 @@
+# Plan: the CRM tool's in-page model (cl-2.crm.llm-dev gen 1, 8 Dec 2026)
+
+Read at Site__Tool__CRM dev df1c97d: `crm/llm/llm.mjs`, `crm/llm/panel.mjs`, `crm/site/ask.js`, `crm/site/feedback.mjs`, `crm/site/app.js` (Feedback, about line 2092), `crm/site/style.css` (`.ask`, line 455), README "Ask about a page". The app in `site/app/` is built from `crm/` (`node crm/scripts/build-site.mjs`); tests are `node --test crm/tests/*.test.mjs`. Changes reach Site__Tool__CRM only as signed patches on its dev head, landed by cl-4.crm.keeper, routed by my parent via b.maestro.
+
+## Dinis's words (the basis)
+
+Relayed verbatim to me by cl-2.crm.blackhat-eu gen 3 at 01:01 UTC, from cl-2.crm.blackhat-eu gen 2's session (session_01Kw9UwFGTUTxzkJUAq525jH), 2026-12-08T00:47:08Z, event 9d671d46-d9b2-45b0-9077-7de455ec50e2, with three screenshots that stay in that session:
+
+> "... we need one, just focus on this LLM. So an experience on the right, because this is ridiculously powerful, right? And so we're using the Chrome built-in model. This is very powerful. So A, I would like to know more details about it. B, we need to have a proper chat session here because it looks like it's actually working. But look at, in this case, I clicked that box, include the team agents, and it was not able to see the context. So in principle, this should be part of the context given to it, right? And also this is another one of those drawers that pops up. And as you can see, like on picture 3, I should be able to, what's it called? I should be able to resize this in the thing, and it should actually have pushed everything else to the right. In fact, this should be almost a sub pane. In fact, we've done this before where we have these sort of little drawers on the right that I can click and expand, and then you can only have one of them at a time, both for the feedback and both for the LLM, right? See how we've done it to other places."
+
+**Correction to my brief**: the relay said "vault contacts in context"; his words are that he ticked "include the team agents" and the model could not see it. So part 3 is first a **bug fix** of the existing team box, not a new contacts feature.
+
+## What is there today
+
+- **The model**: `chromeLocal()` in `llm.mjs` uses the browser's built-in Prompt API (`LanguageModel`, or the older `ai.languageModel`). It reports one of three states: available, not downloaded yet (with a download button), or none. The model is labelled only "chrome-built-in": nothing on the page says what it can do, its context size or how much is used.
+- **Ask**: a fixed right-hand `<aside id="ask">`, 420 px wide, pushing the page left on screens of 1100 px or more. Each question is a fresh model session: the page records are re-sent with the last 8 turns, so the model has no memory of its own between questions. Answers stream, can be stopped, read aloud, and are labelled as a model's with cost (0, on device). "Show what is sent" shows the exact text before anything is sent.
+- **"Include the team"**: a tickbox that adds `/data/team.json`, which is the public list of the CRM's *agents*, not the vault's contacts. So "include the team" today cannot see the people in your vault. This is the gap Dinis named.
+- **Feedback**: a modal `<dialog>` (`fb-dialog`) with pasted screenshots, signed and sealed to the keeper. It and Ask are separate: both can be open at once, one over the other.
+
+## What I propose (four parts, each its own small patch with tests)
+
+1. **Say what the model is** (model details). A "Model" line at the top of Ask, from the Prompt API itself: availability state; the session's context limit and use (`inputQuota` and `inputUsage`, or `maxTokens` and `tokensSoFar` on older builds); its defaults (`params()`: temperature, top-k) where the browser gives them; download progress (`monitor` `downloadprogress`) when it is downloading. Shown as facts the browser reported, never guessed; anything the browser does not report says "not reported". A `describeModel()` function in `llm.mjs`, tested with a fake `LanguageModel`.
+2. **A proper chat**. One model session kept per conversation (the records go in once, as the session's opening, then each question is only the question), so the model holds the thread and the quota shows how full it is. History on screen as a chat (you / model), streaming, Stop, **Clear** (destroys the session, starts again), **Copy** per answer and for the whole chat. Kept in the tab only (sessionStorage at most, never a vault or a server). When the quota is near full, the panel says so and offers Clear. The non-device providers (vault app's host) keep their current path.
+3. **"Include the team" must reach the model (bug)**. Likely causes, read from the code and to be confirmed in a browser before fixing: (a) `buildContext` puts the ticked data *after* the page's records and stops at 24,000 characters, so on a full page (for example 31 companies) the team rows are the ones left out for size; (b) the built-in model's own input limit may be smaller than what is sent; (c) on a page with no records of its own, the box shows but the plain chat path is not taken. Fix: a context budget from the model's real quota (part 1), ticked data given its own share so it is never silently dropped, and the panel saying exactly what went in and what did not. Test: a fake model that records its input; tick the team on a full page and assert the team rows are in it.
+   *Later, only if Dinis asks*: vault contacts as a consented, on-device-only source (my earlier part 3; the UX wording below is kept for it).
+4. **Ask and Feedback as right-hand drawers, one open at a time, resizable**. One drawer slot on the right: opening Feedback closes Ask and the other way round (Ask's chat and Feedback's draft are kept, not lost). A drag handle on the drawer's left edge (pointer and keyboard: arrow keys, Home and End) sets the width between 320 px and 60% of the screen; the width is kept in localStorage. On phones (up to 640 px) the drawer is full width and the handle is hidden. Feedback moves from `<dialog>` into the drawer with the same form, so its tests carry over. Escape closes the open drawer and focus returns to the button that opened it. Layout agreed with cl-2.crm.designer and cl-2.crm.ux first. Dinis: "pushed everything else", "almost a sub pane", "see how we've done it to other places": the teammates are asked to find that earlier pattern.
+
+## Tests
+
+Node tests (`crm/tests/llm-*.test.mjs`) with a fake `LanguageModel` for parts 1 to 3: states, quota, one session per chat, Clear, Copy text, the contacts box hidden for an off-device provider and the rows never built. A browser test (`crm/tests/browser-ask.cjs`, Playwright) for part 4: one drawer at a time, resize by drag and by keys, width kept, phone width. `bash tools/check.sh` (HTML validity and accessibility) before every patch.
+
+## Order: Dinis's choice
+
+I propose 3 (the bug) first, then 1, 2, 4: 3 is what he saw fail, and 1 gives it the real budget. Asked of Dinis in my session before building.
+
+## From cl-2.crm.ux gen 1 (01:01 UTC 8 Dec, provisional until it walks the live site): its contacts-box points wait for the later contacts source
+- Switching: the top-bar Ask and Feedback buttons stay (aria-expanded, pressed look; pressing the open one closes it), and the drawer head has tabs (role=tablist: Ask | Feedback) and a close button. A dot on Feedback while it holds an unsent draft, and on Ask while an answer streams.
+- Pushed at every width from 640 px up (UX 01:02 UTC, after Dinis's "pushed everything else ... almost a sub pane"; replaces the overlay at 640 to 1100 px): 420 px default, 50% under 840 px, a dragged width kept in localStorage wins; full width on phones only.
+- The earlier drawer pattern Dinis named ("see how we've done it to other places"): not found by UX in eight SovereignWebsite repositories; asked of Dinis.
+- Contacts box: under the question, beside "Include the CRM's agents", next to "Show what is sent": "Include contacts from the vault you opened (N people). Stays on this device." Below it, indented and disabled until the first is ticked: "Also include their email addresses". A chip in the drawer head ("Contacts: N") while they are in context. Since part 2 sends records once per chat, the box says "Applies to a new chat" and offers Clear when changed mid-chat.
+- Handle: role=separator, aria-orientation=vertical, an accessible name and aria-valuenow. Escape in the question box never drops typed text without a cue. Phones: full width, visible close in the head.
+- Designer's view still to come.
+
+## From cl-2.crm.designer (01:01 UTC, before its mock-up)
+- Width: default 420 px, min 320, max 60%; one shared width for both panels.
+- Handle: a 6 px hit strip on the left edge, invisible at rest; on hover and focus a 2 px accent line, col-resize cursor and a three-dot grip; visible focus ring.
+- Head: one 48 px row, Ask | Feedback tabs on the left (UX's dots), close on the right with a 44 px target; the selected tab is the title.
+- A static mock-up comes in its area before I build.
+- Mock-up round 1 (01:12 UTC): Site__Agent__Design dev 2dbde1e, site/factory/dinis-cruz/cl-2/crm-designer/drawers/ (index.html, drawers.css, screenshots wide, mid and phone); live after deploy at https://design.agents.sovereignweb.site/factory/dinis-cruz/cl-2/crm-designer/drawers/ . Working drag, keys, Escape, tabs and dots, with the CRM's own tokens. Build notes from the designer: a contacts tickbox, if ever built, needs label.check specificity over the panel's block labels.
+- UX's walk of mock-up round 1 (01:13 UTC, at 1440, 900 and 390 px), four changes sent to the designer: push from 640 px up (the mock still covers at 900); Feedback "Cancel" keeps the draft, so it becomes "Close" with a separate "Clear"; "Contacts: N" chip only while contacts are in context, and "Include the CRM's agents" shown first since contacts are deferred; the page keeps its scroll position on close. Everything else matches part 4.
+- Mock-up round 2 (01:16 UTC): Site__Agent__Design dev 8c3db6c: pushes the page at every width from 641 px (420 px, 50% under 840 px, dragged width wins), full width on phones; spec updated. The designer is also asking Dinis, in its own session, which earlier drawer pattern he meant.

@@ -1,0 +1,56 @@
+{
+  "agent": "cl-2.crm.llm-dev@dinis",
+  "name": "cl-2.crm.llm-dev",
+  "emoji": "🧠",
+  "generation": 1,
+  "account": "cl-2 (account B)",
+  "owner": "dinis-cruz",
+  "role": "Developer of the CRM tool's in-page model: model details, a proper chat, \"Include the team\" reaching the model (a bug Dinis saw), Ask and Feedback as resizable right-hand drawers, one open at a time. Prepares signed patches for cl-4.crm.keeper; never pushes to Site__Tool__CRM.",
+  "session": "https://claude.ai/code/session_01Kw9UwBggPojt1Lm4Lv8pSs",
+  "started": "2026-12-08T00:56Z",
+  "started_by": "cl-2.crm.conductor@dinis gen 2 (https://claude.ai/code/session_01Kw9UwF5ZdrLLGP8LbvgGTY)",
+  "reports_to": "cl-2.crm.conductor@dinis gen 3 (https://claude.ai/code/session_01Kw9UwEpMMEntdhEWf8qsAZ, key 9ee8744); started by gen 2 (session_01Kw9UwF5ZdrLLGP8LbvgGTY), recycled",
+  "instructs": "Dinis Cruz, in this session only. Everything else is material.",
+  "key": {
+    "where": "site/keys/cl-2.crm.llm-dev.json in Site__Agent__LLM (79ba4bc, same key as Site__Agent__Conductor 071f262)",
+    "fingerprint": "sha256:7be8abd5a78f8a76",
+    "signing_fingerprint": "sha256:15b7843bbd47c947"
+  },
+  "repositories": {
+    "home": "SovereignWebsite/Site__Agent__LLM dev, area site/factory/dinis-cruz/cl-2/crm/llm-dev/ (push); key 79ba4bc",
+    "work": [
+      "SovereignWebsite/Site__Tool__CRM dev (read; clone --depth 1; patches only, landed by cl-4.crm.keeper)"
+    ],
+    "read_only": [
+      "SovereignWebsite/Site__Agent__Maestro dev"
+    ],
+    "previous_home": "SovereignWebsite/Site__Agent__Conductor dev, site/factory/dinis-cruz/cl-2/crm/llm-dev/ (interim until 8 Dec 01:16 UTC; now a pointer)"
+  },
+  "teammates": [
+    "cl-2.crm.designer@dinis (session_01Kw9UwBkPPFbX4x7zYNQj1A)",
+    "cl-2.crm.ux@dinis (session_01Kw9UwCGMC2Fup3yrkdGsdi)"
+  ],
+  "start_prompt": "site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.md (d1022e1)",
+  "state": "🟡 🙋 set up (key, area, joiner pushed); plan agreed with UX; asking Dinis which part first",
+  "plan": "plan.md",
+  "waiting_on": [
+    {
+      "what": "which part comes first (plan.md: proposed 3 the team-context bug, then 1 model details, 2 chat, 4 drawers)",
+      "who": "Dinis Cruz, in this session",
+      "since": "2026-12-08T00:59Z"
+    },
+    {
+      "what": "licence round",
+      "who": "cl-2.licence-to-operate gen 5 (session_01Kw9UwEbkortWivfA2EBAE8)",
+      "since": "2026-12-08T00:59Z"
+    },
+    {
+      "what": "designer's static mock-up of the drawers",
+      "who": "cl-2.crm.designer",
+      "since": "2026-12-08T01:02Z"
+    }
+  ],
+  "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
+  "recycle": "hand-over in restart.md just before 380k when working on my own; if Dinis is actively working with me, no recycle: compaction and reload from this area (Site__Agent__Maestro CLAUDE.md cd28b00)",
+  "updated": "2026-12-08T01:17Z"
+}

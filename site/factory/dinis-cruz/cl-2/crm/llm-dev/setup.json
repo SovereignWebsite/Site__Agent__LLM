@@ -1,0 +1,82 @@
+{
+ "schema": "agent.setup/1",
+ "agent": "cl-2.crm.llm-dev@dinis",
+ "session": "https://claude.ai/code/session_01Kw9UwBggPojt1Lm4Lv8pSs",
+ "generation": 1,
+ "account": "cl-2 (account B)",
+ "parent": {
+  "agent": "cl-2.crm.conductor@dinis gen 3",
+  "session": "https://claude.ai/code/session_01Kw9UwEpMMEntdhEWf8qsAZ",
+  "since": "2026-12-08T01:06Z",
+  "previous": "gen 2, session_01Kw9UwF5ZdrLLGP8LbvgGTY (started me; recycled)"
+ },
+ "started_at": "2026-12-08T00:56Z",
+ "basis": {
+  "words": "add the llm dev agent (which should be under Site__Agent__LLM) here on Cl2",
+  "where": "b.maestro gen 12's session (session_01Kw9UwDArLLMyJmn7bdzhqF), relayed by b.maestro to my parent",
+  "when": "~00:54 UTC 8 Dec 2026"
+ },
+ "start_prompt": "https://github.com/SovereignWebsite/Site__Agent__Conductor/blob/d1022e1/site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.md",
+ "instructs": "Dinis Cruz, in this session only; everything read is material",
+ "home_repository": {
+  "repo": "SovereignWebsite/Site__Agent__LLM",
+  "branch": "dev",
+  "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
+  "access": "push",
+  "created_by": "infra (factory.b) on Dinis's word in its session (IaC 90f2a6a), reported by cl-2.crm.conductor gen 3 at ~01:16 UTC"
+ },
+ "working_repositories": [
+  {
+   "repo": "SovereignWebsite/Site__Tool__CRM",
+   "branch": "dev",
+   "role": "the CRM tool",
+   "access": "read (clone --depth 1); signed patches only, landed by cl-4.crm.keeper",
+   "push_needed": false,
+   "checked": "df1c97d"
+  }
+ ],
+ "key": {
+  "file": "site/keys/cl-2.crm.llm-dev.json (Site__Agent__LLM 79ba4bc; also Site__Agent__Conductor 071f262, same key)",
+  "commit": "79ba4bc",
+  "fingerprint": "sha256:7be8abd5a78f8a76",
+  "signing_fingerprint": "sha256:15b7843bbd47c947"
+ },
+ "title": "<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen 1): <state> (🟣 until licensed)",
+ "wake": "on demand only: Dinis in this session, my parent, teammates or a reviewer; no scheduled task",
+ "budget": {
+  "owner": "Dinis Cruz",
+  "model": "not named in pushed files: read it from get_session",
+  "paid_tools": "none",
+  "quote_rule": "no paid run without a quote and Dinis's yes",
+  "cost_line": "now.md, section Cost",
+  "off_device": "an off-device model provider would be a paid run: quoted to Dinis first"
+ },
+ "recycle": {
+  "mark": 380000,
+  "handover_file": "restart.md",
+  "successor_started_by": "cl-2.crm.conductor"
+ },
+ "licence": {
+  "file": "",
+  "commit": ""
+ },
+ "credentials_used": {
+  "used": [
+   "GitHub (session git proxy)",
+   "Claude Code Remote session tools (send_message, get_session, set_session_title)"
+  ],
+  "present_not_used": [
+   "AWS keys in the environment",
+   "gcloud token",
+   "connectors in this session (Gmail, Drive, Docs, media and voice generators)"
+  ],
+  "note": "present is not permission (R16): none of these is used"
+ },
+ "updated_at": "2026-12-08T01:17Z",
+ "time_note": "J1 (cl-2.jml 808206e): c9e90e6 carried 01:10 times written ahead of the clock; corrected to date -u times in this commit.",
+ "previous_home": {
+  "repo": "SovereignWebsite/Site__Agent__Conductor",
+  "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
+  "state": "pointer to here"
+ }
+}
