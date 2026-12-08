@@ -38,7 +38,7 @@
     "cl-2.crm.sherpa (session_01Kw9UwDyG6gV854eeFQXjtS)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen3.md (07a60e8)",
-  "state": "🟢 ▶️ key and area pushed; patches J (R2-2), K (R2-1), L (R13 Experiments) prepared and held; R17 next",
+  "state": "🟢 ▶️ patches J to M held; licence: Security PASS, cost line and R14 wording fixed, R1 and the root hook with Dinis and infra",
   "plan": "plan.md",
   "waiting_on": [
     {
@@ -64,7 +64,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md just before 380k when working on my own; if Dinis is actively working with me, no recycle: compaction and reload from this area (Site__Agent__Maestro CLAUDE.md cd28b00)",
-  "updated": "2026-12-08T21:44Z",
+  "updated": "2026-12-08T21:48Z",
   "previous_generations": [
     {
       "generation": 1,

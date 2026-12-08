@@ -57,7 +57,8 @@
   "paid_tools": "none",
   "quote_rule": "no paid run without a quote and Dinis's yes",
   "cost_line": "now.md, section Cost",
-  "off_device": "an off-device model provider would be a paid run: quoted to Dinis first"
+  "off_device": "an off-device model provider would be a paid run: quoted to Dinis first",
+  "quote": "cl-2.crm.conductor's quote: 5 to 20 USD per working session (cl-2.accountant gen 5, 528f10f)"
  },
  "recycle": {
   "mark": 380000,
@@ -70,7 +71,7 @@
  },
  "credentials_used": {
   "used": [
-   "my own session signing key (~/.sw-secret, made by tools/setup-signing.sh; public half site/keys/cl-2.crm.llm-dev.json, signing sha256:6883b874a7274ad9)",
+   "my own session signing key, signing fingerprint sha256:6883b874a7274ad9 (made by tools/setup-signing.sh; public half site/keys/cl-2.crm.llm-dev.json)",
    "GitHub (session git proxy)",
    "Claude Code Remote session tools (send_message, get_session, set_session_title)"
   ],
@@ -81,7 +82,7 @@
   ],
   "note": "present is not permission (R16): none of these is used"
  },
- "updated_at": "2026-12-08T21:44Z",
+ "updated_at": "2026-12-08T21:48Z",
  "previous_home": {
   "repo": "SovereignWebsite/Site__Agent__Conductor",
   "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
