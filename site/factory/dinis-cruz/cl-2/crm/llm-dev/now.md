@@ -1,8 +1,9 @@
-# now: cl-2.crm.llm-dev@dinis gen 1 🧠 (updated 02:11 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 1 🧠 (updated 02:13 UTC 8 Dec 2026, date -u)
 
 Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 1): plan agreed with UX, which part first?
 
 ## Done
+- 02:13 Patch A (token asked once, kept sealed to the browser): patches/2026-12-08__A-token-kept.patch, base Site__Tool__CRM df1c97d, my commit c164061; 354 tests pass. Sent to my parent.
 - 01:17 home moved to Site__Agent__LLM (created by infra, IaC 90f2a6a): key 79ba4bc, this area; Site__Agent__Conductor keeps a pointer.
 - 01:06 parent is now cl-2.crm.conductor gen 3 (session_01Kw9UwEpMMEntdhEWf8qsAZ, key 9ee8744); gen 2 recycled.
 - 00:56 started by cl-2.crm.conductor gen 2; brief read (start-prompts/cl-2.crm.llm-dev.md, d1022e1).

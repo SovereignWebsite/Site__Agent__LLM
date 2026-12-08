@@ -1,0 +1,170 @@
+From c164061162759c3508ded452dec3a794b9dd981a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 02:13:32 +0000
+Subject: [PATCH] crm/site: the access token is asked once, then kept sealed to
+ this browser (Patch A)
+
+Dinis Cruz, ~02:07 UTC 8 Dec 2026 (relayed verbatim by cl-2.crm.conductor): "when I provide a key on
+the browser, you should save it ... see, I'm even asked again for the token. Okay, can you fix this?"
+
+- token.mjs (new, pure): pickToken (memory, then the sealed one, then typed), keepPlan, the notes.
+- app.js loadVault: with no token given, use the one sealed to this browser (ME.savedToken()).
+- app.js Open your vault: an empty token field falls back to the sealed one, whatever the test flag.
+- app.js doPending: the write uses that token; a typed one is kept with keep(id, 'token:sg-send')
+  only after the write went through (tab memory only when the browser has no key yet), and the page
+  says once where it is kept. Never in a file, a vault or a commit; syncPersonal is not called.
+- tests: crm/tests/token.test.mjs (4); node --test crm/tests/*.test.mjs: 354 pass.
+crm.flag.token-from-handover is unchanged (waits on Dinis).
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBggPojt1Lm4Lv8pSs
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crm/site/app.js          | 14 ++++++++++++--
+ crm/site/token.mjs       | 31 +++++++++++++++++++++++++++++++
+ crm/tests/token.test.mjs | 32 ++++++++++++++++++++++++++++++++
+ 3 files changed, 75 insertions(+), 2 deletions(-)
+ create mode 100644 crm/site/token.mjs
+ create mode 100644 crm/tests/token.test.mjs
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 3f7f424..a66768c 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -25,6 +25,7 @@ import * as JN from './join.mjs'; // the self-serve join on You: Send my key, Sh
+ import * as DV from './devices.mjs'; // Your devices on You: add your iPhone's key from its picture (org-task0066)
+ import * as CV_ from './create.mjs';
+ import * as NT from './notify.mjs';
++import * as TK from './token.mjs'; // the access token: asked once, then kept sealed to this browser (Dinis, 8 Dec)
+ import * as CRUD from './crud.mjs'; // create, edit, delete (a tombstone) and restore on task and initiative pages (slice 2)
+ import qrcode from './vendor/qrcode-generator/2.0.4/qrcode.mjs'; // a shared vault's picture at level L when M is too small (create.mjs) // make a vault, then share it: #/create (org-task0081)
+ import * as FU from './followup.mjs'; // the lead follow-up screens: comments, initiatives, taking a task, Tagged you (org-task0025)
+@@ -35,6 +36,7 @@ const day = (iso) => (iso ? iso.slice(0, 10) : '–');
+ let V = null, NOW = 0, MODE = 'demo', OPENED = null, SYNTHETIC = true, VAULT_NAME = 'Demo';
+ // The open CRM vault (never the twin), its manifest, and the access token for writing: memory only.
+ let VAULT_ROLE = '', VAULT_ID = null, OWNS = null; // OWNS: ME.ownsVault for the open vault ('owner', 'root', 'created' or null) // the open vault's role in this browser's list and its id (org-task0064)
++let TOKEN_NOTE = ''; // said once after a typed token is kept (token.mjs)
+ let CRMV = null, CRM_MANIFEST = null, TOKEN = '', PENDING = null, FILES = {}, NEWKEY = null, JUST_ADDED = null;
+ // The access token comes with the hand-over (Dinis Cruz, about 16:57 UTC 1 Dec 2026, via cl-1.crm.onboarding: the token
+ // "you should had received already from the other QR code, so this is a bug"; org-dec00045/46): the sealed hand-over
+@@ -124,6 +126,8 @@ async function loadVault(crmKey, twinKey, remember, status, token = '') {
+   }
+   // A vault marked confidential asks for the passkey every time (org-task0035); others were unlocked once for the session.
+   if (m.crmManifest?.confidential === true) await ME.unlock({ step: true });
++  // No token given: the one kept sealed to this browser, if any, so a write does not ask again (token.mjs).
++  if (!token) token = await ME.savedToken().catch(() => '');
+   CRMV = crmVault; CRM_MANIFEST = m.crmManifest; TOKEN = token || ''; PENDING = null;
+   const synthetic = !!(v.manifest?.synthetic || m.crmManifest?.synthetic);
+   FILES = m.files;
+@@ -200,7 +204,7 @@ function wireOpen() {
+     const typed = ($('#k-token')?.value || '').trim();
+     $('#k-crm').value = ''; $('#k-twin').value = ''; if ($('#k-token')) $('#k-token').value = '';
+     const remember = $('#remember').checked;
+-    (TOKEN_FROM_HANDOVER && !typed ? ME.savedToken().catch(() => '') : Promise.resolve(typed)).then((token) => go(crm, twin || null, remember, token));
++    (!typed ? ME.savedToken().catch(() => '') : Promise.resolve(typed)).then((token) => go(crm, twin || null, remember, token)); // empty: the kept one
+   });
+   $('#recall')?.addEventListener('click', async () => {
+     try {
+@@ -841,10 +845,15 @@ async function doPending() {
+   const st = (t, bad) => { $('#w-status').textContent = t; $('#w-status').className = bad ? 'warn' : 'muted'; };
+   const p = PENDING;
+   if (MODE === 'vault') {
+-    const token = TOKEN || $('#w-token')?.value.trim();
++    const { token, source } = TK.pickToken({ held: TOKEN, saved: TOKEN ? '' : await ME.savedToken().catch(() => ''), typed: $('#w-token')?.value });
+     if (!token) return st('Not written. ' + CV_.READ_ONLY_LINE, true);
+     $('#w-go').disabled = true; st('Writing to your vault…');
+     try { await writeFiles(CRMV, token, p.files.map(({ path, text }) => ({ path, text }))); } catch (e) { $('#w-go').disabled = false; return st('Not written: ' + e.message, true); }
++    // It went through: a typed token is kept, sealed to this browser's key (never in a file or a vault), and used from now on.
++    const id = source === 'typed' ? await existingIdentity().catch(() => null) : null;
++    const plan = TK.keepPlan({ source, ok: true, canSeal: !!id });
++    if (plan === 'browser') { try { await keep(id, TK.TOKEN_SLOT, token); } catch { /* kept in this tab below either way */ } }
++    TOKEN = token; TOKEN_NOTE = TK.KEPT_NOTE[plan] || '';
+   }
+   for (const f of p.files) { if (f.text == null) delete FILES[f.path]; else FILES[f.path] = f.text; }
+   // In the demo's member view Sam's leads stay Sam's after a write (the overlay is laid again; the files stay as written).
+@@ -2059,6 +2068,7 @@ async function route() {
+   if (PENDING && !$('#pending')) PENDING.away = true;
+   else if (PENDING?.away) { PENDING.away = false; if (PENDING.logDraft && $('#log-action')) for (const [k, v] of Object.entries(PENDING.logDraft)) { const el = $('#' + k); if (el) el.value = v; } }
+   if (DM_DONE_NOTE) { $('#main h1')?.insertAdjacentHTML('afterend', doneNote(DM_DONE_NOTE)); DM_DONE_NOTE = ''; wireDoneNote(); }
++  if (TOKEN_NOTE) { $('#main h1')?.insertAdjacentHTML('afterend', `<p class="small muted" id="token-kept" role="status">${esc(TOKEN_NOTE)}</p>`); TOKEN_NOTE = ''; } // once, after a typed token is kept
+   $('#main').classList.toggle('has-nfy', !!$('#main > .next-for-you'));
+   document.body.classList.toggle('setup', page === 'me' && MODE === 'demo');
+   drawMenu(page); drawVaultHead(page, query); const trail = knownPage(page) ? stepTrail(page || 'today', id, query) : readTrail(); drawTrail(FV.isTopPage(page) || !knownPage(page) ? [] : trail); // recorded on top pages, drawn below them
+diff --git a/crm/site/token.mjs b/crm/site/token.mjs
+new file mode 100644
+index 0000000..0806b22
+--- /dev/null
++++ b/crm/site/token.mjs
+@@ -0,0 +1,31 @@
++// The SG/Send access token for writing: asked once, then kept sealed to this browser's own key (Dinis Cruz, about
++// 02:07 UTC 8 Dec 2026, relayed verbatim by cl-2.crm.conductor: "when I provide a key on the browser, you should save
++// it ... you have the ability to encrypt it with the public key that's already there ... see, I'm even asked again for
++// the token. Okay, can you fix this?"). The pure parts: which token a write uses, and whether a typed one is kept.
++// The sealing itself is pki.js keep(id, 'token:sg-send', ...), as for vault keys; the token never goes in a file, a
++// vault or a commit. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++
++export const TOKEN_SLOT = 'token:sg-send';
++
++// held: the token in this tab's memory (TOKEN); saved: the one sealed to this browser (ME.savedToken()); typed: the
++// write panel's field. The first that is there wins, so a person is asked only when none is.
++export function pickToken({ held = '', saved = '', typed = '' } = {}) {
++  const t = (s) => String(s || '').trim();
++  if (t(held)) return { token: t(held), source: 'held' };
++  if (t(saved)) return { token: t(saved), source: 'saved' };
++  if (t(typed)) return { token: t(typed), source: 'typed' };
++  return { token: '', source: null };
++}
++
++// Keep a typed token only after a write with it went through: a wrong token is never kept. canSeal: this browser has
++// its own key (You, Log in); without one the token stays in this tab's memory only.
++export function keepPlan({ source, ok, canSeal }) {
++  if (source !== 'typed' || !ok) return 'none';
++  return canSeal ? 'browser' : 'tab';
++}
++
++export const KEPT_NOTE = {
++  browser: 'Your access token is kept on this browser, sealed to its own key. You will not be asked for it again here.',
++  tab: 'Your access token is kept in this tab only. Log in on You to keep it on this browser, sealed to its key.',
++  none: '',
++};
+diff --git a/crm/tests/token.test.mjs b/crm/tests/token.test.mjs
+new file mode 100644
+index 0000000..0d3e2bd
+--- /dev/null
++++ b/crm/tests/token.test.mjs
+@@ -0,0 +1,32 @@
++// The access token for writing: asked once, then kept sealed to the browser (token.mjs). No real token: made-up
++// strings. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as TK from '../site/token.mjs';
++
++test('the token in memory wins, then the saved one, then the typed one', () => {
++  assert.deepEqual(TK.pickToken({ held: 'h', saved: 's', typed: 't' }), { token: 'h', source: 'held' });
++  assert.deepEqual(TK.pickToken({ held: '', saved: 's', typed: 't' }), { token: 's', source: 'saved' });
++  assert.deepEqual(TK.pickToken({ saved: '  ', typed: ' t ' }), { token: 't', source: 'typed' });
++  assert.deepEqual(TK.pickToken({}), { token: '', source: null });
++});
++
++test('a saved token means the write asks for nothing', () => {
++  const first = TK.pickToken({ held: '', saved: 'kept-one', typed: '' });
++  assert.equal(first.token, 'kept-one');
++  assert.equal(TK.keepPlan({ source: first.source, ok: true, canSeal: true }), 'none'); // already kept: nothing to do
++});
++
++test('a typed token is kept only after a write with it went through', () => {
++  assert.equal(TK.keepPlan({ source: 'typed', ok: true, canSeal: true }), 'browser');
++  assert.equal(TK.keepPlan({ source: 'typed', ok: false, canSeal: true }), 'none');
++  assert.equal(TK.keepPlan({ source: 'typed', ok: true, canSeal: false }), 'tab');
++  assert.equal(TK.keepPlan({ source: 'held', ok: true, canSeal: true }), 'none');
++});
++
++test('the notes say where it is kept, and only that', () => {
++  assert.match(TK.KEPT_NOTE.browser, /sealed to its own key/);
++  assert.match(TK.KEPT_NOTE.tab, /this tab only/);
++  assert.equal(TK.KEPT_NOTE.none, '');
++  assert.equal(TK.TOKEN_SLOT, 'token:sg-send');
++});
+-- 
+2.43.0
+
