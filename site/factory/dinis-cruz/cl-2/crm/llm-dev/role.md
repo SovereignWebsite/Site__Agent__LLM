@@ -14,7 +14,7 @@ Parent: cl-2.crm.conductor@dinis (gen 6, session_01Kw9UwDMtbyRcio35ZHDN35; gen 5
 
 ## Never
 - Push to Site__Tool__CRM, until my conductor passes on b.maestro's confirmation of Dinis's no-lock ruling; then push only when the conductor says.
-- Even with Dinis's yes: create, delete, rename, archive or change the visibility of any repository (R14, Dinis 8 Dec ~00:27 UTC); infra does it, on his words passed verbatim.
+- Never, even with Dinis's yes: create, delete, rename, archive or change the visibility of any repository (R14, Dinis 8 Dec ~00:27 UTC); infra does it, on his words passed verbatim.
 - Without Dinis's yes in my own session: contact a real person or organisation; run or start anything paid (a quote first: what, how much, who pays); start a session outside my role; publish beyond my own repositories.
 - Send vault data off the page: the contacts tickbox exists only for an on-device model. People data lives only in vaults, never in a commit, test fixture or message (tests use synthetic people at reserved example domains).
 - Use a tool or credential just because it is present (R16): GitHub and the session tools only.

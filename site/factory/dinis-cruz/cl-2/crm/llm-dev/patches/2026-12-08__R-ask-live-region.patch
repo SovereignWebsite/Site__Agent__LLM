@@ -1,0 +1,45 @@
+From e6778c6c61b631b432f1738b842c972f16fb505d Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 22:04:15 +0000
+Subject: [PATCH] crm/llm: Ask's answers are a polite live region (ux gen 3, on
+ Q)
+
+role=log, aria-live=polite, aria-label Answers, so a screen reader hears the answer
+arrive after Enter. 405 tests pass; tools/check.sh passes.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd
+---
+ crm/llm/panel.mjs      | 2 +-
+ crm/tests/llm.test.mjs | 5 +++++
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index dc4141b..7507044 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -50,7 +50,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   const q = el('textarea', { id: 'ask-q', rows: '3', placeholder: 'Ask about this page, for example: summarise this, or what should I do next?', 'aria-label': 'Your question' });
+   const go = el('button', { type: 'submit', id: 'ask-go' }, 'Ask');
+   const stop = el('button', { type: 'button', class: 'quiet', id: 'ask-stop', hidden: true, onclick: () => controller?.abort() }, 'Stop');
+-  const answers = el('ol', { class: 'ask-answers', id: 'ask-answers' });
++  const answers = el('ol', { class: 'ask-answers', id: 'ask-answers', role: 'log', 'aria-live': 'polite', 'aria-label': 'Answers' }); // a screen reader hears each answer arrive (ux gen 3)
+   const total = el('p', { class: 'small muted', id: 'ask-total' });
+   const voicePick = el('select', { id: 'ask-voice', 'aria-label': 'Voice for reading aloud' });
+   const voiceNote = el('p', { class: 'small muted', id: 'ask-voice-note' });
+diff --git a/crm/tests/llm.test.mjs b/crm/tests/llm.test.mjs
+index ff7915d..adb8347 100644
+--- a/crm/tests/llm.test.mjs
++++ b/crm/tests/llm.test.mjs
+@@ -222,3 +222,8 @@ test('D1b, D1c: the panel searches the page first, ticks site data by words only
+   assert.match(src, /e\.key === 'Enter' && !e\.shiftKey && !e\.isComposing/);
+   assert.match(src, /el\('div', \{ class: 'ask-row' \}, q, el\('div', \{ class: 'ask-buttons' \}, go, stop\)\)/);
+ });
++
++test('the answers are a polite live region, so an answer after Enter is heard (ux gen 3)', async () => {
++  const { readFile } = await import('node:fs/promises');
++  assert.match(await readFile(new URL('../llm/panel.mjs', import.meta.url), 'utf8'), /id: 'ask-answers', role: 'log', 'aria-live': 'polite'/);
++});
+-- 
+2.43.0
+

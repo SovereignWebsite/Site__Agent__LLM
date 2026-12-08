@@ -1,0 +1,224 @@
+From 9bc1a3417b729eab782791913d265b8508e423d4 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 22:01:00 +0000
+Subject: [PATCH] crm: the experiment frame runs nothing unless sandboxed (R28,
+ L-1 critical); L-2 limits (on P)
+
+cl-2.crm.security gen 2's review of patch L (Site__Agent__Security 68b9a03, 430a880):
+- L-1 critical: a same-site page could frame experiments/frame.html without the
+  sandbox, pick the nonce, take the port and run code on the CRM's origin. The
+  frame now sends its hello only when self.origin === 'null' and it is framed,
+  and takes a run only while its origin is opaque; otherwise it says it runs
+  only inside the CRM tool. A test runs frame.js with a real origin, unframed
+  and sandboxed: only the last sends a hello.
+- L-2: runSandboxed runs only from an experiment's row: the run gets only the
+  data fields the row declares (declaredOnly, after cleanData); vault code runs
+  only when the row names its SHA-256 and signer and the code's hash matches;
+  a frame that loads a second time (it navigated) is removed at once.
+  checkList requires fields on every row and sha256 plus signer on vault rows.
+  No vault experiment is listed until a signed one exists.
+404 tests pass; tools/check.sh passes. Chromium: an unsandboxed framing page got
+no hello and no port (the frame said so); the real sandboxed run ran with origin
+null and received only the declared field.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd
+---
+ crm/site/experiments.json      | 22 ++++++++++++++++---
+ crm/site/experiments.mjs       |  2 ++
+ crm/site/experiments/frame.js  |  7 ++++--
+ crm/site/sandbox.mjs           | 27 +++++++++++++++++++++--
+ crm/tests/experiments.test.mjs | 40 +++++++++++++++++++++++++++++++++-
+ 5 files changed, 90 insertions(+), 8 deletions(-)
+
+diff --git a/crm/site/experiments.json b/crm/site/experiments.json
+index 528a28b..cecab38 100644
+--- a/crm/site/experiments.json
++++ b/crm/site/experiments.json
+@@ -1,6 +1,6 @@
+ {
+  "schema": "crm.experiments/1",
+- "about": "Experiments in the CRM tool (R13): each one off until the owner switches it on in this browser on /admin/experiments/. A switch is kept in this browser only (localStorage crm.flag.<id>) and never writes to a vault. Promoted ones become part of the main UI in a new version. Code that comes from a vault runs only in the sandboxed frame (experiments/frame.html, next to the app), never on this page's origin.",
++ "about": "Experiments in the CRM tool (R13): each one off until the owner switches it on in this browser on /admin/experiments/. A switch is kept in this browser only (localStorage crm.flag.<id>) and never writes to a vault. Promoted ones become part of the main UI in a new version. Code that comes from a vault runs only in the sandboxed frame (experiments/frame.html, next to the app), never on this page's origin. A row declares the data fields its code may see (fields); vault code also names its SHA-256 and signer, and none is listed until a signed one exists (L-2).",
+  "experiments": [
+   {
+    "id": "token-from-handover",
+@@ -10,7 +10,13 @@
+    "since": "2026-12-08",
+    "state": "off",
+    "source": "repo",
+-   "variants": [{ "id": "1", "title": "On" }]
++   "variants": [
++    {
++     "id": "1",
++     "title": "On"
++    }
++   ],
++   "fields": []
+   },
+   {
+    "id": "share-from",
+@@ -20,7 +26,17 @@
+    "since": "2026-12-02",
+    "state": "off",
+    "source": "repo",
+-   "variants": [{ "id": "keeper", "title": "The keeper only" }, { "id": "keeper,known", "title": "The keeper and known browsers" }]
++   "variants": [
++    {
++     "id": "keeper",
++     "title": "The keeper only"
++    },
++    {
++     "id": "keeper,known",
++     "title": "The keeper and known browsers"
++    }
++   ],
++   "fields": []
+   }
+  ]
+ }
+diff --git a/crm/site/experiments.mjs b/crm/site/experiments.mjs
+index b5c556e..c5e6f2e 100644
+--- a/crm/site/experiments.mjs
++++ b/crm/site/experiments.mjs
+@@ -24,6 +24,8 @@ export function checkList(list) {
+     if (v.length < 1 || v.length > 3) errs.push(`${at}: one to three variants`);
+     if (v.some((y) => !String(y?.id || '').trim() || !String(y?.title || '').trim())) errs.push(`${at}: every variant needs an id and a title`);
+     if (v.some((y) => y?.id === '0')) errs.push(`${at}: variant id 0 means off`);
++    if (!Array.isArray(x?.fields) || x.fields.some((f) => typeof f !== 'string')) errs.push(`${at}: fields must list the data fields it may see ([] for none)`);
++    if (x?.source === 'vault' && (!/^[0-9a-f]{64}$/.test(x?.sha256 || '') || !String(x?.signer || '').trim())) errs.push(`${at}: vault code needs its sha256 and signer`);
+   }
+   return errs;
+ }
+diff --git a/crm/site/experiments/frame.js b/crm/site/experiments/frame.js
+index b8d0177..4fe1fc8 100644
+--- a/crm/site/experiments/frame.js
++++ b/crm/site/experiments/frame.js
+@@ -10,7 +10,7 @@ const ch = new MessageChannel(), port = ch.port1;
+ const say = (kind, extra) => port.postMessage({ channel: 'crm-exp', kind, ...extra });
+ let ran = false;
+ port.onmessage = async (ev) => {
+-  const d = ev.data; if (ran || !d || d.channel !== 'crm-exp' || d.kind !== 'run' || typeof d.code !== 'string') return;
++  const d = ev.data; if (ran || self.origin !== 'null' || !d || d.channel !== 'crm-exp' || d.kind !== 'run' || typeof d.code !== 'string') return;
+   ran = true;
+   const url = URL.createObjectURL(new Blob([d.code], { type: 'text/javascript' }));
+   try {
+@@ -24,4 +24,7 @@ port.onmessage = async (ev) => {
+   fit(); new ResizeObserver(fit).observe(document.body);
+ };
+ // The hello carries this run's nonce (from the address the page gave) and the port; the run comes back on the port only.
+-parent.postMessage({ channel: 'crm-exp', kind: 'hello', nonce }, '*', [ch.port2]);
++// R28 / L-1 (cl-2.crm.security gen 2): run nothing unless this frame really is sandboxed (an opaque origin) and framed.
++// A page that frames this file without the sandbox would otherwise get a port and run code on the CRM's own origin.
++if (self.origin === 'null' && parent !== self) parent.postMessage({ channel: 'crm-exp', kind: 'hello', nonce }, '*', [ch.port2]);
++else root.textContent = 'This page runs experiments only inside the CRM tool, sealed off from it.';
+diff --git a/crm/site/sandbox.mjs b/crm/site/sandbox.mjs
+index e023c43..bc2c043 100644
+--- a/crm/site/sandbox.mjs
++++ b/crm/site/sandbox.mjs
+@@ -4,6 +4,10 @@
+ // (experiments/frame.html, next to the app), and gets only the data the page passes by message: never a token or a key. Messages back
+ // are data: accepted only from that frame, and any write they ask for goes through the page's shown-first confirm
+ // panel, never straight from a message. Promotion to the main UI is only as signed, versioned files in the repository.
++// The frame itself refuses to run anything unless its own origin is opaque ("null") and it is framed (R28, L-1,
++// cl-2.crm.security gen 2): framing experiments/frame.html without the sandbox gets no hello and no port. A vault
++// experiment runs only with the code's SHA-256 and signer named in experiments.json, gets only the data fields its row
++// declares, and its frame is removed if it ever loads a second time (it navigated: L-2).
+ // By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
+ 
+ export const FRAME_SRC = new URL('./experiments/frame.html', import.meta.url).href; // next to this module, wherever the app is served (/app/ on the site)
+@@ -53,8 +57,25 @@ export function cleanData(x, depth = 0) {
+ 
+ // Browser: put a sandboxed frame in `box` and run `code` (the experiment's module text, read from a vault) with
+ // `data`. onPropose(files, title) is called for a proposed write (the caller shows its confirm panel). Returns stop().
+-export function runSandboxed(box, { code, data = {}, title = 'Experiment', onPropose = () => {}, onError = () => {} }) {
+-  const payload = { channel: 'crm-exp', kind: 'run', code: String(code || ''), data: cleanData(data) };
++// Pure: only the top-level fields the experiment's row declares (L-2), after cleanData.
++export function declaredOnly(data, fields) {
++  const clean = cleanData(data || {}), out = {};
++  for (const k of Array.isArray(fields) ? fields : []) if (Object.prototype.hasOwnProperty.call(clean, k)) out[k] = clean[k];
++  return out;
++}
++export async function sha256Hex(text) {
++  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
++  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
++}
++
++// exp: the experiment's row (experiments.json): its fields, and for vault code its sha256 and signer.
++export async function runSandboxed(box, { exp, code, data = {}, title = 'Experiment', onPropose = () => {}, onError = () => {} }) {
++  if (!exp || !Array.isArray(exp.fields)) throw new Error('an experiment runs only from its row in experiments.json');
++  if (exp.source === 'vault') {
++    if (!/^[0-9a-f]{64}$/.test(exp.sha256 || '') || !String(exp.signer || '').trim()) throw new Error('vault code runs only when its row names its SHA-256 and signer');
++    if ((await sha256Hex(code)) !== exp.sha256) throw new Error('this code is not the code its row names (SHA-256 differs): not run');
++  }
++  const payload = { channel: 'crm-exp', kind: 'run', code: String(code || ''), data: declaredOnly(data, exp.fields) };
+   const nonce = newNonce(), f = document.createElement('iframe');
+   f.setAttribute('sandbox', SANDBOX); f.setAttribute('src', `${FRAME_SRC}#${nonce}`); f.setAttribute('title', title);
+   f.setAttribute('referrerpolicy', 'no-referrer'); f.className = 'exp-frame';
+@@ -70,6 +91,8 @@ export function runSandboxed(box, { code, data = {}, title = 'Experiment', onPro
+     };
+     port.postMessage(payload); // over the frame's own port: no window, no targetOrigin "*"
+   };
++  // L-2: a frame that loads a second time has navigated (its code moved it): remove it at once.
++  let loads = 0; f.addEventListener('load', () => { if (++loads > 1) { port?.close(); f.remove(); onError('The experiment left its frame, so it was closed.'); } });
+   addEventListener('message', hello); box.replaceChildren(f);
+   return () => { removeEventListener('message', hello); port?.close(); f.remove(); };
+ }
+diff --git a/crm/tests/experiments.test.mjs b/crm/tests/experiments.test.mjs
+index 9dc79cd..1b14d72 100644
+--- a/crm/tests/experiments.test.mjs
++++ b/crm/tests/experiments.test.mjs
+@@ -10,7 +10,7 @@ import { readExperiments, experimentsPageArgs, EXPERIMENTS_JS } from '../admin/e
+ const read = (p) => readFile(new URL(p, import.meta.url), 'utf8');
+ const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
+ const LIST = readExperiments();
+-const X = { id: 'two-ways', title: 'Two ways', line: 'x', owner: 'o', since: '2026-12-08', state: 'off', source: 'repo', variants: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }] };
++const X = { id: 'two-ways', title: 'Two ways', line: 'x', owner: 'o', since: '2026-12-08', state: 'off', source: 'repo', fields: [], variants: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }] };
+ 
+ test('the list checks out, and a bad one says why', () => {
+   assert.deepEqual(EX.checkList(LIST), []);
+@@ -116,3 +116,41 @@ test('a run never carries a key or a token to the frame', () => {
+   for (const bad of [{ token: 'x' }, { nested: { accessToken: 'x' } }, { vault_key: 'x' }, { key: 'x' }, { password: 'x' }, { note: 'abcdefabcdefabcdef12:abcdef12' }, { d: new Date() }])
+     assert.throws(() => SB.cleanData(bad), undefined, JSON.stringify(bad));
+ });
++
++// R28 / L-1 and R29 / L-2 (cl-2.crm.security gen 2, Site__Agent__Security 68b9a03, 430a880).
++async function runFrame({ origin, framed = true }) {
++  const vm = await import('node:vm');
++  const sent = [], root = { textContent: '', replaceChildren() {} };
++  const parent = { postMessage: (...a) => sent.push(a) };
++  class MessageChannel { constructor() { this.port1 = { postMessage() {}, onmessage: null }; this.port2 = {}; } }
++  const ctx = { document: { getElementById: () => root }, location: { hash: '#n0nce' }, MessageChannel, URL, Blob, console };
++  ctx.self = { origin }; ctx.parent = framed ? parent : ctx.self; ctx.self = Object.assign(ctx.self, {}); if (!framed) ctx.parent = ctx.self;
++  vm.runInNewContext(await read('../site/experiments/frame.js'), ctx);
++  return { sent, text: root.textContent };
++}
++test('L-1: the frame sends no hello unless its origin is opaque and it is framed', async () => {
++  assert.equal((await runFrame({ origin: 'null' })).sent.length, 1, 'sandboxed and framed: one hello');
++  for (const o of [{ origin: 'https://crm.tool.sovereignweb.site' }, { origin: 'http://localhost:8766' }, { origin: 'null', framed: false }]) {
++    const r = await runFrame(o);
++    assert.equal(r.sent.length, 0, JSON.stringify(o)); assert.match(r.text, /only inside the CRM tool/);
++  }
++});
++
++test('L-2: a run gets only declared fields; vault code needs its SHA-256 and signer, and must match', async () => {
++  assert.deepEqual(SB.declaredOnly({ name: 'Ana Example', org: 'Acme Example', email: 'a@example.org' }, ['name', 'org']), { name: 'Ana Example', org: 'Acme Example' });
++  assert.deepEqual(SB.declaredOnly({ name: 'x' }, []), {});
++  assert.throws(() => SB.declaredOnly({ token: 'x' }, ['token']));
++  const code = 'export default () => {}', h = await SB.sha256Hex(code);
++  assert.match(h, /^[0-9a-f]{64}$/);
++  await assert.rejects(SB.runSandboxed({}, { code }), /from its row/);
++  await assert.rejects(SB.runSandboxed({}, { exp: { ...X, source: 'vault', fields: [] }, code }), /SHA-256 and signer/);
++  await assert.rejects(SB.runSandboxed({}, { exp: { ...X, source: 'vault', fields: [], signer: 's', sha256: '0'.repeat(64) }, code }), /not the code its row names/);
++  const errs = EX.checkList({ schema: 'crm.experiments/1', experiments: [{ ...X, fields: undefined }, { ...X, id: 'v-one', source: 'vault', fields: [] }] }).join('\n');
++  assert.match(errs, /fields must list/); assert.match(errs, /vault code needs its sha256 and signer/);
++  assert.equal(LIST.experiments.filter((x) => x.source === 'vault').length, 0, 'no vault experiment is listed until a signed one exists');
++});
++
++test('L-2: a frame that loads a second time is removed (reads the code)', async () => {
++  const src = await read('../site/sandbox.mjs');
++  assert.match(src, /if \(\+\+loads > 1\) \{ port\?\.close\(\); f\.remove\(\);/);
++});
+-- 
+2.43.0
+
