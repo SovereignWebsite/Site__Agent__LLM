@@ -1,0 +1,203 @@
+From 5e069f2ef0ad395590c44989eb4e6759501d592b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 02:15:03 +0000
+Subject: [PATCH] crm/site: say whether a write went through, where it was
+ pressed (Patch B)
+
+Dinis Cruz, ~02:07 UTC 8 Dec 2026 (relayed verbatim by cl-2.crm.conductor): "I'm actually confused if
+this has gone or not". Wording from cl-2.crm.ux: "Saved to the vault at HH:MM" / "Not saved: <why>.
+Nothing was written.", kept until the next action.
+
+- writeresult.mjs (new, pure): mismatches (written vs read back), writeResult, resultHtml (role=status).
+- vault.js: readBack(vault, files) reads the written paths back after a write (reads only).
+- app.js doPending: on failure the panel stays with "Not saved: <why>. Nothing was written."; on success
+  the files are read back and the line "Saved to the vault at HH:MM UTC." (or which files did not read
+  back) shows on that page until the next change or another page.
+- style.css: #write-result.
+- tests: crm/tests/writeresult.test.mjs (5); node --test crm/tests/*.test.mjs: 359 pass. Smoke: the built
+  site's demo loads with no errors and both new modules resolve. A real write needs a vault and a token:
+  not run here.
+Applies on top of Patch A (c164061).
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBggPojt1Lm4Lv8pSs
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crm/site/app.js                | 12 ++++++++++--
+ crm/site/style.css             |  1 +
+ crm/site/vault.js              | 17 +++++++++++++++++
+ crm/site/writeresult.mjs       | 29 ++++++++++++++++++++++++++++
+ crm/tests/writeresult.test.mjs | 35 ++++++++++++++++++++++++++++++++++
+ 5 files changed, 92 insertions(+), 2 deletions(-)
+ create mode 100644 crm/site/writeresult.mjs
+ create mode 100644 crm/tests/writeresult.test.mjs
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index a66768c..0d33a13 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -8,7 +8,8 @@ import { nextForYou, challengedDecisions, decisionFor, answerFiles, decisionGrap
+ import { personalVaultFiles, readPersonal, checkPersonal, browserFile, browserActive, keychainFile, rotatePersonalFiles, movedFiles } from './crm.mjs';
+ import { readVault, checkCrm, leadBoard, followUps, company, contacts, unlinkedThreads, linkFile, companyFiles, personFile, newVaultFiles, newId, KINDS, actionFile, leadEditFile, timeline, ACTION_KINDS, importFiles, IMPORT_COLUMNS, theDay, FOLLOW_UP_DAYS, keyRecord, keyFile, personKey, nudgeWarning, outbox, outboxDraftFile, approvalFile, gmailMeta, sentOnDay, emailBasis, basisFile, draftBasisProblems, BASIS_MAX, DAY } from './crm.mjs';
+ import { messageOf, problems as gmailProblems, MAX_PER_DAY } from './gmail-send.js'; // the Gmail tool's sending rules, unedited (crm/vendor/gmail-send/)
+-import { keyKind, openVault, readAll, merge, whyNotWritable, writeFiles, createCrmVault } from './vault.js';
++import { keyKind, openVault, readAll, merge, whyNotWritable, writeFiles, readBack, createCrmVault } from './vault.js';
++import * as WR from './writeresult.mjs'; // whether a write went through, said where it was pressed (Dinis, 8 Dec)
+ import { identity, existingIdentity, keep, recall, forget, kept } from './pki.js';
+ import * as ME from './me.js';
+ import * as OBS from './observe.js'; // the observability lane (crm.event/1): on in demo, off for real users (see observe.js)
+@@ -37,6 +38,7 @@ let V = null, NOW = 0, MODE = 'demo', OPENED = null, SYNTHETIC = true, VAULT_NAM
+ // The open CRM vault (never the twin), its manifest, and the access token for writing: memory only.
+ let VAULT_ROLE = '', VAULT_ID = null, OWNS = null; // OWNS: ME.ownsVault for the open vault ('owner', 'root', 'created' or null) // the open vault's role in this browser's list and its id (org-task0064)
+ let TOKEN_NOTE = ''; // said once after a typed token is kept (token.mjs)
++let WRITE_RESULT = null; // { ok, text, page }: the last write's line, shown on its page until the next action (writeresult.mjs)
+ let CRMV = null, CRM_MANIFEST = null, TOKEN = '', PENDING = null, FILES = {}, NEWKEY = null, JUST_ADDED = null;
+ // The access token comes with the hand-over (Dinis Cruz, about 16:57 UTC 1 Dec 2026, via cl-1.crm.onboarding: the token
+ // "you should had received already from the other QR code, so this is a bug"; org-dec00045/46): the sealed hand-over
+@@ -834,6 +836,7 @@ function pendingPanel() {
+ }
+ 
+ function ask(title, make, summary = null) {
++  WRITE_RESULT = null; // a new change: the last write's line has done its job
+   try { const r = make(); PENDING = Array.isArray(r) ? { title, files: r, summary } : { title, files: r.files, note: r.note, summary }; PENDING.from = pagePath(); PENDING.focus = true; if (!PENDING.files.length) throw new Error(PENDING.note || 'nothing to write'); }
+   catch (e) { const el = $('#form-error'); if (el) el.textContent = e.message; else alert(e.message); return; }
+   route();
+@@ -848,7 +851,11 @@ async function doPending() {
+     const { token, source } = TK.pickToken({ held: TOKEN, saved: TOKEN ? '' : await ME.savedToken().catch(() => ''), typed: $('#w-token')?.value });
+     if (!token) return st('Not written. ' + CV_.READ_ONLY_LINE, true);
+     $('#w-go').disabled = true; st('Writing to your vault…');
+-    try { await writeFiles(CRMV, token, p.files.map(({ path, text }) => ({ path, text }))); } catch (e) { $('#w-go').disabled = false; return st('Not written: ' + e.message, true); }
++    const written = p.files.map(({ path, text }) => ({ path, text }));
++    try { await writeFiles(CRMV, token, written); } catch (e) { $('#w-go').disabled = false; return st(WR.writeResult({ ok: false, error: e }).text, true); }
++    st('Saved. Checking what the vault holds now…');
++    const wrong = WR.mismatches(written, await readBack(CRMV, written).catch(() => ({})));
++    WRITE_RESULT = { ...WR.writeResult({ ok: true, at: new Date(), wrong }), page: p.from || pagePath() };
+     // It went through: a typed token is kept, sealed to this browser's key (never in a file or a vault), and used from now on.
+     const id = source === 'typed' ? await existingIdentity().catch(() => null) : null;
+     const plan = TK.keepPlan({ source, ok: true, canSeal: !!id });
+@@ -2068,6 +2075,7 @@ async function route() {
+   if (PENDING && !$('#pending')) PENDING.away = true;
+   else if (PENDING?.away) { PENDING.away = false; if (PENDING.logDraft && $('#log-action')) for (const [k, v] of Object.entries(PENDING.logDraft)) { const el = $('#' + k); if (el) el.value = v; } }
+   if (DM_DONE_NOTE) { $('#main h1')?.insertAdjacentHTML('afterend', doneNote(DM_DONE_NOTE)); DM_DONE_NOTE = ''; wireDoneNote(); }
++  if (WRITE_RESULT) { if (WRITE_RESULT.page === pagePath() && !PENDING) { const h = WR.resultHtml(WRITE_RESULT, esc); $('#main h1') ? $('#main h1').insertAdjacentHTML('afterend', h) : $('#main').insertAdjacentHTML('afterbegin', h); } else WRITE_RESULT = null; } // kept on its page until the next action
+   if (TOKEN_NOTE) { $('#main h1')?.insertAdjacentHTML('afterend', `<p class="small muted" id="token-kept" role="status">${esc(TOKEN_NOTE)}</p>`); TOKEN_NOTE = ''; } // once, after a typed token is kept
+   $('#main').classList.toggle('has-nfy', !!$('#main > .next-for-you'));
+   document.body.classList.toggle('setup', page === 'me' && MODE === 'demo');
+diff --git a/crm/site/style.css b/crm/site/style.css
+index dc9c482..95d8a99 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -46,6 +46,7 @@ input.key { font: 13px ui-monospace, monospace; width: min(100%, 640px); padding
+ .thumbs img { max-height: 80px; margin: 4px; border-radius: 4px; }
+ .open textarea { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); width: 100%; }
+ .status.bad { color: var(--warn); } .status.ok { color: var(--accent); }
++#write-result { margin: 8px 0; } #write-result.ok { color: var(--accent); } /* whether a write went through (writeresult.mjs) */
+ .reply { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; } .reply .when { color: var(--muted); font-size: 13px; margin: 0; }
+ html.dropping body { outline: 3px dashed var(--accent); outline-offset: -6px; }
+ .timeline .when { font-variant-numeric: tabular-nums; color: var(--muted); }
+diff --git a/crm/site/vault.js b/crm/site/vault.js
+index 863e7a9..51fe05c 100644
+--- a/crm/site/vault.js
++++ b/crm/site/vault.js
+@@ -181,5 +181,22 @@ export async function writeFiles(vault, token, files) {
+   } finally { vault._sgSend.token = ''; }
+ }
+ 
++// After a write: read the written paths back from the vault, { path: text | null } (null: not there), so the page can
++// say whether it went through (writeresult.mjs). Reads only; a path that cannot be read counts as not there.
++export async function readBack(vault, files) {
++  const dec = new TextDecoder(), out = {};
++  for (const f of files) {
++    const parts = f.path.split('/'), name = parts.pop(), folder = '/' + parts.join('/');
++    try {
++      if (vault.needsLoading?.(folder)) await vault.loadSubTreeOnDemand(folder);
++      const there = (vault.listFolder(folder) || []).some((e) => e.name === name && e.type === 'file');
++      if (!there) { out[f.path] = null; continue; }
++      const bytes = await vault.getFile(folder, name);
++      out[f.path] = typeof bytes === 'string' ? bytes : dec.decode(bytes);
++    } catch { out[f.path] = null; }
++  }
++  return out;
++}
++
+ // One file: kept for callers that write a single link.
+ export const writeOne = (vault, token, path, text) => writeFiles(vault, token, [{ path, text }]);
+diff --git a/crm/site/writeresult.mjs b/crm/site/writeresult.mjs
+new file mode 100644
+index 0000000..8df6ba4
+--- /dev/null
++++ b/crm/site/writeresult.mjs
+@@ -0,0 +1,29 @@
++// Whether a write went through, said plainly where the person pressed (Dinis Cruz, about 02:07 UTC 8 Dec 2026, relayed
++// verbatim by cl-2.crm.conductor: "I'm actually confused if this has gone or not"). Wording from cl-2.crm.ux: "Saved to
++// the vault at HH:MM" / "Not saved: <why>. Nothing was written.", kept until the next action. The pure parts: comparing
++// what was meant with what the vault reads back, and the line. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++
++// files: [{ path, text }] as written (text null: removed); back: { path: text | null } as read from the vault after the
++// write (null: not there). Returns the paths that do not match.
++export function mismatches(files, back) {
++  return (files || []).filter((f) => {
++    const got = Object.prototype.hasOwnProperty.call(back || {}, f.path) ? back[f.path] : undefined;
++    return f.text == null ? got != null : got !== f.text;
++  }).map((f) => f.path);
++}
++
++const hhmm = (at) => String(at instanceof Date ? at.toISOString() : at || '').slice(11, 16);
++const why = (e) => String(e?.message || e || 'unknown reason').replace(/[.\s]+$/, '');
++
++// { ok, at, error, wrong }: ok after the write and its read-back; wrong: paths that did not read back as written.
++export function writeResult({ ok, at, error = null, wrong = [] } = {}) {
++  if (!ok) return { ok: false, text: `Not saved: ${why(error)}. Nothing was written.` };
++  if (wrong.length) return { ok: false, text: `Saved at ${hhmm(at)} UTC, but ${wrong.length === 1 ? 'one file' : `${wrong.length} files`} did not read back as written (${wrong.join(', ')}). Open the page again to see what the vault holds.` };
++  return { ok: true, text: `Saved to the vault at ${hhmm(at)} UTC.` };
++}
++
++// The line, escaped; role=status so a screen reader hears it.
++export function resultHtml(r, esc) {
++  if (!r?.text) return '';
++  return `<p id="write-result" class="${r.ok ? 'ok' : 'warn'}" role="status">${esc(r.text)}</p>`;
++}
+diff --git a/crm/tests/writeresult.test.mjs b/crm/tests/writeresult.test.mjs
+new file mode 100644
+index 0000000..91bf435
+--- /dev/null
++++ b/crm/tests/writeresult.test.mjs
+@@ -0,0 +1,35 @@
++// Whether a write went through (writeresult.mjs). Made-up paths and text. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as WR from '../site/writeresult.mjs';
++
++const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
++
++test('what reads back as written is no mismatch; a change or a missing file is', () => {
++  const files = [{ path: 'crm/a.json', text: '{"a":1}' }, { path: 'crm/b.json', text: null }];
++  assert.deepEqual(WR.mismatches(files, { 'crm/a.json': '{"a":1}', 'crm/b.json': null }), []);
++  assert.deepEqual(WR.mismatches(files, { 'crm/a.json': '{"a":2}', 'crm/b.json': null }), ['crm/a.json']);
++  assert.deepEqual(WR.mismatches(files, { 'crm/b.json': 'still here' }), ['crm/a.json', 'crm/b.json']);
++});
++
++test('saved: the time, in UTC', () => {
++  assert.deepEqual(WR.writeResult({ ok: true, at: '2026-12-08T02:31:09Z' }), { ok: true, text: 'Saved to the vault at 02:31 UTC.' });
++});
++
++test('not saved: the reason, and that nothing was written', () => {
++  assert.equal(WR.writeResult({ ok: false, error: new Error('the vault service said 401.') }).text, 'Not saved: the vault service said 401. Nothing was written.');
++});
++
++test('saved but not reading back: says which files', () => {
++  const r = WR.writeResult({ ok: true, at: new Date('2026-12-08T02:31:00Z'), wrong: ['crm/a.json'] });
++  assert.equal(r.ok, false);
++  assert.match(r.text, /^Saved at 02:31 UTC, but one file did not read back as written \(crm\/a\.json\)/);
++});
++
++test('the line is escaped and announced', () => {
++  const h = WR.resultHtml(WR.writeResult({ ok: false, error: '<b>x</b>' }), esc);
++  assert.match(h, /role="status"/);
++  assert.match(h, /class="warn"/);
++  assert.ok(!h.includes('<b>'));
++  assert.equal(WR.resultHtml(null, esc), '');
++});
+-- 
+2.43.0
+
