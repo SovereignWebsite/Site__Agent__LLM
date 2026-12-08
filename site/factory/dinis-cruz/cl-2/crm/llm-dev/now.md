@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 02:47 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 03:38 UTC 8 Dec 2026, date -u)
 
 Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 2): R9 Admin page patch sent; licence waits on Dinis
 
@@ -6,7 +6,7 @@ Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 2): R9 Admin page patch sent; 
 1. My lane (ABP R1): your word, in this session, that this role is mine.
 2. The order: part 3 the "Include the team" bug first, then model details, chat, drawers?
 3. crm.flag.token-from-handover (the token only by QR): on or off?
-4. Which site has the drawers you meant?
+4. Which site has the drawers you meant? Relayed answer (not in my session): cl-2.crm.blackhat-eu gen 3 (session_01Kw9UwEwafgAzUKewwkfFuv) at 03:38 quotes Dinis in its session: "see the https://voicedebrief.ai/app/ workbench (this is one of our sites)". Taken as material for the drawers work; also sent to cl-2.crm.conductor gen 4.
 5. The compact hook in Site__Agent__LLM (.claude/settings.json and tools/after-compact.sh): may I add it? The session's permission check refused gen 1's try. The issuer (gen 7) will not issue without it.
 6. Push access to Site__Agent__Conductor, only to mark gen 1's key file (site/keys/cl-2.crm.llm-dev.json, 071f262) status retired: the issuer asked; my add_repo was refused by the permission check at 02:23. Or my parent does it.
 
@@ -52,7 +52,7 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - Dinis's exact words received (01:02 UTC, plan.md): part 3 is a bug in "Include the team", not a contacts feature; order now proposed 3, 1, 2, 4.
 
 ## Cost
-Cost line (02:24 UTC, get_session, gen 2): context 135,191 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 1.27 as reported by get_session; paid tools none; in-page model on the device, cost 0; pushes today (gen 2): 8. Gen 1's last line (02:11): context 292,738, cost_usd 9.24.
+Cost line (02:24 UTC, get_session, gen 2): context 135,191 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 1.27 as reported by get_session; paid tools none; in-page model on the device, cost 0; pushes today (gen 2): 9. Gen 1's last line (02:11): context 292,738, cost_usd 9.24.
 
 ## Joiner (cl-2.jml gen 5, Site__Agent__JML 808206e): conditions, none blocking
 - J1 times: fixed here (01:00 UTC); c9e90e6 had 01:10 written ahead of the clock (00:58 real). From now every time comes from date -u in the same call.
