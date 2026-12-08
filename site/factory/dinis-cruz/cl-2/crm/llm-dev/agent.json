@@ -31,23 +31,18 @@
     "cl-2.crm.ux@dinis gen 2 (session_01Kw9UwDBby8QnoKSp7XL2ha)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen2.md (bc8e77c)",
-  "state": "🟣 ⏳ key swapped (4ac63c9); area moved to gen 2; licence round and JML mover next; patches A, B, C with b.maestro for cl-4.crm.keeper",
+  "state": "🟣 🙋 key swapped and checked; gen 1 archived; licence round (issuer gen 7) and JML mover (gen 6) sent; five questions for Dinis",
   "plan": "plan.md",
   "waiting_on": [
     {
-      "what": "check of the key swap and archive of gen 1",
-      "who": "cl-2.crm.conductor gen 3",
-      "since": "2026-12-08T02:21Z"
-    },
-    {
       "what": "licence round",
-      "who": "cl-2.licence-to-operate gen 6 (session_01Kw9UwBmuRh4HCUPBYeSx88)",
-      "since": "2026-12-08T02:21Z"
+      "who": "cl-2.licence-to-operate gen 7 (session_01Kw9UwCR3poaRaKQxFAKh4L)",
+      "since": "2026-12-08T02:23Z"
     },
     {
       "what": "JML mover gen 1 to gen 2",
-      "who": "cl-2.jml gen 5 (session_01Kw9UwF2uu7giCL3wCjkNC8)",
-      "since": "2026-12-08T02:21Z"
+      "who": "cl-2.jml gen 6 (session_01Kw9UwDTQjbXcQFeQvFds7t)",
+      "since": "2026-12-08T02:23Z"
     },
     {
       "what": "lane (ABP R1), order, crm.flag.token-from-handover, which site has the drawers, compact hook here",
@@ -62,7 +57,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md just before 380k when working on my own; if Dinis is actively working with me, no recycle: compaction and reload from this area (Site__Agent__Maestro CLAUDE.md cd28b00)",
-  "updated": "2026-12-08T02:21Z",
+  "updated": "2026-12-08T02:23Z",
   "previous_generations": [
     {
       "generation": 1,

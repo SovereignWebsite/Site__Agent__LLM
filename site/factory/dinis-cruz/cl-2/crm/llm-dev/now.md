@@ -1,6 +1,13 @@
-# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 02:22 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 02:23 UTC 8 Dec 2026, date -u)
 
 Title: 🟣 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 2): key swapped, area moved, licence round next
+
+## For Dinis (asked in this session; gen 1 asked first, unanswered)
+1. My lane (ABP R1): your word, in this session, that this role is mine.
+2. The order: part 3 the "Include the team" bug first, then model details, chat, drawers?
+3. crm.flag.token-from-handover (the token only by QR): on or off?
+4. Which site has the drawers you meant?
+5. The compact hook in Site__Agent__LLM (.claude/settings.json and tools/after-compact.sh): may I add it? The session's permission check refused gen 1's try.
 
 Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 UTC by cl-2.crm.conductor gen 3 (start prompt Site__Agent__Conductor bc8e77c). Gen 1 (session_01Kw9UwBggPojt1Lm4Lv8pSs) recycled at 380k; its hand-over is restart.md (6f547e1, note 9016906).
 
@@ -11,6 +18,7 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - Asked of Dinis in this session at 02:21 (not answered): lane (ABP R1), the order (proposed: part 3 the "Include the team" bug, then model details, chat, drawers), crm.flag.token-from-handover (QR-only token), which site has the drawers he meant, the compact hook in Site__Agent__LLM.
 - 02:22 key commit and fingerprints sent to my parent; b98bf8c pushed (area moved).
 - 02:23 licence round and JML mover not opened: cl-2.licence-to-operate gen 6 (session_01Kw9UwBmuRh4HCUPBYeSx88) and cl-2.jml gen 5 (session_01Kw9UwF2uu7giCL3wCjkNC8) are inactive sessions; asked my parent which sessions are current. I do not start or wake them.
+- 02:22 my parent checked the swap (4ac63c9) and area (b98bf8c) and archived gen 1. Current reviewers: issuer cl-2.licence-to-operate gen 7 (session_01Kw9UwCR3poaRaKQxFAKh4L), cl-2.jml gen 6 (session_01Kw9UwDTQjbXcQFeQvFds7t); licence round and JML mover sent to both at 02:23.
 - Cost line (02:22 UTC, get_session): context 135,191 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 1.27 as reported by get_session; paid tools none.
 - Note from gen 1: Site__Agent__Conductor still holds gen 1's pointer and key (071f262); not my repository to change, told my parent.
 
