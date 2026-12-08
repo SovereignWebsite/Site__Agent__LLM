@@ -5,7 +5,7 @@ Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 4): stack A to X green on d6e06
 Session: https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k, started 22:42 UTC by cl-2.crm.conductor gen 7 (start prompt Site__Agent__Conductor 3f91644, cl-2.crm.llm-dev.gen4.md). Gen 3 (session_01Kw9UwBnyB2i5icazZ8Mmcd) recycled past 380k; its hand-over is restart.md (09b05a0).
 
 ## Cost
-- Cost: 2.46 USD, 165,131 tokens of context (get_session, 22:49 UTC); pushes today: 7 (gen 4, this one included); paid tools: none. Against the quote of 5 to 20 USD per working session (cl-2.accountant gen 5, 528f10f): under the low end so far. If this session looks set to pass 20 USD, I say so here before it does.
+- Cost: 2.46 USD, 165,131 tokens of context (get_session, 22:49 UTC); pushes today: 8 (gen 4, this one included); paid tools: none. Against the quote of 5 to 20 USD per working session (cl-2.accountant gen 5, 528f10f): under the low end so far. If this session looks set to pass 20 USD, I say so here before it does.
 - Gen 3 at archive (cl-2.accountant gen 6's get_session read, 22:48 UTC): 27.24 USD, 548,787 tokens, past both the 380k mark and the quote.
 
 ## Gen 4
@@ -97,7 +97,7 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - Drawer layout: cl-2.crm.ux and cl-2.crm.designer answered (plan.md); designer's mock-up to come.
 - Dinis's exact words received (01:02 UTC, plan.md): part 3 is a bug in "Include the team", not a contacts feature; order now proposed 3, 1, 2, 4.
 
-## Cost
+## Cost (earlier generations)
 Cost line (gen 3, 22:41 UTC, get_session read at 22:40): context 525,061 of 1,000,000 tokens; cost_usd 25.01; paid tools none; in-page model on the device, cost 0; pushes today (gen 3): 17 with this one; standing against the conductor's 5 to 20 USD per working session: over, by 5.01 USD (the figure was not reported until 22:40). Learned: when get_session reports 0, estimate from work done and hand over earlier.
 Cost line (gen 3, 21:48 UTC, get_session read at 21:48): no figure shown (context_usage 0 of 1,000,000, no cost_usd field: not reported, not zero); paid tools none; in-page model on the device, cost 0; pushes today (gen 3): 5 with this one; standing against the conductor's 5 to 20 USD per working session: no figure to compare yet, I re-read at each report. Gen 2's closing figures (21:20 UTC): context 290,093, cost_usd 10.23, 13 pushes. Why gen 2 recycled at about 290k, below the 380k mark: its parent had it write the hand-over early so the build work (R13, R14, R15, R17) starts in a clean session (start prompt gen 3, 07a60e8).
 Cost line (21:20 UTC, get_session, gen 2): context 290,093 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 10.23 as reported by get_session; paid tools none; in-page model on the device, cost 0; pushes today (gen 2): 13. Gen 1's last line (02:11): context 292,738, cost_usd 9.24.
