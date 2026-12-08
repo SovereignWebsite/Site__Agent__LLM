@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 02:21 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 02:22 UTC 8 Dec 2026, date -u)
 
 Title: 🟣 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 2): key swapped, area moved, licence round next
 
@@ -9,6 +9,9 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - Next: my parent checks the swap and archives gen 1; licence round with cl-2.licence-to-operate gen 6 (session_01Kw9UwBmuRh4HCUPBYeSx88); JML mover with cl-2.jml gen 5 (session_01Kw9UwF2uu7giCL3wCjkNC8).
 - Patches A, B, C (Site__Agent__LLM d293e88, 3467dd7, 4365607) are with b.maestro for cl-4.crm.keeper; I answer the keeper's questions through my parent.
 - Asked of Dinis in this session at 02:21 (not answered): lane (ABP R1), the order (proposed: part 3 the "Include the team" bug, then model details, chat, drawers), crm.flag.token-from-handover (QR-only token), which site has the drawers he meant, the compact hook in Site__Agent__LLM.
+- 02:22 key commit and fingerprints sent to my parent; b98bf8c pushed (area moved).
+- 02:23 licence round and JML mover not opened: cl-2.licence-to-operate gen 6 (session_01Kw9UwBmuRh4HCUPBYeSx88) and cl-2.jml gen 5 (session_01Kw9UwF2uu7giCL3wCjkNC8) are inactive sessions; asked my parent which sessions are current. I do not start or wake them.
+- Cost line (02:22 UTC, get_session): context 135,191 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 1.27 as reported by get_session; paid tools none.
 - Note from gen 1: Site__Agent__Conductor still holds gen 1's pointer and key (071f262); not my repository to change, told my parent.
 
 ## Gen 1 (record)
