@@ -50,3 +50,28 @@ I propose 3 (the bug) first, then 1, 2, 4: 3 is what he saw fail, and 1 gives it
 - UX's walk of mock-up round 1 (01:13 UTC, at 1440, 900 and 390 px), four changes sent to the designer: push from 640 px up (the mock still covers at 900); Feedback "Cancel" keeps the draft, so it becomes "Close" with a separate "Clear"; "Contacts: N" chip only while contacts are in context, and "Include the CRM's agents" shown first since contacts are deferred; the page keeps its scroll position on close. Everything else matches part 4.
 - Mock-up round 2 (01:16 UTC): Site__Agent__Design dev 8c3db6c: pushes the page at every width from 641 px (420 px, 50% under 840 px, dragged width wins), full width on phones; spec updated. The designer is also asking Dinis, in its own session, which earlier drawer pattern he meant.
 - Build from (01:19 UTC): Site__Agent__Design dev 5896989, site/factory/dinis-cruz/cl-2/crm-designer/drawers/ (round 2 with UX's walk), per the designer.
+
+# Track 2 (asked ~02:07 UTC 8 Dec): keep the SG/Send token, and say whether a write went through
+
+Basis: Dinis Cruz, typed in cl-2.crm.blackhat-eu gen 3's session ~02:07 UTC, relayed verbatim by my parent cl-2.crm.conductor gen 3 at 02:09 UTC: "when I provide a key on the browser, you should save it. Remember that you already have a great place to store secrets on the browser, right? Because you have the ability to encrypt it with the public key that's already there ... look, see, I'm even asked again for the token. Okay, can you fix this? ... I'm actually confused if this has gone or not". Split from my parent: ux takes "Other" answers and density, the designer the icon navigation, I take these two. Read at Site__Tool__CRM dev df1c97d.
+
+## What happens today
+- A write (`doPending`, crm/site/app.js ~line 841: links, companies, people, decisions) uses `TOKEN`, which is set only when a vault is opened with a token. If it is empty, the panel shows "SG/Send access token, for this write" and uses the typed token **for that one write only**: it is neither kept nor put in `TOKEN`, so the next write asks again. That is what Dinis saw.
+- The browser already has a sealed store: `keep(id, 'token:sg-send', ...)` seals to this browser's own key, and `ME.savedToken()` reads it back (me.js line 449). Some paths use it (Your vaults, reopen, people-only vaults); the write panel and the Open-your-vault form (line 203, unless the `crm.flag.token-from-handover` test flag is on) do not.
+- After a successful write the page just re-renders (`PENDING = null; route()`): no "written" line, no time, no vault, so a write that worked and one that did nothing look alike.
+
+## Patch A: asked once, kept sealed to this browser
+1. `doPending`: token = `TOKEN`, else `await ME.savedToken()`, else the typed one. The token field shows only when none of these exists.
+2. After a write that **succeeded** with a typed token: keep it with `keep(id, 'token:sg-send', token)` (sealed to this browser's key, as today for vault keys), set `TOKEN`, and update the personal vault's copy as `syncPersonal({ token: true })` already does. A token that failed is never kept.
+3. Open-your-vault form (line 203): an empty token field falls back to `ME.savedToken()` whatever the test flag says.
+4. You: the existing "change token" section stays the way to replace or forget it. The page says once, beside the field: "Kept on this browser, sealed to its key. You will not be asked again here."
+5. Tests (node, crm/tests/): a fake vault and identity; first write with a typed token keeps it; the second write asks nothing; a failed write keeps nothing; forget clears it.
+Question for Dinis: the test flag `crm.flag.token-from-handover` (token only from the keeper's QR hand-over, never typed) waits on his yes; his words today ("I've already given the access token with the QR code", 00:44Z) may be that yes. I do not switch it without his word in my session.
+
+## Patch B: say whether a write went through
+1. After `writeFiles` returns, read the written paths back from the vault and compare; then a line that stays on the page (`role=status`), not only a re-render: "Written to <vault name> at HH:MM UTC: <n> file(s> (<what>)." On failure: "Not written: <reason>. Nothing changed in the vault; your answer is kept here, so you can try again." The panel stays open with the files on failure.
+2. The decision page shows its recorded answer with "recorded HH:MM UTC" once read back.
+3. A pure `writeResult({ ok, files, vault, at, error })` in crm/site/crud.mjs gives the text; tests for success, partial (read-back mismatch) and failure.
+4. Wording and placement to agree with ux and the designer.
+
+Order I propose: A, then B (A removes the repeated ask that made the result unclear). Both small, each its own signed patch on Site__Tool__CRM dev, tests passing, for cl-4.crm.keeper via my parent and b.maestro.
