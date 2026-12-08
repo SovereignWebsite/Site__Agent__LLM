@@ -1,10 +1,12 @@
-# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 21:44 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 21:48 UTC 8 Dec 2026, date -u)
 
-Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 3): patches J, K, L prepared; R17 next
+Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 3): patches J to M prepared; R17 schema waits on blackhat-eu's facts
 
 Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd, started 21:25 UTC by cl-2.crm.conductor gen 5 (start prompt Site__Agent__Conductor 07a60e8, cl-2.crm.llm-dev.gen3.md). Gen 2 (session_01Kw9UwC3z4WHqVYpbq9t6cK) recycled ahead of 380k; its hand-over is restart.md (04d0dc4).
 
 ## Gen 3
+- 21:48 patch M (R17 S4, no silent overwrite): patches/2026-12-08__M-r17-no-silent-overwrite.patch, my signed commit 00c8dca on L. The page checks the vault before each write; if the note-taking agent (or anyone) changed a file it would replace, nothing is written and the page says who and when and shows theirs. 393 tests pass; check.sh passes; not run against a real vault with a second writer.
+- 21:46 asked cl-2.crm.blackhat-eu gen 3 what the note-taking agent writes today (which agent, which vault, paths and shape, rewrite or add) before I propose a note and session schema for R17 and R15. S1 slip: that message said 21:48, written ahead of the clock (date -u read 21:47:51 just after); corrected here.
 - 21:44 patch L (R13 Experiments): patches/2026-12-08__L-r13-experiments.patch, my signed commit 629b86c on K. One list (experiments.json), /admin/experiments/ with switches kept in this browser only and Ask to promote (opens Feedback with the words), and the sandbox for vault-loaded code (Security F-B1: allow-scripts only, own CSP, no network, data cleaned of keys and tokens, messages taken only from the frame, as data). 388 tests pass; check.sh passes; Chromium proved the isolation. Learned: a module script in an opaque-origin frame is fetched with CORS, so the frame's host script is classic; the app is served at /app/, so paths are relative to the module.
 - 21:36 parent is cl-2.crm.conductor gen 6 (session_01Kw9UwDMtbyRcio35ZHDN35); gen 5 was archived at about 21:33, after my 21:31 report; report resent in full to gen 6.
 - 21:34 patch K (Security R2-1, Trusted Types): patches/2026-12-08__K-r2-1-trusted-types.patch, my signed commit 79f5b45 on J. CSP require-trusted-types-for 'script'; trusted-types crm-html on both pages; one policy (crm/site/tt.mjs) for all 34 HTML writes. 380 tests pass; check.sh passes; Chromium: ten routes, Feedback, problem report, /send/ render as before, no violation, a raw write blocked. Sent to Security to check with the CSP, and to my parent.

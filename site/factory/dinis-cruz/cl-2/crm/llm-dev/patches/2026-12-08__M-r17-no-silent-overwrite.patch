@@ -1,0 +1,213 @@
+From 00c8dca8310a636dfa06458de78914498acc3033 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 21:47:51 +0000
+Subject: [PATCH] crm/site: no silent overwrite; the vault is checked before
+ each write (R17 S4, on L)
+
+R17 (Dinis's brain dump, Site__Agent__CRM 763af0a): Dinis writes from the page and
+the note-taking agent writes the same vault. ux gen 3's S4 (Site__Agent__UX
+90fbc8e): a write that would replace a newer version says so; no silent loss.
+- vault.js freshen: before a write, if anyone published since the page opened
+  the vault (getBehindCount), fast-forward (pull; the page has no unpublished
+  commits then) and read the paths about to be written.
+- stale.mjs (pure): staleFiles compares them with what the page showed (line
+  endings and a final newline ignored); whoWhen takes by/at from the record;
+  staleText: "Not saved: <path> was changed by <who> at HH:MM UTC, since you
+  opened the vault. Nothing of yours was written, so neither version is lost.
+  The page now shows the newer one: look, then make your change again."
+- app.js doPending: the check runs before writeFiles; on a stale file nothing is
+  written, the page takes the vault's newer text for those files and says so
+  once (role=alert). No stale file: the write goes ahead as before.
+Before this, the same case reached publish's merge and failed with
+"conflicts: <path>" after local commits were made.
+393 tests pass (stale.test.mjs, 5, with a fake vault for freshen); tools/check.sh
+passes. Not run against a real vault with a second writer.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd
+---
+ crm/site/app.js          | 18 +++++++++++++--
+ crm/site/stale.mjs       | 39 +++++++++++++++++++++++++++++++
+ crm/site/vault.js        | 12 ++++++++++
+ crm/tests/stale.test.mjs | 50 ++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 117 insertions(+), 2 deletions(-)
+ create mode 100644 crm/site/stale.mjs
+ create mode 100644 crm/tests/stale.test.mjs
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 3894df3..42a16ff 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -8,7 +8,8 @@ import { nextForYou, challengedDecisions, decisionFor, answerFiles, decisionGrap
+ import { personalVaultFiles, readPersonal, checkPersonal, browserFile, browserActive, keychainFile, rotatePersonalFiles, movedFiles } from './crm.mjs';
+ import { readVault, checkCrm, leadBoard, followUps, company, contacts, unlinkedThreads, linkFile, companyFiles, personFile, newVaultFiles, newId, KINDS, actionFile, leadEditFile, timeline, ACTION_KINDS, importFiles, IMPORT_COLUMNS, theDay, FOLLOW_UP_DAYS, keyRecord, keyFile, personKey, nudgeWarning, outbox, outboxDraftFile, approvalFile, gmailMeta, sentOnDay, emailBasis, basisFile, draftBasisProblems, BASIS_MAX, DAY } from './crm.mjs';
+ import { messageOf, problems as gmailProblems, MAX_PER_DAY } from './gmail-send.js'; // the Gmail tool's sending rules, unedited (crm/vendor/gmail-send/)
+-import { keyKind, openVault, readAll, merge, whyNotWritable, writeFiles, readBack, createCrmVault } from './vault.js';
++import { keyKind, openVault, readAll, merge, whyNotWritable, writeFiles, readBack, freshen, createCrmVault } from './vault.js';
++import * as STALE from './stale.mjs'; // no silent overwrite: the vault is checked before each write (R17 S4)
+ import * as WR from './writeresult.mjs'; // whether a write went through, said where it was pressed (Dinis, 8 Dec)
+ import { identity, existingIdentity, keep, recall, forget, kept } from './pki.js';
+ import * as ME from './me.js';
+@@ -39,6 +40,7 @@ let V = null, NOW = 0, MODE = 'demo', OPENED = null, SYNTHETIC = true, VAULT_NAM
+ // The open CRM vault (never the twin), its manifest, and the access token for writing: memory only.
+ let VAULT_ROLE = '', VAULT_ID = null, OWNS = null; // OWNS: ME.ownsVault for the open vault ('owner', 'root', 'created' or null) // the open vault's role in this browser's list and its id (org-task0064)
+ let TOKEN_WHERE = 'browser'; // where the held TOKEN lives: 'browser' (sealed, saved) or 'tab' (typed here, not sealed); R2-2
++let STALE_NOTE = ''; // said once after a write was stopped because the vault had changed (R17 S4)
+ let TOKEN_NOTE = ''; // said once after a typed token is kept (token.mjs)
+ let WRITE_RESULT = null; // { ok, text, page }: the last write's line, shown on its page until the next action (writeresult.mjs)
+ let CRMV = null, CRM_MANIFEST = null, TOKEN = '', PENDING = null, FILES = {}, NEWKEY = null, JUST_ADDED = null;
+@@ -855,7 +857,18 @@ async function doPending() {
+   if (MODE === 'vault') {
+     const { token, source } = TK.pickToken({ held: TOKEN, saved: TOKEN ? '' : await ME.savedToken().catch(() => ''), typed: $('#w-token')?.value });
+     if (!token) return st('Not written. ' + CV_.READ_ONLY_LINE, true);
+-    $('#w-go').disabled = true; st('Writing to your vault…');
++    $('#w-go').disabled = true; st('Checking the vault for newer changes…');
++    // R17 S4: the note-taking agent writes this vault too. If it changed a file this write would replace, stop and show theirs.
++    const paths = p.files.map((f) => f.path), fresh = await freshen(CRMV, paths).catch(() => ({ behind: 0, now: null }));
++    if (fresh.behind) {
++      const stale = STALE.staleFiles({ shown: FILES, now: fresh.now || {}, paths });
++      if (stale.length) {
++        for (const s of stale) { if (fresh.now[s.path] == null) delete FILES[s.path]; else FILES[s.path] = fresh.now[s.path]; }
++        V = readVault(MODE === 'demo' && demoMemberOn() ? demoMemberFiles(FILES) : FILES, { vault_id: V?.vault_id });
++        STALE_NOTE = STALE.staleText(stale); PENDING = null; route(); return;
++      }
++    }
++    st('Writing to your vault…');
+     const written = p.files.map(({ path, text }) => ({ path, text }));
+     try { await writeFiles(CRMV, token, written); } catch (e) { $('#w-go').disabled = false; return st(WR.writeResult({ ok: false, error: e }).text, true); }
+     st('Saved. Checking what the vault holds now…');
+@@ -2093,6 +2106,7 @@ async function route() {
+   else if (PENDING?.away) { PENDING.away = false; if (PENDING.logDraft && $('#log-action')) for (const [k, v] of Object.entries(PENDING.logDraft)) { const el = $('#' + k); if (el) el.value = v; } }
+   if (DM_DONE_NOTE) { addHTML($('#main h1'), 'afterend', doneNote(DM_DONE_NOTE)); DM_DONE_NOTE = ''; wireDoneNote(); }
+   if (WRITE_RESULT) { if (WRITE_RESULT.page === pagePath() && !PENDING) { const h = WR.resultHtml(WRITE_RESULT, esc); $('#main h1') ? addHTML($('#main h1'), 'afterend', h) : addHTML($('#main'), 'afterbegin', h); } else WRITE_RESULT = null; } // kept on its page until the next action
++  if (STALE_NOTE) { addHTML($('#main h1'), 'afterend', `<p class="warn" id="stale-note" role="alert">${esc(STALE_NOTE)}</p>`); STALE_NOTE = ''; } // once, after a write stopped (R17 S4)
+   if (TOKEN_NOTE) { addHTML($('#main h1'), 'afterend', `<p class="small muted" id="token-kept" role="status">${esc(TOKEN_NOTE)}</p>`); TOKEN_NOTE = ''; } // once, after a typed token is kept
+   // Admin's Experiments "Ask to promote" (R13 E4) comes here with ?feedback=open and its words already in the draft.
+   if (new URLSearchParams(query || '').get('feedback') === 'open') { history.replaceState(null, '', location.hash.replace(/([?&])feedback=open&?/, '$1').replace(/[?&]$/, '')); openFeedback(null); }
+diff --git a/crm/site/stale.mjs b/crm/site/stale.mjs
+new file mode 100644
+index 0000000..be65420
+--- /dev/null
++++ b/crm/site/stale.mjs
+@@ -0,0 +1,39 @@
++// No silent overwrite (R17 S4, cl-2.crm.ux gen 3, Site__Agent__UX 90fbc8e section 8: "a write that would replace a newer
++// version says so and keeps both; the UI shows 'changed by <agent> since you opened it'"). Dinis writes from the page
++// and the note-taking agent writes the same vault, so before a write the page reads the vault's newest state of the
++// files it is about to write and compares them with what it showed. Pure: the texts are passed in.
++// By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++
++const norm = (t) => (t == null ? null : String(t).replace(/\r\n/g, '\n').trimEnd());
++
++// Who and when, from the record itself, if it says (by, updated_by, author; updated_at, at, logged_at, created_at).
++export function whoWhen(text) {
++  let r = null; try { r = JSON.parse(text); } catch { return { by: '', at: '' }; }
++  if (!r || typeof r !== 'object') return { by: '', at: '' };
++  const pick = (ks) => ks.map((k) => r[k]).find((x) => typeof x === 'string' && x.trim()) || '';
++  return { by: pick(['updated_by', 'by', 'author']), at: pick(['updated_at', 'at', 'logged_at', 'created_at']) };
++}
++
++// The files about to be written whose vault text is no longer what the page showed: [{ path, by, at, gone, added }].
++export function staleFiles({ shown = {}, now = {}, paths = [] }) {
++  const out = [];
++  for (const path of paths) {
++    if (!(path in now)) continue; // not read: nothing to say
++    const a = norm(shown[path]), b = norm(now[path]);
++    if (a === b) continue;
++    out.push({ path, ...whoWhen(now[path]), gone: b === null, added: a === null });
++  }
++  return out;
++}
++
++const hhmm = (iso) => (/T(\d\d:\d\d)/.exec(iso || '') || [])[1] || '';
++// The line the page shows. Nothing was written; the page now shows their version.
++export function staleText(list) {
++  if (!list.length) return '';
++  const one = (s) => {
++    const what = s.gone ? 'was removed' : s.added ? 'was added' : 'was changed';
++    const who = s.by ? ` by ${s.by}` : '', when = hhmm(s.at) ? ` at ${hhmm(s.at)} UTC` : '';
++    return `${s.path} ${what}${who}${when}`;
++  };
++  return `Not saved: ${list.map(one).join('; ')}, since you opened the vault. Nothing of yours was written, so neither version is lost. The page now shows the newer one: look, then make your change again.`;
++}
+diff --git a/crm/site/vault.js b/crm/site/vault.js
+index 51fe05c..bd5a2c3 100644
+--- a/crm/site/vault.js
++++ b/crm/site/vault.js
+@@ -181,6 +181,18 @@ export async function writeFiles(vault, token, files) {
+   } finally { vault._sgSend.token = ''; }
+ }
+ 
++// Before a write (R17 S4, no silent overwrite): has anyone published to the vault since this page opened it? If so,
++// fast-forward to the newest version (this page has no unpublished commits of its own at this point) and read the
++// given paths, { behind, now: { path: text | null } }, so the page can compare them with what it showed. Behind 0:
++// { behind: 0, now: null } and nothing is read.
++export async function freshen(vault, paths) {
++  if (!vault?.writable || typeof vault.getBehindCount !== 'function') return { behind: 0, now: null };
++  const behind = await vault.getBehindCount();
++  if (!behind) return { behind: 0, now: null };
++  await vault.pull();
++  return { behind, now: await readBack(vault, paths.map((path) => ({ path }))) };
++}
++
+ // After a write: read the written paths back from the vault, { path: text | null } (null: not there), so the page can
+ // say whether it went through (writeresult.mjs). Reads only; a path that cannot be read counts as not there.
+ export async function readBack(vault, files) {
+diff --git a/crm/tests/stale.test.mjs b/crm/tests/stale.test.mjs
+new file mode 100644
+index 0000000..5ded434
+--- /dev/null
++++ b/crm/tests/stale.test.mjs
+@@ -0,0 +1,50 @@
++// No silent overwrite (R17 S4): the page checks the vault before a write and stops when a file it would replace changed.
++// Synthetic records only. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { readFile } from 'node:fs/promises';
++import * as ST from '../site/stale.mjs';
++
++const lead = (o) => JSON.stringify({ schema: 'crm.lead/1', org: 'acme', stage: 'talking', ...o }, null, 2) + '\n';
++
++test('who and when come from the record when it says', () => {
++  assert.deepEqual(ST.whoWhen(lead({ owner: 'x', updated_at: '2026-12-08T21:40:00Z', updated_by: 'note-taker' })), { by: 'note-taker', at: '2026-12-08T21:40:00Z' });
++  assert.deepEqual(ST.whoWhen(JSON.stringify({ by: 'agent-a', at: '2026-12-08T09:05:00Z' })), { by: 'agent-a', at: '2026-12-08T09:05:00Z' });
++  assert.deepEqual(ST.whoWhen('not json'), { by: '', at: '' });
++});
++
++test('only files whose vault text moved on are stale; line endings and a final newline do not count', () => {
++  const shown = { 'crm/leads/acme.json': lead({}), 'crm/leads/beta.json': lead({ org: 'beta' }) };
++  const now = { 'crm/leads/acme.json': lead({}).replace(/\n/g, '\r\n').trimEnd(), 'crm/leads/beta.json': lead({ org: 'beta', stage: 'won', by: 'note-taker', at: '2026-12-08T21:41:00Z' }), 'crm/new.json': '{}' };
++  const s = ST.staleFiles({ shown, now, paths: ['crm/leads/acme.json', 'crm/leads/beta.json', 'crm/new.json', 'crm/unread.json'] });
++  assert.deepEqual(s, [
++    { path: 'crm/leads/beta.json', by: 'note-taker', at: '2026-12-08T21:41:00Z', gone: false, added: false },
++    { path: 'crm/new.json', by: '', at: '', gone: false, added: true },
++  ]);
++  assert.deepEqual(ST.staleFiles({ shown: { a: '{}' }, now: { a: null }, paths: ['a'] })[0].gone, true);
++});
++
++test('the line says who, when, that nothing was written and what to do', () => {
++  const t = ST.staleText([{ path: 'crm/leads/beta.json', by: 'note-taker', at: '2026-12-08T21:41:00Z', gone: false, added: false }]);
++  assert.equal(t, 'Not saved: crm/leads/beta.json was changed by note-taker at 21:41 UTC, since you opened the vault. Nothing of yours was written, so neither version is lost. The page now shows the newer one: look, then make your change again.');
++  assert.equal(ST.staleText([]), '');
++});
++
++test('freshen reads only when the vault moved on, after a fast-forward', async () => {
++  const { freshen } = await import('../site/vault.js');
++  const calls = [];
++  const mk = (behind) => ({ writable: true, getBehindCount: async () => { calls.push('behind'); return behind; }, pull: async () => { calls.push('pull'); return true; },
++    needsLoading: () => false, listFolder: () => [{ name: 'acme.json', type: 'file' }], getFile: async () => { calls.push('read'); return new TextEncoder().encode('{"v":2}'); } });
++  assert.deepEqual(await freshen(mk(0), ['crm/leads/acme.json']), { behind: 0, now: null }); assert.deepEqual(calls, ['behind']);
++  calls.length = 0;
++  assert.deepEqual(await freshen(mk(2), ['crm/leads/acme.json']), { behind: 2, now: { 'crm/leads/acme.json': '{"v":2}' } }); assert.deepEqual(calls, ['behind', 'pull', 'read']);
++  assert.deepEqual(await freshen({ writable: false }, ['x']), { behind: 0, now: null });
++});
++
++test('the write checks the vault first and stops on a stale file (reads the code)', async () => {
++  const app = await readFile(new URL('../site/app.js', import.meta.url), 'utf8');
++  const body = app.slice(app.indexOf('async function doPending'), app.indexOf('async function doPending') + 3000);
++  const check = body.indexOf('freshen(CRMV'), write = body.indexOf('writeFiles(CRMV');
++  assert.ok(check > 0 && write > check, 'freshen comes before writeFiles');
++  assert.match(body.slice(check, write), /if \(stale\.length\) \{[\s\S]*PENDING = null; route\(\); return;/);
++});
+-- 
+2.43.0
+
