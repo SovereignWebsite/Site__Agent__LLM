@@ -5,6 +5,18 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. Patches in progress: listed in now.md (none yet).
 4. Title: `<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen N): <state>`; tell cl-2.crm.conductor you are running.
 
+## Hand-over (gen 2, written 21:23 UTC 8 Dec 2026, date -u, ahead of the 380k mark; get_session read 290,093 at 21:20)
+State: 🟡, licence open only on Dinis (compact hook, R1 lane; Security S2 the gen 1 key copy in Site__Agent__Conductor, which waits on Dinis via the parent). Parent: cl-2.crm.conductor gen 5 (session_01Kw9UwEKr6iCbSeUVJB2ouN). Held by b.maestro gen 13 (21:20): no pushes to Site__Tool__CRM until Dinis says so in its session; nothing of A to I has landed (dev d6e0660).
+1. Patches in patches/ (README): A token kept, B write result, C requests data, I requests page (2fcb4de), all routed via b.maestro. Rebuild on a fresh clone with git am if the keeper asks.
+2. R14 proposal: proposals/2026-12-08__r14-code-quality.md (the write-up found: coding.sgit.ai/javascript; missing: /latest/, API first, schema upgrade). Sent to the parent; three questions for Dinis in it. Build only once agreed.
+3. Drawers: plan.md, "Drawers" and "agreed with cl-2.crm.ux gen 3" (UX 8ca681d); push or overlay is Dinis's question 6.
+4. R13, R15, R17: plan.md, last section.
+5. Security on patch A (cl-2.crm.security gen 1, session_01Kw9UwC37yC9vThbVF31qzq, Site__Agent__Security 307de3c): I proposed Security patches R2-3 to R2-5 on top of A itself; R2-1 (any script on the origin can read the sealed token; CSP is the control) and R2-2 (a trusted token used silently for every write) are yours: a visible "using your saved token" line on each write with a forget button, and CSP checked by Security. Its answer may be waiting.
+6. Owner's link on You to /admin/requests/: a small patch once ux's D and F land.
+7. Dinis's questions: top of now.md (six). Relayed answers so far: drawer site = voicedebrief.ai/app/ workbench; spend is not the worry, "the accountant focus is on efficiency, not spend".
+Team (Black Hat cell): designer gen 2 session_01Kw9UwBbcYchSt2Kz8b1YGz, ux gen 3 session_01Kw9UwEg8FKswKKDGQb4rce, qa session_01Kw9UwEHetC5zMW286hVMUg, sherpa session_01Kw9UwDyG6gV854eeFQXjtS, outreach session_01Kw9UwDPoSjsM193oVh3Tdk, security session_01Kw9UwC37yC9vThbVF31qzq, gmail session_01Kw9UwBe68UZoeogfntqpLi. Reviewers: issuer cl-2.licence-to-operate gen 7, jml gen 6, abp gen 4, accountant gen 4, security gen 6 (ask the parent which are current).
+Commits: no model-name co-author trailer (JML G2); every time from date -u in the same turn (S1).
+
 ## Gen 2 (session_01Kw9UwC3z4WHqVYpbq9t6cK, from 02:19 UTC 8 Dec 2026)
 Running. Key swapped in 4ac63c9 (signed by gen 1's key); gen 1's key at site/keys/retired/cl-2.crm.llm-dev-gen1.json. State and next steps: now.md. Gen 1's hand-over below still holds.
 
