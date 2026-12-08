@@ -1,0 +1,289 @@
+From ee431ecd76f294be23badab75be109d3dce55838 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 22:20:59 +0000
+Subject: [PATCH] crm/model: placement bound to the sign-off; path in its own
+ module; plain reasons (on U)
+
+- cl-2.crm.outreach gen 2's review of U: U1, a placement counts for "draft
+  made" only when its draft_sha256 equals the latest sign-off's (a placement of
+  an earlier or unsigned text does not); U2, placementWarnings checks each
+  placement (v, a draft in the outbox, where, whole ISO at, by, draft_sha256,
+  ref a string or object, as gmail writes it); U3, a test that a placement
+  alone puts nothing on Follow-ups and is not "sent"; U4, crm.mjs held under
+  its size limit: personPriorityFile, PATH_STEPS, pathSteps and
+  placementWarnings move to crm/model/path.mjs (imports crm.mjs; build-site
+  copies it next to crm.mjs). isPriorityPerson stays in crm.mjs, where the
+  designer's e22e9f8 imports it. crm.mjs: 3,210 lines.
+- cl-2.crm.ux gen 4 on T: a failed check gives plain words first: "the vault
+  refused this key (401)", "no answer from the vault (...)", else the message.
+412 tests pass; tools/check.sh passes.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd
+---
+ crm/model/crm.mjs                | 62 +----------------------
+ crm/model/path.mjs               | 86 ++++++++++++++++++++++++++++++++
+ crm/scripts/build-site.mjs       |  1 +
+ crm/site/stale.mjs               |  9 +++-
+ crm/tests/path-priority.test.mjs | 23 +++++++--
+ crm/tests/stale.test.mjs         |  4 +-
+ 6 files changed, 119 insertions(+), 66 deletions(-)
+ create mode 100644 crm/model/path.mjs
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 9e0c568..3431829 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -3206,65 +3206,5 @@ export function checkBrowserMessage(x) {
+ }
+ export const browserMessagePath = (x, where = 'personal') => (where === 'personal' ? 'inbox/' : `for/${String(x.to_fp).slice(7)}/`) + `${String(x.at).replace(/[:]/g, '').slice(0, 15)}-${String(x.from).split('@')[0]}.json`;
+ 
+-// Priority on a person (cl-2.crm.ux gen 3 and cl-2.crm.designer gen 2, 8 Dec 2026, from Dinis's brain dump: "the contacts,
+-// and the priority contacts"): an optional priority { on, by, at } on crm.person/1, written by the UI or an agent, who and
+-// when always said. Returns the one file to write. By cl-2.crm.llm-dev@dinis, 8 Dec 2026.
+-export function personPriorityFile(v, id, { on, by, at }) {
+-  const p = v.people.find((x) => x.id === id);
+-  if (!p) throw new Error(`no such person ${id}`);
+-  if (!String(by || '').trim()) throw new Error('say who set the priority');
+-  if (!(at = wIso(at))) throw new Error('needs the time, as an ISO time');
+-  const next = { ...p, priority: { on: !!on, by: String(by).trim(), at } };
+-  return [{ path: personPath(v, id), record: next, text: JSON.stringify(next, null, 2) + '\n' }];
+-}
++// A priority contact (priority { on, by, at } on crm.person/1; writer and the eight-step path: crm/model/path.mjs).
+ export const isPriorityPerson = (p) => p?.priority?.on === true;
+-
+-// The path one person has come along, in one vocabulary for the person card and Admin's Where we are (cl-2.crm.ux gen 3,
+-// 21:39 and 21:55 UTC 8 Dec, data rules as it wrote them). Each step is ticked only from data, with the date it first held;
+-// where the data cannot tell, it is not done (the view says "not yet"), never guessed. Views may fold steps, never rename.
+-export const PATH_STEPS = [
+-  { id: 'contact-found', label: 'Contact found' },
+-  { id: 'message-defined', label: 'Message defined' },
+-  { id: 'draft-made', label: 'Draft made' },
+-  { id: 'sent', label: 'Sent' },
+-  { id: 'reply-received', label: 'Reply received' },
+-  { id: 'follow-up-drafted', label: 'Follow-up drafted' },
+-  { id: 'follow-up-sent', label: 'Follow-up sent' },
+-  { id: 'sale', label: 'Sale' },
+-];
+-const firstAt = (xs) => xs.filter(Boolean).map((t) => String(t)).filter((t) => !Number.isNaN(Date.parse(t))).sort((a, b) => Date.parse(a) - Date.parse(b))[0] || null;
+-// Draft made: an approved draft placed where it is sent: its sidecar drafts/<id>.placed.json { v: 1, draft_id, where:
+-// 'gmail' | 'linkedin' | 'other', at, by, draft_sha256?, ref? } (cl-2.crm.gmail and outreach gen 2: a field inside the draft
+-// would void its sign-off, which hashes the draft); a send also proves it.
+-export function pathSteps(v, id) {
+-  const p = v.people.find((x) => x.id === id);
+-  const done = (at) => ({ done: !!at, at: at || null });
+-  if (!p) return PATH_STEPS.map((s) => ({ ...s, done: false, at: null }));
+-  const mine = outbox(v).filter((o) => o.draft.crm?.person === id);
+-  const approvedAt = mine.filter((o) => o.approved).map((o) => o.approved.signed_at);
+-  const idx = index(v);
+-  const msgs = (v.threads || []).filter((t) => threadOrg(v, t, idx)?.person === id)
+-    .flatMap((t) => (t.messages || []).map((m) => v.messages?.get?.(m)).filter(Boolean));
+-  const outs = [...msgs.filter((m) => m.direction === 'outbound').map((m) => m.date), ...mine.filter((o) => o.sent).map((o) => o.sent.sent_at),
+-    ...(v.actions || []).filter((a) => a.person === id && a.direction === 'out' && ['email', 'linkedin'].includes(a.kind)).map((a) => a.at)].filter(Boolean)
+-    .sort((a, b) => Date.parse(a) - Date.parse(b));
+-  const ins = [...msgs.filter((m) => m.direction === 'inbound').map((m) => m.date),
+-    ...(v.actions || []).filter((a) => a.person === id && a.direction === 'in').map((a) => a.at)].filter(Boolean);
+-  const sent = outs[0] || null;
+-  const reply = sent ? firstAt(ins.filter((t) => Date.parse(t) > Date.parse(sent))) : null;
+-  const placedAt = (d) => (v.placements || []).filter((x) => x?.draft_id === d.id).map((x) => x.at);
+-  const placed = firstAt(mine.filter((o) => o.approved).flatMap((o) => [...placedAt(o.draft), o.sent?.sent_at]));
+-  const fuDrafted = sent ? firstAt(approvedAt.filter((t) => Date.parse(t) > Date.parse(reply || sent))) : null;
+-  const lead = (v.leads || []).find((l) => l.org === p.org);
+-  const at = {
+-    'contact-found': p.added_at || firstAt([p.met]) || (p ? 'known' : null),
+-    'message-defined': firstAt(approvedAt),
+-    'draft-made': placed,
+-    'sent': sent,
+-    'reply-received': reply,
+-    'follow-up-drafted': fuDrafted,
+-    'follow-up-sent': outs[1] || null,
+-    'sale': lead?.stage === 'won' ? (lead.updated_at || 'known') : null,
+-  };
+-  return PATH_STEPS.map((s) => { const a = at[s.id]; return { ...s, ...done(a), at: a && a !== 'known' ? a : null }; });
+-}
+diff --git a/crm/model/path.mjs b/crm/model/path.mjs
+new file mode 100644
+index 0000000..c61109e
+--- /dev/null
++++ b/crm/model/path.mjs
+@@ -0,0 +1,86 @@
++// Priority on a person and the eight-step path (cl-2.crm.ux gen 3 and 4, cl-2.crm.designer gen 2, cl-2.crm.gmail and
++// cl-2.crm.outreach gen 2, 8 Dec 2026). Kept out of crm.mjs to hold its size (cl-2.crm.qa's ratchet); runs the same in Node
++// and the browser, next to crm.mjs (build-site copies both). By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++import { personPath, outbox, threadOrg, isoSeconds, isPriorityPerson } from './crm.mjs';
++export { isPriorityPerson };
++
++const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/;
++const wIso = (t) => (ISO.test(t || '') ? isoSeconds(t) : '');
++// Priority on a person (cl-2.crm.ux gen 3 and cl-2.crm.designer gen 2, 8 Dec 2026, from Dinis's brain dump: "the contacts,
++// and the priority contacts"): an optional priority { on, by, at } on crm.person/1, written by the UI or an agent, who and
++// when always said. Returns the one file to write. By cl-2.crm.llm-dev@dinis, 8 Dec 2026.
++export function personPriorityFile(v, id, { on, by, at }) {
++  const p = v.people.find((x) => x.id === id);
++  if (!p) throw new Error(`no such person ${id}`);
++  if (!String(by || '').trim()) throw new Error('say who set the priority');
++  if (!(at = wIso(at))) throw new Error('needs the time, as an ISO time');
++  const next = { ...p, priority: { on: !!on, by: String(by).trim(), at } };
++  return [{ path: personPath(v, id), record: next, text: JSON.stringify(next, null, 2) + '\n' }];
++}
++
++// The path one person has come along, in one vocabulary for the person card and Admin's Where we are (cl-2.crm.ux gen 3,
++// 21:39 and 21:55 UTC 8 Dec, data rules as it wrote them). Each step is ticked only from data, with the date it first held;
++// where the data cannot tell, it is not done (the view says "not yet"), never guessed. Views may fold steps, never rename.
++export const PATH_STEPS = [
++  { id: 'contact-found', label: 'Contact found' },
++  { id: 'message-defined', label: 'Message defined' },
++  { id: 'draft-made', label: 'Draft made' },
++  { id: 'sent', label: 'Sent' },
++  { id: 'reply-received', label: 'Reply received' },
++  { id: 'follow-up-drafted', label: 'Follow-up drafted' },
++  { id: 'follow-up-sent', label: 'Follow-up sent' },
++  { id: 'sale', label: 'Sale' },
++];
++const firstAt = (xs) => xs.filter(Boolean).map((t) => String(t)).filter((t) => !Number.isNaN(Date.parse(t))).sort((a, b) => Date.parse(a) - Date.parse(b))[0] || null;
++// Draft made: an approved draft placed where it is sent: its sidecar drafts/<id>.placed.json { v: 1, draft_id, where:
++// 'gmail' | 'linkedin' | 'other', at, by, draft_sha256, ref? } (cl-2.crm.gmail and outreach gen 2: a field inside the draft
++// would void its sign-off, which hashes the draft); a send also proves it.
++export function pathSteps(v, id) {
++  const p = v.people.find((x) => x.id === id);
++  const done = (at) => ({ done: !!at, at: at || null });
++  if (!p) return PATH_STEPS.map((s) => ({ ...s, done: false, at: null }));
++  const mine = outbox(v).filter((o) => o.draft.crm?.person === id);
++  const approvedAt = mine.filter((o) => o.approved).map((o) => o.approved.signed_at);
++  const msgs = (v.threads || []).filter((t) => threadOrg(v, t)?.person === id)
++    .flatMap((t) => (t.messages || []).map((m) => v.messages?.get?.(m)).filter(Boolean));
++  const outs = [...msgs.filter((m) => m.direction === 'outbound').map((m) => m.date), ...mine.filter((o) => o.sent).map((o) => o.sent.sent_at),
++    ...(v.actions || []).filter((a) => a.person === id && a.direction === 'out' && ['email', 'linkedin'].includes(a.kind)).map((a) => a.at)].filter(Boolean)
++    .sort((a, b) => Date.parse(a) - Date.parse(b));
++  const ins = [...msgs.filter((m) => m.direction === 'inbound').map((m) => m.date),
++    ...(v.actions || []).filter((a) => a.person === id && a.direction === 'in').map((a) => a.at)].filter(Boolean);
++  const sent = outs[0] || null;
++  const reply = sent ? firstAt(ins.filter((t) => Date.parse(t) > Date.parse(sent))) : null;
++  // U1 (outreach gen 2): a placement counts only for the text that was signed off: its draft_sha256 equals the latest
++  // sign-off's. One from before the sign-off, or from an earlier text signed off again, does not.
++  const placedAt = (o) => (v.placements || []).filter((x) => x?.draft_id === o.draft.id && x.draft_sha256 && x.draft_sha256 === o.approved?.draft_sha256).map((x) => x.at);
++  const placed = firstAt(mine.filter((o) => o.approved).flatMap((o) => [...placedAt(o), o.sent?.sent_at]));
++  const fuDrafted = sent ? firstAt(approvedAt.filter((t) => Date.parse(t) > Date.parse(reply || sent))) : null;
++  const lead = (v.leads || []).find((l) => l.org === p.org);
++  const at = {
++    'contact-found': p.added_at || firstAt([p.met]) || (p ? 'known' : null),
++    'message-defined': firstAt(approvedAt),
++    'draft-made': placed,
++    'sent': sent,
++    'reply-received': reply,
++    'follow-up-drafted': fuDrafted,
++    'follow-up-sent': outs[1] || null,
++    'sale': lead?.stage === 'won' ? (lead.updated_at || 'known') : null,
++  };
++  return PATH_STEPS.map((s) => { const a = at[s.id]; return { ...s, ...done(a), at: a && a !== 'known' ? a : null }; });
++}
++
++// U2 (outreach gen 2): what is wrong with each placement, as warnings (a placement is never a record the page relies on).
++export function placementWarnings(v) {
++  const w = [], ids = new Set((v.outbox || []).map((d) => d.id));
++  for (const [i, x] of (v.placements || []).entries()) {
++    const who = `placement ${x?.draft_id || i + 1}`;
++    if (x?.v !== 1) w.push(`${who}: v must be 1`);
++    if (!ids.has(x?.draft_id)) w.push(`${who}: names no draft in the outbox`);
++    if (!['gmail', 'linkedin', 'other'].includes(x?.where)) w.push(`${who}: where must be gmail, linkedin or other`);
++    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(x?.at || '')) w.push(`${who}: at must be a whole ISO time`);
++    if (!String(x?.by || '').trim()) w.push(`${who}: by is missing`);
++    if (!/^[0-9a-f]{64}$/.test(x?.draft_sha256 || '')) w.push(`${who}: draft_sha256 is missing (it ties the placement to the text signed off)`);
++    if (x?.ref != null && typeof x.ref !== 'string' && (typeof x.ref !== 'object' || Array.isArray(x.ref))) w.push(`${who}: ref must be a string or an object`);
++  }
++  return w;
++}
+diff --git a/crm/scripts/build-site.mjs b/crm/scripts/build-site.mjs
+index 97bccbe..621f4c1 100644
+--- a/crm/scripts/build-site.mjs
++++ b/crm/scripts/build-site.mjs
+@@ -20,6 +20,7 @@ export function buildSite(out = join(ROOT, 'crm/_build/site')) {
+   mkdirSync(out, { recursive: true });
+   cpSync(join(ROOT, 'crm/site'), out, { recursive: true });
+   cpSync(join(ROOT, 'crm/model/crm.mjs'), join(out, 'crm.mjs'));
++  cpSync(join(ROOT, 'crm/model/path.mjs'), join(out, 'path.mjs')); // priority and the eight-step path (imports ./crm.mjs)
+   cpSync(join(ROOT, 'crm/llm/llm.mjs'), join(out, 'llm.mjs')); // the Ask panel's providers (site/ask.js), cl-1.crm.llm
+   cpSync(join(ROOT, 'crm/llm/panel.mjs'), join(out, 'panel.mjs')); // the Ask panel itself, shared with the vault app
+   cpSync(join(ROOT, 'crm/llm/agent.mjs'), join(out, 'agent.mjs')); // the browser agent's loop (org-task0059), cl-1.crm.llm
+diff --git a/crm/site/stale.mjs b/crm/site/stale.mjs
+index 643aba7..4747c18 100644
+--- a/crm/site/stale.mjs
++++ b/crm/site/stale.mjs
+@@ -59,4 +59,11 @@ export function staleText(list, { shown = {}, names = {} } = {}) {
+ }
+ 
+ // When the check before a write fails (R32): nothing is written, and the page says so; his change stays in the panel.
+-export const checkFailedText = (e) => `Not saved: the vault could not be checked for newer changes (${String(e?.message || e || 'no answer').slice(0, 160)}). Nothing was written; your change is kept here, so you can try again.`;
++// ux gen 4: plain words first, the code after: a refused key, no answer, else the message as it came.
++export function plainReason(e) {
++  const m = String(e?.message || e || '').slice(0, 160), code = /\b(401|403)\b/.exec(m)?.[1];
++  if (code) return `the vault refused this key (${code})`;
++  if (!m || /failed to fetch|network|offline|timed? ?out|load failed/i.test(m)) return `no answer from the vault${m ? ` (${m})` : ''}`;
++  return m;
++}
++export const checkFailedText = (e) => `Not saved: the vault could not be checked for newer changes (${plainReason(e)}). Nothing was written; your change is kept here, so you can try again.`;
+diff --git a/crm/tests/path-priority.test.mjs b/crm/tests/path-priority.test.mjs
+index 85e303d..b31fb39 100644
+--- a/crm/tests/path-priority.test.mjs
++++ b/crm/tests/path-priority.test.mjs
+@@ -3,7 +3,9 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFileSync } from 'node:fs';
+-import * as CRM from '../model/crm.mjs';
++import * as M from '../model/crm.mjs';
++import * as PATH from '../model/path.mjs';
++const CRM = { ...M, ...PATH };
+ 
+ const j = (o) => JSON.stringify(o);
+ const base = () => ({
+@@ -35,10 +37,12 @@ test('each step is ticked only from data, with the date it first held; the rest
+   const f = base();
+   f['drafts/d1.json'] = j({ v: 1, id: 'd1', crm: { org: 'acme', person: 'p1' }, subject: 'Hello', created_at: '2026-12-02T09:00:00Z' });
+   assert.equal(steps(f)['message-defined'], 'not yet', 'a draft not approved does not count');
+-  f['drafts/d1.approved.json'] = j({ draft_id: 'd1', signed_at: '2026-12-02T10:00:00Z' });
++  f['drafts/d1.approved.json'] = j({ draft_id: 'd1', draft_sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', signed_at: '2026-12-02T10:00:00Z' });
+   assert.equal(steps(f)['message-defined'], '2026-12-02T10:00:00Z');
+   assert.equal(steps(f)['draft-made'], 'not yet', 'approved but not placed');
+-  f['drafts/d1.placed.json'] = j({ v: 1, draft_id: 'd1', where: 'gmail', at: '2026-12-02T11:00:00Z', by: 'cl-2.crm.gmail', ref: { gmail_draft_id: 'r-made-up' } });
++  f['drafts/d1.placed.json'] = j({ v: 1, draft_id: 'd1', where: 'gmail', at: '2026-12-02T11:00:00Z', by: 'cl-2.crm.gmail', draft_sha256: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', ref: { gmail_draft_id: 'r-made-up' } });
++  assert.equal(steps(f)['draft-made'], 'not yet', 'U1: a placement of another text than the one signed off does not count');
++  f['drafts/d1.placed.json'] = j({ v: 1, draft_id: 'd1', where: 'gmail', at: '2026-12-02T11:00:00Z', by: 'cl-2.crm.gmail', draft_sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', ref: { gmail_draft_id: 'r-made-up' } });
+   { const v = CRM.readVault(f); assert.equal(v.outbox.length, 1, 'the sidecar is not a draft'); assert.equal(v.placements.length, 1); }
+   f['crm/actions/a1.json'] = j({ schema: 'crm.action/1', id: 'a1', org: 'acme', person: 'p1', kind: 'email', direction: 'out', at: '2026-12-03T09:00:00Z', by: 'dinis', summary: 'sent', logged_at: '2026-12-03T09:05:00Z' });
+   f['crm/actions/a2.json'] = j({ schema: 'crm.action/1', id: 'a2', org: 'acme', person: 'p1', kind: 'email', direction: 'in', at: '2026-12-04T09:00:00Z', by: 'dinis', summary: 'reply', logged_at: '2026-12-04T09:05:00Z' });
+@@ -52,3 +56,16 @@ test('each step is ticked only from data, with the date it first held; the rest
+ test('an unknown person has every step not yet', () => {
+   assert.ok(CRM.pathSteps(CRM.readVault(base()), 'nobody').every((s) => !s.done && s.at === null));
+ });
++
++test('U2: each placement is checked; U3: a placement alone puts nothing on Follow-ups', () => {
++  const f = base();
++  f['drafts/d1.json'] = j({ v: 1, id: 'd1', crm: { org: 'acme', person: 'p1' }, subject: 'Hello', created_at: '2026-12-02T09:00:00Z' });
++  f['drafts/d1.approved.json'] = j({ draft_id: 'd1', draft_sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', signed_at: '2026-12-02T10:00:00Z' });
++  f['drafts/d1.placed.json'] = j({ v: 1, draft_id: 'd1', where: 'gmail', at: '2026-12-02T11:00:00Z', by: 'cl-2.crm.gmail', draft_sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
++  f['drafts/zz.placed.json'] = j({ v: 2, draft_id: 'zz', where: 'fax', at: '2026-12-02T11:00:00.5Z', by: '', ref: [1] });
++  const v = CRM.readVault(f), w = CRM.placementWarnings(v).join('\n');
++  for (const x of ['v must be 1', 'names no draft', 'where must be', 'whole ISO time', 'by is missing', 'draft_sha256 is missing', 'ref must be']) assert.match(w, new RegExp(x));
++  assert.doesNotMatch(w, /placement d1:/, 'a good placement has no warning');
++  assert.deepEqual(CRM.followUps(v, Date.parse('2026-12-30T00:00:00Z')), [], 'placed is not sent: the clock starts at sent/ only');
++  assert.equal(steps(f).sent, 'not yet');
++});
+diff --git a/crm/tests/stale.test.mjs b/crm/tests/stale.test.mjs
+index e1f87e6..5f74747 100644
+--- a/crm/tests/stale.test.mjs
++++ b/crm/tests/stale.test.mjs
+@@ -74,7 +74,9 @@ test('R32: freshen gives pull the token, clears it after, and throws rather than
+   const ok = mk(true); await freshen(ok, ['a'], 'made-up-token'); assert.deepEqual(seen, ['made-up-token']); assert.equal(ok._sgSend.token, '');
+   const bad = mk(false); await assert.rejects(freshen(bad, ['a'], 'made-up-token'), /401/); assert.equal(bad._sgSend.token, '');
+   await assert.rejects(freshen({ writable: true, getBehindCount: async () => { throw new Error('offline'); } }, ['a'], 't'), /offline/);
+-  assert.equal(ST.checkFailedText(new Error('401')), 'Not saved: the vault could not be checked for newer changes (401). Nothing was written; your change is kept here, so you can try again.');
++  assert.equal(ST.checkFailedText(new Error('401')), 'Not saved: the vault could not be checked for newer changes (the vault refused this key (401)). Nothing was written; your change is kept here, so you can try again.');
++  assert.equal(ST.plainReason(new TypeError('Failed to fetch')), 'no answer from the vault (Failed to fetch)');
++  assert.equal(ST.plainReason(new Error('conflicts: x')), 'conflicts: x');
+ });
+ 
+ test('R32: the page stops the write when the check fails (reads the code)', async () => {
+-- 
+2.43.0
+
