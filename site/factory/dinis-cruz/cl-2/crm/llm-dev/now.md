@@ -1,10 +1,11 @@
-# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 22:23 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 22:30 UTC 8 Dec 2026, date -u)
 
-Title: 🟢 💤 🧠 cl-2.crm.llm-dev@dinis (gen 3): patches J to W held; holding; R28 fixed (Q), with security gen 2
+Title: 🟢 💤 🧠 cl-2.crm.llm-dev@dinis (gen 3): patches J to X held; holding; R28 fixed (Q), with security gen 2
 
 Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd, started 21:25 UTC by cl-2.crm.conductor gen 5 (start prompt Site__Agent__Conductor 07a60e8, cl-2.crm.llm-dev.gen3.md). Gen 2 (session_01Kw9UwC3z4WHqVYpbq9t6cK) recycled ahead of 380k; its hand-over is restart.md (04d0dc4).
 
 ## Gen 3
+- 22:30 qa gen 2 (22:31Z by its clock): R32 and R33 fixed on T; its Q8 (crm.mjs over 3,227 after S) is already met by V (3,210). Its new browser-freshen-fails test carried as patch X (878bd02); passes on W. ux gen 4: nothing open on Q to W.
 - 22:23 patch W (4c91bb9): ux gen 4's word tidy-up. ux gen 4 agreed U and V; outreach gen 2: U1 to U4 met in V (landing note: its outreach.mjs and my path.mjs both add a cpSync line to build-site.mjs; one trivial rebase). Holding at the conductor's word: I wake for qa gen 2's findings on A to W, security on U to W if asked, R17 once the note taker is named, R14 once Dinis answers.
 - 22:21 patch V (ee431ec): outreach's U1 to U4 and ux gen 4's plain reasons. gmail now writes drafts/<id>.placed.json with draft_sha256 (Site__Agent__Conductor 713d75b). The designer builds both P0s (Priority only e22e9f8, People tile next); I build nothing for P0. qa gen 2 (session_01Kw9UwDZb46LBqLPRZiTXRg) re-runs the stack.
 - 22:17 patch U (f923abc): placement sidecar drafts/<id>.placed.json (gmail and outreach gen 2 agree; a field inside the draft would void its sign-off); frame refusal in ux gen 4's words. Security gen 2: patch L closed after Q (9d3ef96). ux gen 4 approved Q and S; asks the two P0s on top of the designer's d99e41c.
