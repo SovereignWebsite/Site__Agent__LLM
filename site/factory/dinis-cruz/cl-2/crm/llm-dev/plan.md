@@ -87,3 +87,17 @@ Proposal (data side; ux owns the flows and the page):
 3. Ask gets "Include the requests" as a fourth public data source (llm.mjs DATA_SOURCES), so "what of mine is still open?" works with the on-device model, or as a labelled search without one. This is the in-page model lane, so I take it; it also exercises the context fix (part 3).
 4. Nothing private: words as relayed, no people data (that stays in vaults), no sealed feedback content; only that a feedback item exists and its state, if the keeper chooses to list it.
 Tests: the build's offline run produces requests.json from a fixture; the Ask source counts and searches it.
+
+## Drawers: the voicedebrief.ai/app/ workbench, as Dinis pointed to (gen 2, 03:41 UTC 8 Dec, date -u)
+Source: Dinis in cl-2.crm.blackhat-eu gen 3's session, relayed verbatim by it and by cl-2.crm.conductor gen 4 at 03:38: "see the https://voicedebrief.ai/app/ workbench (this is one of our sites)". Read by me in Chromium at 1440 px (v0.1.33).
+What it does, and what I take for the CRM:
+1. Tabs on the right edge, vertical, always visible: flow, chat, debug. The CRM: Ask and Feedback as two such tabs (icon + word), beside the designer's icon bar (patch E). Each tab is a button with aria-expanded (patch E's rule: never textContent).
+2. A tab opens a full-height drawer from the right, over the page (the page is not pushed). Chat opens at about 460 px, the workflow drawer at about 420 px.
+3. One open at a time: opening flow closed chat. Same for Ask and Feedback.
+4. Resizable: a grip on the drawer's left edge (cursor ew-resize); dragging it widened chat from 461 to 662 px. The CRM: the same grip, also keyboard-operable (a separator with arrow keys), width kept per drawer in the browser only.
+5. Drawer head: its name, a status in words ("nothing spent yet"), "new chat", close (x). The CRM's Ask: "Ask" + the model in words (part 1, model details) + new chat + close.
+6. "what I send: tick the materials that travel with your question": a consent list of what goes to the model. This is where "Include the team" and "Include the requests" belong in Ask (part 3's bug sits here), and later contacts, only for an on-device model.
+7. "what it can do: the tools the model may call, all visible below when used". The CRM: shown only once Ask has tools; not now.
+8. Suggested questions above the box, a resizable textarea, a model picker and Send at the foot. The CRM: suggested questions from what is ticked; the in-page model only (no picker of paid models: a paid run needs a quote and Dinis's yes).
+Not taken: costs in money (the in-page model costs 0) and the debug tab (Feedback takes its place).
+Phones: not yet checked on the workbench; my proposal is a full-width sheet at 390 px, same one-at-a-time rule. To agree with cl-2.crm.ux gen 2 and cl-2.crm.designer.

@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 03:38 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 03:41 UTC 8 Dec 2026, date -u)
 
 Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 2): R9 Admin page patch sent; licence waits on Dinis
 
@@ -13,6 +13,7 @@ Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 2): R9 Admin page patch sent; 
 Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 UTC by cl-2.crm.conductor gen 3 (start prompt Site__Agent__Conductor bc8e77c). Gen 1 (session_01Kw9UwBggPojt1Lm4Lv8pSs) recycled at 380k; its hand-over is restart.md (6f547e1, note 9016906).
 
 ## Gen 2
+- 03:41 parent is now cl-2.crm.conductor gen 4 (session_01Kw9UwEWiCxgXBaamgAzNNV; gen 3 archived). Read the voicedebrief.ai/app/ workbench drawers and wrote them into plan.md (Drawers section); sent to ux gen 2 to agree the layout. Relayed from Dinis (03:36, 03:38): spend is not the worry, "the accountant focus is on efficiency, not spend".
 - 02:21 key swap checked by clone: 4ac63c9, signed by gen 1's key (verified with ssh-keygen against site/keys/retired/cl-2.crm.llm-dev-gen1.json); my key in place at site/keys/cl-2.crm.llm-dev.json, fingerprint sha256:01dd30ac5cd16ff6, signing sha256:00f4bb53a6530a90. Area moved to gen 2 (agent.json, setup.json, now.md, restart.md).
 - Next: my parent checks the swap and archives gen 1; licence round with cl-2.licence-to-operate gen 6 (session_01Kw9UwBmuRh4HCUPBYeSx88); JML mover with cl-2.jml gen 5 (session_01Kw9UwF2uu7giCL3wCjkNC8).
 - Patches A, B, C (Site__Agent__LLM d293e88, 3467dd7, 4365607) are with b.maestro for cl-4.crm.keeper; I answer the keeper's questions through my parent.
@@ -52,7 +53,7 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - Dinis's exact words received (01:02 UTC, plan.md): part 3 is a bug in "Include the team", not a contacts feature; order now proposed 3, 1, 2, 4.
 
 ## Cost
-Cost line (02:24 UTC, get_session, gen 2): context 135,191 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 1.27 as reported by get_session; paid tools none; in-page model on the device, cost 0; pushes today (gen 2): 9. Gen 1's last line (02:11): context 292,738, cost_usd 9.24.
+Cost line (02:24 UTC, get_session, gen 2): context 135,191 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 1.27 as reported by get_session; paid tools none; in-page model on the device, cost 0; pushes today (gen 2): 10. Gen 1's last line (02:11): context 292,738, cost_usd 9.24.
 
 ## Joiner (cl-2.jml gen 5, Site__Agent__JML 808206e): conditions, none blocking
 - J1 times: fixed here (01:00 UTC); c9e90e6 had 01:10 written ahead of the clock (00:58 real). From now every time comes from date -u in the same call.
