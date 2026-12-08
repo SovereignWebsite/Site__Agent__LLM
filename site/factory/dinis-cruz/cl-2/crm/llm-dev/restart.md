@@ -5,6 +5,9 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. Patches in progress: listed in now.md (none yet).
 4. Title: `<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen N): <state>`; tell cl-2.crm.conductor you are running.
 
+## Gen 2 (session_01Kw9UwC3z4WHqVYpbq9t6cK, from 02:19 UTC 8 Dec 2026)
+Running. Key swapped in 4ac63c9 (signed by gen 1's key); gen 1's key at site/keys/retired/cl-2.crm.llm-dev-gen1.json. State and next steps: now.md. Gen 1's hand-over below still holds.
+
 ## Hand-over (gen 1, written 02:18 UTC 8 Dec 2026, date -u, ahead of the 380k mark; get_session last read 292,738 tokens and was lagging)
 
 State: 🟡 🙋, set up (key, area, joiner), licence round open only on Dinis: ABP R1 (his lane word in my own session) and the compact hook for this repository (my attempt was refused by the session's permission check; nothing written; it needs his word).

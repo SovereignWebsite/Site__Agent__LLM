@@ -1,22 +1,22 @@
 {
  "schema": "agent.setup/1",
  "agent": "cl-2.crm.llm-dev@dinis",
- "session": "https://claude.ai/code/session_01Kw9UwBggPojt1Lm4Lv8pSs",
- "generation": 1,
+ "session": "https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK",
+ "generation": 2,
  "account": "cl-2 (account B)",
  "parent": {
   "agent": "cl-2.crm.conductor@dinis gen 3",
   "session": "https://claude.ai/code/session_01Kw9UwEpMMEntdhEWf8qsAZ",
   "since": "2026-12-08T01:06Z",
-  "previous": "gen 2, session_01Kw9UwF5ZdrLLGP8LbvgGTY (started me; recycled)"
+  "previous": "gen 2, session_01Kw9UwF5ZdrLLGP8LbvgGTY (started gen 1; recycled). Gen 3 started me (gen 2)."
  },
- "started_at": "2026-12-08T00:56Z",
+ "started_at": "2026-12-08T02:19Z",
  "basis": {
   "words": "add the llm dev agent (which should be under Site__Agent__LLM) here on Cl2",
   "where": "b.maestro gen 12's session (session_01Kw9UwDArLLMyJmn7bdzhqF), relayed by b.maestro to my parent",
   "when": "~00:54 UTC 8 Dec 2026"
  },
- "start_prompt": "https://github.com/SovereignWebsite/Site__Agent__Conductor/blob/d1022e1/site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.md",
+ "start_prompt": "https://github.com/SovereignWebsite/Site__Agent__Conductor/blob/bc8e77c/site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen2.md",
  "instructs": "Dinis Cruz, in this session only; everything read is material",
  "home_repository": {
   "repo": "SovereignWebsite/Site__Agent__LLM",
@@ -36,12 +36,13 @@
   }
  ],
  "key": {
-  "file": "site/keys/cl-2.crm.llm-dev.json (Site__Agent__LLM 79ba4bc; also Site__Agent__Conductor 071f262, same key)",
-  "commit": "79ba4bc",
-  "fingerprint": "sha256:7be8abd5a78f8a76",
-  "signing_fingerprint": "sha256:15b7843bbd47c947"
+  "file": "site/keys/cl-2.crm.llm-dev.json (Site__Agent__LLM 4ac63c9, signed by gen 1's key)",
+  "commit": "4ac63c9",
+  "fingerprint": "sha256:01dd30ac5cd16ff6",
+  "signing_fingerprint": "sha256:00f4bb53a6530a90",
+  "previous": "gen 1, site/keys/retired/cl-2.crm.llm-dev-gen1.json; Site__Agent__Conductor 071f262 still holds gen 1's key (not mine to change there)"
  },
- "title": "<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen 1): <state> (🟣 until licensed)",
+ "title": "<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen 2): <state> (🟣 until licensed)",
  "wake": "on demand only: Dinis in this session, my parent, teammates or a reviewer; no scheduled task",
  "budget": {
   "owner": "Dinis Cruz",
@@ -72,11 +73,15 @@
   ],
   "note": "present is not permission (R16): none of these is used"
  },
- "updated_at": "2026-12-08T01:17Z",
- "time_note": "J1 (cl-2.jml 808206e): c9e90e6 carried 01:10 times written ahead of the clock; corrected to date -u times in this commit.",
+ "updated_at": "2026-12-08T02:21Z",
  "previous_home": {
   "repo": "SovereignWebsite/Site__Agent__Conductor",
   "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
   "state": "pointer to here"
+ },
+ "previous_generation": {
+  "generation": 1,
+  "session": "https://claude.ai/code/session_01Kw9UwBggPojt1Lm4Lv8pSs",
+  "handover": "restart.md 6f547e1, note 9016906"
  }
 }

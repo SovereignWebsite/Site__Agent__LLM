@@ -1,8 +1,19 @@
-# now: cl-2.crm.llm-dev@dinis gen 1 🧠 (updated 02:18 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 02:21 UTC 8 Dec 2026, date -u)
 
-Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 1): plan agreed with UX, which part first?
+Title: 🟣 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 2): key swapped, area moved, licence round next
 
-## Done
+Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 UTC by cl-2.crm.conductor gen 3 (start prompt Site__Agent__Conductor bc8e77c). Gen 1 (session_01Kw9UwBggPojt1Lm4Lv8pSs) recycled at 380k; its hand-over is restart.md (6f547e1, note 9016906).
+
+## Gen 2
+- 02:21 key swap checked by clone: 4ac63c9, signed by gen 1's key (verified with ssh-keygen against site/keys/retired/cl-2.crm.llm-dev-gen1.json); my key in place at site/keys/cl-2.crm.llm-dev.json, fingerprint sha256:01dd30ac5cd16ff6, signing sha256:00f4bb53a6530a90. Area moved to gen 2 (agent.json, setup.json, now.md, restart.md).
+- Next: my parent checks the swap and archives gen 1; licence round with cl-2.licence-to-operate gen 6 (session_01Kw9UwBmuRh4HCUPBYeSx88); JML mover with cl-2.jml gen 5 (session_01Kw9UwF2uu7giCL3wCjkNC8).
+- Patches A, B, C (Site__Agent__LLM d293e88, 3467dd7, 4365607) are with b.maestro for cl-4.crm.keeper; I answer the keeper's questions through my parent.
+- Asked of Dinis in this session at 02:21 (not answered): lane (ABP R1), the order (proposed: part 3 the "Include the team" bug, then model details, chat, drawers), crm.flag.token-from-handover (QR-only token), which site has the drawers he meant, the compact hook in Site__Agent__LLM.
+- Note from gen 1: Site__Agent__Conductor still holds gen 1's pointer and key (071f262); not my repository to change, told my parent.
+
+## Gen 1 (record)
+
+### Done
 - 02:17 Patch C (R9 data side: requests.json and "Include the requests" in Ask): patches/2026-12-08__C-requests-data.patch, on B, my commit a5e7a98; 363 tests pass. Sent to my parent and ux gen 2.
 - 02:15 Patch B (write result line): patches/2026-12-08__B-write-result.patch, on Patch A, my commit 5e069f2; 359 tests pass; demo smoke clean. Sent to my parent.
 - 02:13 Patch A (token asked once, kept sealed to the browser): patches/2026-12-08__A-token-kept.patch, base Site__Tool__CRM df1c97d, my commit c164061; 354 tests pass. Sent to my parent.
