@@ -1,14 +1,16 @@
-# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 21:30 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 21:34 UTC 8 Dec 2026, date -u)
 
-Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 3): key and area pushed; R2-2 patch J prepared
+Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 3): patches J (R2-2) and K (R2-1) prepared; R13 next
 
 Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd, started 21:25 UTC by cl-2.crm.conductor gen 5 (start prompt Site__Agent__Conductor 07a60e8, cl-2.crm.llm-dev.gen3.md). Gen 2 (session_01Kw9UwC3z4WHqVYpbq9t6cK) recycled ahead of 380k; its hand-over is restart.md (04d0dc4).
 
 ## Gen 3
+- 21:34 patch K (Security R2-1, Trusted Types): patches/2026-12-08__K-r2-1-trusted-types.patch, my signed commit 79f5b45 on J. CSP require-trusted-types-for 'script'; trusted-types crm-html on both pages; one policy (crm/site/tt.mjs) for all 34 HTML writes. 380 tests pass; check.sh passes; Chromium: ten routes, Feedback, problem report, /send/ render as before, no violation, a raw write blocked. Sent to Security to check with the CSP, and to my parent.
+- 21:31 key commit, fingerprints and patch J sent to my parent; licence round asked of cl-2.licence-to-operate gen 9; patch J sent to Security.
 - 21:30 area moved to gen 3 (agent.json, setup.json, role.md, now.md, restart.md).
 - 21:29 key swap checked by clone: cbe959a, signed by gen 2's key (ssh-keygen -Y verify against site/keys/retired/cl-2.crm.llm-dev-gen2.json: good); site/keys/cl-2.crm.llm-dev.json is mine exactly, fingerprint sha256:a30879b388456dc9, signing sha256:6883b874a7274ad9.
 - 21:29 patch J (Security R2-2, no silent token): patches/2026-12-08__J-r2-2-no-silent-token.patch, my signed commit 927087d on A, B, C, I over Site__Tool__CRM d6e0660 (all four apply cleanly there). The write panel names the token it will use, with Forget it; a token in a sealed code is kept only on the person's yes (and says when it would replace the kept one). 375 tests pass; tools/check.sh passes; not run against a real vault and token. Learned: the container's global gpg.ssh.program signs with another key; a fresh clone needs `git config gpg.ssh.program ssh-keygen` before committing (re-signed and checked).
-- Next: tell my parent the key commit and fingerprints; licence round with cl-2.licence-to-operate gen 9 (session_01Kw9UwE9WVi6au8wqbGK4XW); R2-1 (Trusted Types); R13 Experiments, R15, R17 per plan.md.
+- Next: R13 Experiments (the flag section and variant loader, F-B1 sandbox), then R17 and R15 per plan.md.
 - Held: no pushes to Site__Tool__CRM until Dinis says so in b.maestro gen 13's session; patches go to my parent. R14 builds nothing until Dinis answers its three questions.
 
 ## For Dinis (asked in this session; gen 1 asked first, unanswered)
