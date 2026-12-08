@@ -1,0 +1,273 @@
+From efb8a40ae688c8544f0e7778a465a06b5ee9456b Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 21:59:08 +0000
+Subject: [PATCH] crm: Ask answers from the page first, says what answers here,
+ Enter sends (S12 to S14, on O)
+
+cl-2.crm.sherpa walk 02 (Site__Agent__Sherpa 1a128ba, R22) as flows D1a to D1c by
+cl-2.crm.ux gen 3 (Site__Agent__UX 117f773, section 11):
+- D1a (S12): the head of Ask says in one line what answers here: the browser's
+  model, or "Answers by searching the site's data: this browser has no
+  built-in model." (his iPhone), or "...until you download the browser's model
+  (below)." The download button shows only where the browser offers one; the
+  long hint folds into "Why no model here?"; the "who sees it" line hides when
+  nothing is sent.
+- D1b (S13): Ask's view of For you, Decisions and Today now carries the
+  decisions waiting (owner: all; others: theirs), so "Which decisions are
+  waiting on me?" in the demo names the demo's own decision. Without a model
+  the page's records are searched first ("On this page (<title>):"); site data
+  only when ticked, each part "From the site's <data>, read <date> UTC"; site
+  data is ticked by the question's words only on pages with no records.
+- D1c (S14): Enter sends, Shift+Enter a new line (not while composing); the
+  button sits beside the box (at 390 px both on the first screen).
+401 tests pass; tools/check.sh passes. Chromium at iPhone 13 size on the demo's
+For you: the head line, button beside the box (y 319 to 363 of 844), Enter sent
+"Which decisions are waiting on me?" and the answer named the demo's decision
+with no site data ticked; Shift+Enter kept a new line.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd
+---
+ crm/llm/llm.mjs         | 39 +++++++++++++++++++++++++++++++++++++++
+ crm/llm/panel.mjs       | 30 +++++++++++++++++++++++-------
+ crm/site/app.js         |  6 +++++-
+ crm/site/ask-public.css |  4 ++++
+ crm/site/style.css      |  4 ++++
+ crm/tests/llm.test.mjs  | 35 +++++++++++++++++++++++++++++++++++
+ 6 files changed, 110 insertions(+), 8 deletions(-)
+
+diff --git a/crm/llm/llm.mjs b/crm/llm/llm.mjs
+index cd87e19..d682387 100644
+--- a/crm/llm/llm.mjs
++++ b/crm/llm/llm.mjs
+@@ -327,6 +327,45 @@ export function searchLabel(sources) {
+   return `Not a model: a search of ${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0]}, by the words of your question.`;
+ }
+ 
++// ---------- Ask without a model, page first (cl-2.crm.sherpa walk 02, S12 and S13; flows D1a and D1b by cl-2.crm.ux gen 3,
++// Site__Agent__UX 117f773 section 11). By cl-2.crm.llm-dev@dinis, 8 Dec 2026. ----------
++// D1a: the one line at the head of Ask that says what answers here. state: the provider's available() result.
++export function headLine(state) {
++  if (state?.ok) return 'Answers with the model built into this browser, on this device. Nothing is sent until you press Ask.';
++  if (state?.canDownload) return 'Answers by searching the site\'s data until you download the browser\'s model (below).';
++  return 'Answers by searching the site\'s data: this browser has no built-in model.';
++}
++
++// D1b: a search of the records this page shows (the demo's own decisions on the demo), before any site data.
++const PICK = ['title', 'name', 'question', 'summary', 'next_step', 'stage', 'state', 'org', 'decides', 'due', 'by', 'at'];
++function recordLine(r) {
++  const d = r.data;
++  if (typeof d === 'string') return `[${unsecret(r.kind || 'record')}] ${unsecret(d).replace(/\s+/g, ' ').slice(0, 220)}`;
++  const x = redact(d) || {};
++  const bits = PICK.filter((k) => x[k] != null && typeof x[k] !== 'object' && String(x[k]).trim()).map((k) => (['title', 'name', 'question', 'summary'].includes(k) ? String(x[k]) : `${k.replace(/_/g, ' ')}: ${x[k]}`));
++  return `[${unsecret(r.kind || 'record')}] ${unsecret([...new Set(bits)].join(' · ') || JSON.stringify(x)).slice(0, 220)}`;
++}
++export function searchPage(view, question, { max = 5 } = {}) {
++  const terms = termsOf(question), records = Array.isArray(view?.records) ? view.records : [];
++  const scored = records.map((r, i) => {
++    const kind = String(r.kind || '').toLowerCase(), hay = `${kind} ${typeof r.data === 'string' ? r.data : JSON.stringify(redact(r.data))}`.toLowerCase();
++    const hits = terms.filter((t) => wordIn(t, hay)), onKind = terms.some((t) => kind.includes(t));
++    return { r, i, hits, score: hits.length + (onKind ? 2 : 0) };
++  }).filter((m) => m.hits.length).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, max);
++  return { terms, matches: scored.map((m) => ({ show: recordLine(m.r), kind: m.r.kind || 'record' })) };
++}
++export function pageSearchText(result) {
++  if (!result.matches.length) return `Nothing on this page mentions ${result.terms.length ? result.terms.slice(0, 6).join(', ') : 'those words'}.`;
++  return result.matches.map((m) => m.show).join('\n');
++}
++// The label of a site data part: where it comes from and when it was read (stale data says so: S13).
++export function readLabel(source, json) {
++  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(json?.read || '');
++  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
++  const when = m ? `read ${Number(m[3])} ${mon[Number(m[2]) - 1]} ${m[1]} ${m[4]} UTC` : 'read at an unknown time';
++  return `From the site's ${source.id === 'team' ? 'team records' : source.noun.replace(/^the /, '')}, ${when}`;
++}
++
+ // The team's search, as before (org-task0002).
+ export function searchTeam(team, question, opts) {
+   const r = searchData(dataSource('team'), team, question, opts);
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index 2644b5e..dc4141b 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -54,6 +54,9 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   const total = el('p', { class: 'small muted', id: 'ask-total' });
+   const voicePick = el('select', { id: 'ask-voice', 'aria-label': 'Voice for reading aloud' });
+   const voiceNote = el('p', { class: 'small muted', id: 'ask-voice-note' });
++  const why = el('details', { class: 'small ask-why', hidden: true }, el('summary', {}, 'Why no model here?'), el('p', {}, noModelHint || 'This browser has no model built in.'));
++  // D1c: Enter sends, Shift+Enter makes a new line (not while an input method is composing).
++  q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!go.disabled) e.target.form?.requestSubmit(); } });
+   const download = el('button', { type: 'button', class: 'quiet', hidden: true, id: 'ask-download', onclick: downloadModel }, 'Download the browser\'s model');
+   // The site's public data (org-task0002 for the team; then the decisions and the repositories): each loaded once, on first
+   // open, and shown as a tickbox only if it loads.
+@@ -69,7 +72,9 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   });
+   const loaded = () => srcs.filter((s) => s.data);
+   const ticked = () => srcs.filter((s) => s.data && s.box.checked);
+-  const canSearch = () => !state?.ok && ticked().length > 0;
++  const pageRecords = () => (getView() || {}).records || [];
++  // No model: the page's own records are searched first (D1b), and any ticked site data after, each part labelled.
++  const canSearch = () => !state?.ok && (pageRecords().length > 0 || ticked().length > 0);
+   async function loadSources() {
+     await Promise.all(srcs.filter((s) => !s.tried).map(async (s) => {
+       s.tried = true;
+@@ -83,15 +88,18 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   }
+   q.addEventListener('input', () => {
+     let changed = false;
++    // D1b: site data is ticked by the words of the question only on a page with no records of its own (Admin, guides);
++    // on a page with records (the demo, a vault) it goes only when the person ticks it.
++    if (pageRecords().length) return;
+     for (const s of loaded()) { if (s.touched) continue; const on = s.def.words.test(q.value); if (on !== s.box.checked) { s.box.checked = on; changed = true; } }
+     if (changed) refresh();
+   });
+ 
+   panel.replaceChildren(
+     el('div', { class: 'ask-head' }, el('h2', {}, 'Ask about this page'), el('button', { type: 'button', class: 'quiet small', onclick: close, 'aria-label': 'Close the Ask panel' }, 'Close')),
+-    who, status, download,
++    status, download, why, who,
+     gateLine, sent, el('details', { id: 'ask-details' }, el('summary', {}, 'Show what is sent'), shown),
+-    el('form', { class: 'ask-form', onsubmit: (e) => { e.preventDefault(); run(); } }, q, agentWrap, ...srcs.map((s) => s.wrap), el('div', { class: 'ask-buttons' }, go, stop, hello)),
++    el('form', { class: 'ask-form', onsubmit: (e) => { e.preventDefault(); run(); } }, el('div', { class: 'ask-row' }, q, el('div', { class: 'ask-buttons' }, go, stop)), hello, agentWrap, ...srcs.map((s) => s.wrap)),
+     answers, total,
+     el('details', { class: 'ask-voice' }, el('summary', {}, 'Reading aloud'), voicePick, voiceNote),
+   );
+@@ -106,7 +114,8 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     download.hidden = !state.canDownload;
+     refresh();
+     status.className = 'small ' + (state.ok ? 'ok' : 'warn');
+-    status.textContent = state.ok ? 'Ready. Nothing is sent until you press Ask.' : `No model is available here: ${state.reason}${noModelHint ? ' ' + noModelHint : ''}`;
++    status.textContent = llm.headLine ? llm.headLine(state) : state.ok ? 'Ready. Nothing is sent until you press Ask.' : `No model is available here: ${state.reason}${noModelHint ? ' ' + noModelHint : ''}`;
++    why.hidden = !llm.headLine || state.ok; who.hidden = !!llm.headLine && !state.ok; // no model: no "who sees it" line to puzzle over
+   }
+ 
+   async function downloadModel() {
+@@ -160,14 +169,21 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   }
+   if (speech) { loadVoices(); speech.addEventListener?.('voiceschanged', loadVoices); } else loadVoices();
+ 
++  const searchedLabel = (on, page) => {
++    const mine = (page.records || []).length && llm.searchPage;
++    if (!on.length) return 'Not a model: a search of this page\'s records, by the words of your question.';
++    const l = llm.searchLabel(on.map((s) => s.def));
++    return mine ? l.replace('a search of ', 'a search of this page\'s records and ') : l;
++  };
+   async function run(asked, { greeting = false } = {}) {
+     const question = (typeof asked === 'string' ? asked : q.value).trim();
+     if (!question || blocked) return;
+     if (canSearch()) {
+       // No model: a plain search of the ticked data, labelled as such. Nothing is sent anywhere.
+-      const on = ticked();
+-      const parts = on.map((s) => { const t = llm.dataSearchText(s.def, llm.searchData(s.def, s.data, question)); return on.length > 1 ? `${s.def.title}:\n${t}` : t; });
+-      answers.append(el('li', { class: 'ask-search' }, el('p', { class: 'ask-q' }, question), el('p', { class: 'ask-text' }, parts.join('\n\n')), el('p', { class: 'small muted ask-label' }, llm.searchLabel(on.map((s) => s.def)))));
++      const on = ticked(), page = getView() || {};
++      const parts = on.map((s) => { const t = llm.dataSearchText(s.def, llm.searchData(s.def, s.data, question)); return llm.readLabel ? `${llm.readLabel(s.def, s.data)}:\n${t}` : on.length > 1 ? `${s.def.title}:\n${t}` : t; });
++      if (llm.searchPage && (page.records || []).length) parts.unshift(`On this page (${page.title || 'this page'}):\n${llm.pageSearchText(llm.searchPage(page, question))}`);
++      answers.append(el('li', { class: 'ask-search' }, el('p', { class: 'ask-q' }, question), el('p', { class: 'ask-text' }, parts.join('\n\n')), el('p', { class: 'small muted ask-label' }, searchedLabel(on, page))));
+       q.value = '';
+       return;
+     }
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 585f7c1..62edfdd 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -1999,11 +1999,15 @@ function askView() {
+       ...c.drafts.map((d) => rec('draft', { subject: d.subject, to: d.to || [], status: d.status })),
+     ] };
+   }
++  // The decisions waiting in this vault (or the demo), so Ask answers "which decisions are waiting on me?" from them first
++  // (cl-2.crm.sherpa walk 02, S13; ux gen 3 D1b). The owner sees all; anyone else the ones they decide.
++  const waiting = () => { const pid = myPersonId(), all = openDecisions(); return (profile() === 'owner' ? all : all.filter((x) => pid && x.d.decider === pid)).map((x) => rec('decision waiting', { title: x.d.title || x.d.question || x.id, question: x.d.question || '', decider: x.d.decider ? name(x.d.decider) || x.d.decider : '', due: x.d.due || '', overdue: !!x.overdue, recommendation: x.d.recommendation || '' })); };
++  if (page === 'decisions' || page === 'for') return { title: page === 'for' ? 'For you' : 'Decisions', vault, confidential, records: waiting() };
+   if (page === 'follow-ups') return { title: 'Follow-ups', vault, confidential, records: followUps(V, NOW).map((f) => rec('follow-up', f)) };
+   if (page === 'contacts') return { title: 'Contacts', vault, confidential, records: contacts(V).map((p) => rec('contact', { name: p.name, company: p.org_name, role: p.role || '', email: p.email, threads: p.threads, last_contact: p.last_contact || '' })) };
+   if (page === 'today' || !page) {
+     const d = dashboard(CV(), NOW, { me: me() });
+-    return { title: 'Today', vault, confidential, records: [rec('numbers', d.stats), ...d.needsYou.map((r) => rec('needs you', r)), ...d.recent.map((e) => rec('what changed', e)), ...d.stale.map((r) => rec('gone quiet', r))] };
++    return { title: 'Today', vault, confidential, records: [rec('numbers', d.stats), ...waiting(), ...d.needsYou.map((r) => rec('needs you', r)), ...d.recent.map((e) => rec('what changed', e)), ...d.stale.map((r) => rec('gone quiet', r))] };
+   }
+   if (page === 'board') return { title: 'Lead board', vault, confidential, records: filterBoard(leadBoard(CV(), NOW), boardQuery(), NOW).map((r) => rec('lead', { ...r, stage: stageName(r.stage) })) };
+   return { title: page || 'page', vault, confidential, records: [] };
+diff --git a/crm/site/ask-public.css b/crm/site/ask-public.css
+index a659c7a..b314150 100644
+--- a/crm/site/ask-public.css
++++ b/crm/site/ask-public.css
+@@ -17,6 +17,10 @@
+ .ask-context { background: var(--a-chip); padding: 8px; border-radius: 6px; font-size: 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+ .ask-form textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--a-line); border-radius: 6px; background: var(--a-bg); color: var(--a-fg); }
+ .ask-buttons { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
++.ask-row { display: flex; gap: 8px; align-items: flex-end; } /* D1c: Send beside the box, on the drawer's first screen */
++.ask-row textarea { flex: 1 1 auto; min-width: 0; }
++.ask-row .ask-buttons { margin-top: 0; flex-direction: column; }
++.ask-why summary { cursor: pointer; }
+ .ask-answers { list-style: none; padding: 0; }
+ .ask-answers li { border-top: 1px solid var(--a-line); padding: 8px 0; }
+ .ask-q { font-weight: 600; margin: 0 0 4px; }
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 95d8a99..4b1354d 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -461,6 +461,10 @@ h2.d-details { margin-top: 28px; color: var(--muted); }
+ .ask-context { background: var(--chip); padding: 8px; border-radius: 6px; font-size: 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+ .ask-form textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+ .ask-buttons { display: flex; gap: 8px; margin-top: 6px; }
++.ask-row { display: flex; gap: 8px; align-items: flex-end; } /* D1c: Send beside the box, on the drawer's first screen */
++.ask-row textarea { flex: 1 1 auto; min-width: 0; }
++.ask-row .ask-buttons { margin-top: 0; flex-direction: column; }
++.ask-why summary { cursor: pointer; }
+ .ask-answers { list-style: none; padding: 0; }
+ .ask-answers li { border-top: 1px solid var(--line); padding: 8px 0; }
+ .ask-q { font-weight: 600; margin: 0 0 4px; }
+diff --git a/crm/tests/llm.test.mjs b/crm/tests/llm.test.mjs
+index 336a802..ff7915d 100644
+--- a/crm/tests/llm.test.mjs
++++ b/crm/tests/llm.test.mjs
+@@ -2,6 +2,7 @@
+ // By cl-1.crm.llm@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
++import * as LLM from '../llm/llm.mjs';
+ import { unsecret, redact, buildContext, messagesFor, costOf, formatCost, ledger, answerLabel, narrationText, localVoices, chromeLocal, sgVault, relay, ask, SYSTEM_PROMPT } from '../llm/llm.mjs';
+ 
+ const VIEW = {
+@@ -187,3 +188,37 @@ test('the decisions and the repositories: listed fields only, ticked by their wo
+   assert.match(L.dataSearchText(sr, L.searchData(sr, rep, 'who pushes payroll?')), /^No repository mentions/);
+   assert.equal(L.searchLabel([L.dataSource('team'), sd, sr]), 'Not a model: a search of the team\'s roles in /data/team.json, the decisions in /data/decisions.json and the repositories in /data/repos.json, by the words of your question.');
+ });
++
++// Ask without a model, page first (cl-2.crm.sherpa walk 02 S12 to S14; ux gen 3 D1a to D1c). By cl-2.crm.llm-dev@dinis.
++test('D1a: one line says what answers here', () => {
++  assert.match(LLM.headLine({ ok: true }), /^Answers with the model built into this browser/);
++  assert.match(LLM.headLine({ ok: false, canDownload: true }), /^Answers by searching the site's data until you download/);
++  assert.equal(LLM.headLine({ ok: false }), "Answers by searching the site's data: this browser has no built-in model.");
++});
++
++test('D1b: the page\'s own records are searched first, decisions by kind', () => {
++  const view = { title: 'For you', records: [
++    { kind: 'contact', data: { name: 'Ana Example', company: 'Acme Example' } },
++    { kind: 'decision waiting', data: { title: 'Offer Acme Example a pilot?', question: 'Offer Acme Example a pilot?', due: '2026-11-25', token: 'should-not-show' } },
++  ] };
++  const r = LLM.searchPage(view, 'Which decisions are waiting on me?');
++  assert.equal(r.matches[0].kind, 'decision waiting');
++  assert.equal(LLM.pageSearchText(r), '[decision waiting] Offer Acme Example a pilot? · due: 2026-11-25');
++  assert.doesNotMatch(JSON.stringify(r), /should-not-show/);
++  assert.match(LLM.pageSearchText(LLM.searchPage(view, 'zebra')), /^Nothing on this page mentions zebra/);
++  assert.deepEqual(LLM.searchPage({}, 'x').matches, []);
++});
++
++test('D1b: site data says where it is from and when it was read', () => {
++  assert.equal(LLM.readLabel(LLM.dataSource('team'), { read: '2026-12-02T09:05Z' }), "From the site's team records, read 2 Dec 2026 09:05 UTC");
++  assert.equal(LLM.readLabel(LLM.dataSource('decisions'), {}), "From the site's decisions, read at an unknown time");
++});
++
++test('D1b, D1c: the panel searches the page first, ticks site data by words only on pages without records, and Enter sends (reads the code)', async () => {
++  const { readFile } = await import('node:fs/promises');
++  const src = await readFile(new URL('../llm/panel.mjs', import.meta.url), 'utf8');
++  assert.match(src, /if \(pageRecords\(\)\.length\) return;\n\s*for \(const s of loaded\(\)\)/);
++  assert.match(src, /parts\.unshift\(`On this page/);
++  assert.match(src, /e\.key === 'Enter' && !e\.shiftKey && !e\.isComposing/);
++  assert.match(src, /el\('div', \{ class: 'ask-row' \}, q, el\('div', \{ class: 'ask-buttons' \}, go, stop\)\)/);
++});
+-- 
+2.43.0
+

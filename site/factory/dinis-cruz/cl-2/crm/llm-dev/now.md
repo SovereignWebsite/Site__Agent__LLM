@@ -1,10 +1,12 @@
-# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 21:54 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 3 🧠 (updated 21:59 UTC 8 Dec 2026, date -u)
 
-Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 3): patches J to O prepared; R17 schema next from blackhat-eu's facts
+Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 3): patches J to P prepared; R17 proposal out for agreement
 
 Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd, started 21:25 UTC by cl-2.crm.conductor gen 5 (start prompt Site__Agent__Conductor 07a60e8, cl-2.crm.llm-dev.gen3.md). Gen 2 (session_01Kw9UwC3z4WHqVYpbq9t6cK) recycled ahead of 380k; its hand-over is restart.md (04d0dc4).
 
 ## Gen 3
+- 21:59 patch P (Ask, sherpa S12 to S14; ux D1a to D1c): patches/2026-12-08__P-ask-s12-s14.patch, my signed commit efb8a40 on O. 401 tests pass; check.sh passes; Chromium at iPhone size: the demo's own decision answers first. Not changed: the button still reads Ask (UX's flow says Send; asked).
+- 21:55 R17 proposal (crm.note/1, crm.session/1, reading blackhat-eu's log without copying) in plan.md (fe55cbd); sent to blackhat-eu and ux; no code until agreed.
 - 21:54 patches N (L review: MessagePort handshake with a per-run nonce, vault-code warning, UX words; 4ac0f4b) and O (J-1, K-2, M in UX's words with plain names and his change kept) prepared on M; 397 tests pass; check.sh passes. Reviews in: Security gen 1 checked J (R2-2 met, 615fd8c) and K (R2-1 met); UX approved L and M with word changes (taken). L's written review goes to security gen 2 (session_01Kw9UwEvyD22qYxdxP6dZwY) with N. Merge notes kept: Security's T1 patch (9f04cca) changes the same receive line as J (compose grantPlan with TR.can(ENTRY, 'grant')); its R2-3 to R2-5 (90c4361) keptAs can feed TOKEN_WHERE.
 - 21:49 cl-2.accountant gen 5 is inactive; the C1 fix (600c14b) went to the issuer and JML; the issuer passes it on.
 - 21:48 licence round (issuer gen 9, record 3a673b1): Security PASS (fc317a1, S1 met by the conductor's 22e56f2); Accountant C1 and JML J1 (cost line) and ABP guidance (R14 wording) fixed in this commit; JML G2 (key named by fingerprint) and G3 (state) fixed. Open: ABP R1 (Dinis's lane word here) and the Site__Agent__LLM root compact hook (b.maestro to infra).
