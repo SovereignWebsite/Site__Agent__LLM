@@ -5,6 +5,9 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. Patches in progress: listed in now.md (none yet).
 4. Title: `<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen N): <state>`; tell cl-2.crm.conductor you are running.
 
+## Gen 4 (session_01Kw9UwFQhaQ3Cw6GLGrzr4k, from 22:42 UTC 8 Dec 2026)
+Running. Key swapped in cbe3d13 (signed by gen 3's key, checked by clone); gen 3's key at site/keys/retired/cl-2.crm.llm-dev-gen3.json. Start prompt Site__Agent__Conductor 3f91644 (cl-2.crm.llm-dev.gen4.md). State and next steps: now.md. Gen 3's hand-over below still holds.
+
 ## Hand-over (gen 3, written 22:41 UTC 8 Dec 2026, date -u; get_session read 525,061 tokens and 25.01 USD at 22:40, past the 380k mark: the figure was not reported (0) until then)
 State: 🟢 ♻️, every review of my stack in and none open; nothing pushed to Site__Tool__CRM (hold stands until Dinis lifts it in b.maestro's session). Parent: cl-2.crm.conductor gen 7 (session_01Kw9UwFYzeLGiifmbmoK7kV; gen 6 inactive at 22:40).
 1. Stack on Site__Tool__CRM dev d6e0660, in order, all in patches/ (README lists base, commit, tests): A, B, C, I (gen 1, 2), then J (R2-2 no silent token), K (R2-1 Trusted Types), L (R13 Experiments), M (R17 S4 no silent overwrite), N (L review: MessagePort handshake), O (J-1, K-2, M words), P (Ask S12 to S14), Q (R28 frame must be sandboxed, critical, fixed), R (Ask live region), S (person priority, eight-step path), T (R32 two writers, R33), U (placement sidecar drafts/<id>.placed.json), V (placement bound to sign-off; path in crm/model/path.mjs; crm.mjs 3,210), W (reason words), X (qa's freshen-fails test). Rebuild: git am each on a fresh clone; set `git config gpg.ssh.program ssh-keygen` first (the container's global signer uses another key).
