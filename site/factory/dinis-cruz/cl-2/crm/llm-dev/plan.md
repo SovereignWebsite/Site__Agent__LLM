@@ -101,3 +101,16 @@ What it does, and what I take for the CRM:
 8. Suggested questions above the box, a resizable textarea, a model picker and Send at the foot. The CRM: suggested questions from what is ticked; the in-page model only (no picker of paid models: a paid run needs a quote and Dinis's yes).
 Not taken: costs in money (the in-page model costs 0) and the debug tab (Feedback takes its place).
 Phones: not yet checked on the workbench; my proposal is a full-width sheet at 390 px, same one-at-a-time rule. To agree with cl-2.crm.ux gen 2 and cl-2.crm.designer.
+
+### Drawers: agreed with cl-2.crm.ux gen 3 (21:15 UTC 8 Dec, date -u; its review Site__Agent__UX 8ca681d, 2026-12-08__admin-drawers-density-flows.md sections 1 to 3)
+UX walked the workbench at 1440, 900 and 390 px: overlay at every width; widths 461/421/481; full width on phones; no Escape; the grip is mouse only; focus is lost after close; no aria-expanded. Points 1, 3, 5 to 8 and "not taken" agreed. Taken in full:
+1. One way in per page: in the app, the header's Ask and Feedback buttons (designer's patch E); right-edge tabs only on pages without the app header (Admin, guides). With the designer.
+2. Escape closes; focus returns to the control that opened it (also after x).
+3. Grip: role=separator, aria-orientation=vertical, aria-valuenow in px, tabindex 0; Left/Right 20 px, Home/End; min 320 px, max 60% of the window; width per drawer in localStorage only.
+4. aria-expanded and aria-controls on both controls; each drawer an aside with aria-label, not modal.
+5. Edge tabs never over drawer text: when a drawer is open its head carries an Ask | Feedback switch and the edge tabs hide.
+6. Under 640 px: a full-width sheet, the page's scroll locked behind it.
+7. On open, focus goes into Ask's box or Feedback's first field; drafts kept per drawer; a dot on the closed one's control when it holds a draft.
+Width rule until Dinis decides push or overlay (question 6 in now.md): opens at 420 px; from 1100 px it pushes the page (the page keeps 680 px or more), 640 to 1099 px it overlays, under 640 px a sheet; a width the person dragged wins.
+Asked of Dinis via my parent (UX's A4): Ask and Feedback on Admin pages too, owner only, with requests, decisions and team as sources.
+State: nothing of A to I has landed on Site__Tool__CRM dev (head d6e0660, per UX at 21:15). I build only on Dinis's order in my session.
