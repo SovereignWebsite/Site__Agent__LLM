@@ -1,0 +1,55 @@
+From 4c91bb9e493ead1abbb48f98c4687d0f1f17fb53 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 22:23:17 +0000
+Subject: [PATCH] crm/site: failed-check reason without brackets inside
+ brackets (ux gen 4, on V)
+
+"(the vault refused this key, 401)", "(no answer from the vault)"; the raw message
+goes to the console, not the page. 412 tests pass; tools/check.sh passes.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBnyB2i5icazZ8Mmcd
+---
+ crm/site/stale.mjs       | 9 +++++----
+ crm/tests/stale.test.mjs | 4 ++--
+ 2 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/crm/site/stale.mjs b/crm/site/stale.mjs
+index 4747c18..df79ac3 100644
+--- a/crm/site/stale.mjs
++++ b/crm/site/stale.mjs
+@@ -59,11 +59,12 @@ export function staleText(list, { shown = {}, names = {} } = {}) {
+ }
+ 
+ // When the check before a write fails (R32): nothing is written, and the page says so; his change stays in the panel.
+-// ux gen 4: plain words first, the code after: a refused key, no answer, else the message as it came.
++// ux gen 4: plain words, no brackets inside brackets; the raw message goes to the console, not the page.
+ export function plainReason(e) {
+   const m = String(e?.message || e || '').slice(0, 160), code = /\b(401|403)\b/.exec(m)?.[1];
+-  if (code) return `the vault refused this key (${code})`;
+-  if (!m || /failed to fetch|network|offline|timed? ?out|load failed/i.test(m)) return `no answer from the vault${m ? ` (${m})` : ''}`;
+-  return m;
++  if (m) globalThis.console?.warn?.('vault check failed:', m);
++  if (code) return `the vault refused this key, ${code}`;
++  if (!m || /failed to fetch|network|offline|timed? ?out|load failed/i.test(m)) return 'no answer from the vault';
++  return m.replace(/[()]/g, '');
+ }
+ export const checkFailedText = (e) => `Not saved: the vault could not be checked for newer changes (${plainReason(e)}). Nothing was written; your change is kept here, so you can try again.`;
+diff --git a/crm/tests/stale.test.mjs b/crm/tests/stale.test.mjs
+index 5f74747..7d79a8f 100644
+--- a/crm/tests/stale.test.mjs
++++ b/crm/tests/stale.test.mjs
+@@ -74,8 +74,8 @@ test('R32: freshen gives pull the token, clears it after, and throws rather than
+   const ok = mk(true); await freshen(ok, ['a'], 'made-up-token'); assert.deepEqual(seen, ['made-up-token']); assert.equal(ok._sgSend.token, '');
+   const bad = mk(false); await assert.rejects(freshen(bad, ['a'], 'made-up-token'), /401/); assert.equal(bad._sgSend.token, '');
+   await assert.rejects(freshen({ writable: true, getBehindCount: async () => { throw new Error('offline'); } }, ['a'], 't'), /offline/);
+-  assert.equal(ST.checkFailedText(new Error('401')), 'Not saved: the vault could not be checked for newer changes (the vault refused this key (401)). Nothing was written; your change is kept here, so you can try again.');
+-  assert.equal(ST.plainReason(new TypeError('Failed to fetch')), 'no answer from the vault (Failed to fetch)');
++  assert.equal(ST.checkFailedText(new Error('401')), 'Not saved: the vault could not be checked for newer changes (the vault refused this key, 401). Nothing was written; your change is kept here, so you can try again.');
++  assert.equal(ST.plainReason(new TypeError('Failed to fetch')), 'no answer from the vault');
+   assert.equal(ST.plainReason(new Error('conflicts: x')), 'conflicts: x');
+ });
+ 
+-- 
+2.43.0
+
