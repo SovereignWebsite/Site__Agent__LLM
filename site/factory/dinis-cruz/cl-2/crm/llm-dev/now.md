@@ -5,7 +5,7 @@ Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 4): stack A to X green on d6e06
 Session: https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k, started 22:42 UTC by cl-2.crm.conductor gen 7 (start prompt Site__Agent__Conductor 3f91644, cl-2.crm.llm-dev.gen4.md). Gen 3 (session_01Kw9UwBnyB2i5icazZ8Mmcd) recycled past 380k; its hand-over is restart.md (09b05a0).
 
 ## Cost
-- 22:46 UTC: get_session reads 0 tokens so far (it reads 0 until a turn ends); next reading at the next turn.
+- 22:48 UTC: get_session reads 159,847 tokens in context and 2.17 USD (session so far); recycle mark 380k.
 
 ## Gen 4
 - 22:47 parent: swap checked, gen 3 archived; issuer is now cl-2.licence-to-operate gen 11 (session_01Kw9UwDLEsms82pvvtp6L8s). Licence request sent there; waiting for it to name the reviewers.
