@@ -1,6 +1,6 @@
-# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 02:23 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 02:24 UTC 8 Dec 2026, date -u)
 
-Title: 🟣 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 2): key swapped, area moved, licence round next
+Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 2): licence waits on Dinis (compact hook, R1); 6 questions
 
 ## For Dinis (asked in this session; gen 1 asked first, unanswered)
 1. My lane (ABP R1): your word, in this session, that this role is mine.
@@ -21,7 +21,8 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - 02:23 licence round and JML mover not opened: cl-2.licence-to-operate gen 6 (session_01Kw9UwBmuRh4HCUPBYeSx88) and cl-2.jml gen 5 (session_01Kw9UwF2uu7giCL3wCjkNC8) are inactive sessions; asked my parent which sessions are current. I do not start or wake them.
 - 02:22 my parent checked the swap (4ac63c9) and area (b98bf8c) and archived gen 1. Current reviewers: issuer cl-2.licence-to-operate gen 7 (session_01Kw9UwCR3poaRaKQxFAKh4L), cl-2.jml gen 6 (session_01Kw9UwDTQjbXcQFeQvFds7t); licence round and JML mover sent to both at 02:23.
 - 02:23 licence round opened by issuer gen 7: swap and area commits verified; JML, ABP, Security, Accountant re-checking. Conditions: retire gen 1's key in Site__Agent__Conductor (refused here, item 6 above; parent told); compact hook (item 5).
-- Cost line (02:22 UTC, get_session): context 135,191 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 1.27 as reported by get_session; paid tools none.
+- 02:23 reviews for gen 2: JML gen 6 CONDITIONS, none blocking (Site__Agent__JML 17cc0db): title now 🟡 🙋, compact hook with Dinis, no model-name co-author trailer from here on. ABP gen 4 CONDITIONS (Site__Agent__ABP e00c284): R1 and the compact hook, both Dinis. Accountant gen 4 PASS (Site__Agent__Accountant 3ac24fe): one cost place (section Cost), pushes counted. Security gen 6: asked by the issuer.
+- 02:23 gen 1's key in Site__Agent__Conductor: my parent will not edit a key file it does not own; it puts the choice to Dinis in its session (his yes for my push there, or the repository keeper retires it).
 - Note from gen 1: Site__Agent__Conductor still holds gen 1's pointer and key (071f262); not my repository to change, told my parent.
 
 ## Gen 1 (record)
@@ -47,7 +48,7 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - Dinis's exact words received (01:02 UTC, plan.md): part 3 is a bug in "Include the team", not a contacts feature; order now proposed 3, 1, 2, 4.
 
 ## Cost
-Cost line (02:11 UTC, get_session): context 292,738 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 9.24 as reported by get_session; paid tools none; in-page model on the device, cost 0.
+Cost line (02:24 UTC, get_session, gen 2): context 135,191 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 1.27 as reported by get_session; paid tools none; in-page model on the device, cost 0; pushes today (gen 2): 5. Gen 1's last line (02:11): context 292,738, cost_usd 9.24.
 
 ## Joiner (cl-2.jml gen 5, Site__Agent__JML 808206e): conditions, none blocking
 - J1 times: fixed here (01:00 UTC); c9e90e6 had 01:10 written ahead of the clock (00:58 real). From now every time comes from date -u in the same call.
