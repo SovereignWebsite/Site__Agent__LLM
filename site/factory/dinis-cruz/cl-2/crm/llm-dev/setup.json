@@ -63,6 +63,7 @@
  },
  "credentials_used": {
   "used": [
+   "my own session signing key (~/.sw-secret, made by tools/setup-signing.sh; public half site/keys/cl-2.crm.llm-dev.json, signing sha256:00f4bb53a6530a90)",
    "GitHub (session git proxy)",
    "Claude Code Remote session tools (send_message, get_session, set_session_title)"
   ],
@@ -73,7 +74,7 @@
   ],
   "note": "present is not permission (R16): none of these is used"
  },
- "updated_at": "2026-12-08T02:21Z",
+ "updated_at": "2026-12-08T02:24Z",
  "previous_home": {
   "repo": "SovereignWebsite/Site__Agent__Conductor",
   "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
