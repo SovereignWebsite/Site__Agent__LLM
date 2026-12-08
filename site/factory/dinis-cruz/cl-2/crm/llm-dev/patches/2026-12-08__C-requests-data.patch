@@ -1,0 +1,213 @@
+From a5e7a98faab10bcee320beb566ad36e72eb71d4f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 02:17:43 +0000
+Subject: [PATCH] crm: Dinis's requests as data for Admin and Ask (R9, data
+ side)
+
+Dinis Cruz, ~02:11 UTC 8 Dec 2026 (relayed by cl-2.crm.conductor): an Admin section with "the CRM of the
+CRM": every issue and request he has reported, to follow up. This is the data side; the Admin page and
+its flows are cl-2.crm.ux's.
+
+- crm/admin/requests.mjs (new, pure): parseRequests reads the conductor's requests table
+  (Site__Agent__Conductor site/factory/dinis-cruz/cl-2/crm/requests.md: # | Asked | Request | With |
+  State) into crm.admin.requests/1; stateOf (open, in progress, done); scrubbed of session links and
+  addresses; requests only.
+- build-admin.mjs: writes data/requests.json from the --conductor clone pages.yml already passes; an
+  empty list, said so, when there is none.
+- llm.mjs: requestRecords and a fourth public data source, "Include the requests", ticked by words like
+  "requests", "still open", "what of mine"; without a model, a labelled search.
+- tests: crm/tests/requests.test.mjs (4). node --test crm/tests/*.test.mjs: 363 pass; tools/check.sh
+  --fast passes. Offline build against Site__Agent__Conductor 61249ea: 11 requests, no session link or
+  address in the output.
+Applies on top of Patches A and B.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBggPojt1Lm4Lv8pSs
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crm/admin/requests.mjs      | 39 +++++++++++++++++++++++
+ crm/llm/llm.mjs             | 11 +++++++
+ crm/scripts/build-admin.mjs |  9 +++++-
+ crm/tests/requests.test.mjs | 63 +++++++++++++++++++++++++++++++++++++
+ 4 files changed, 121 insertions(+), 1 deletion(-)
+ create mode 100644 crm/admin/requests.mjs
+ create mode 100644 crm/tests/requests.test.mjs
+
+diff --git a/crm/admin/requests.mjs b/crm/admin/requests.mjs
+new file mode 100644
+index 0000000..6a18a52
+--- /dev/null
++++ b/crm/admin/requests.mjs
+@@ -0,0 +1,39 @@
++// "The CRM of the CRM" (R9): every request Dinis Cruz has made of the CRM tool, to follow up (asked about 02:11 UTC
++// 8 Dec 2026, relayed by cl-2.crm.conductor). The data side: the requests table a conductor keeps as markdown
++// (Site__Agent__Conductor site/factory/dinis-cruz/cl-2/crm/requests.md, columns # | Asked | Request | With | State) read
++// into crm.admin.requests/1 for /data/requests.json, which Admin and Ask read. Requests only: no people data, no vault
++// content, no session links or addresses (scrub). By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++
++export const REQUESTS_FILE = 'site/factory/dinis-cruz/cl-2/crm/requests.md';
++export const MAX_REQUESTS = 200;
++const MAX_TEXT = 400;
++
++const cells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
++const clip = (s) => (s.length > MAX_TEXT ? s.slice(0, MAX_TEXT - 1) + '…' : s);
++
++// A state in words to one of open, in progress, done; the words themselves are kept as they are.
++export function stateOf(words) {
++  const w = String(words || '').toLowerCase();
++  if (/^\W*(done|landed|live|closed|merged)\b/.test(w)) return 'done'; // only when the state starts so: "a live check is due" is not done
++  if (/\b(patch|plan|mock-?up|building|built|sent|outbox|routed|in progress)\b/.test(w)) return 'in progress';
++  return 'open';
++}
++
++// md: the markdown; scrub: the build's own scrub (session links and addresses out); source: where it was read.
++export function parseRequests(md, { scrub = (s) => s, source = '', account = 'cl-2' } = {}) {
++  const rows = [];
++  let head = null;
++  for (const line of String(md || '').split('\n')) {
++    if (!line.trim().startsWith('|')) { head = null; continue; }
++    const c = cells(line);
++    if (!head) { head = c.map((h) => h.toLowerCase()); continue; }
++    if (c.every((x) => /^:?-{3,}:?$/.test(x))) continue;
++    const get = (name) => { const i = head.findIndex((h) => h.startsWith(name)); return i < 0 ? '' : clip(scrub(c[i] || '')); };
++    const id = get('#');
++    if (!/^R\d+[a-z]?$/i.test(id)) continue;
++    const state_words = get('state');
++    rows.push({ id, account, asked: get('asked'), request: get('request'), with: get('with'), state: stateOf(state_words), state_words });
++    if (rows.length >= MAX_REQUESTS) break;
++  }
++  return { schema: 'crm.admin.requests/1', source, about: 'Every request Dinis Cruz has made of the CRM tool, with who holds it and its state. Requests only: no people data or vault content.', requests: rows };
++}
+diff --git a/crm/llm/llm.mjs b/crm/llm/llm.mjs
+index fc308ef..cd87e19 100644
+--- a/crm/llm/llm.mjs
++++ b/crm/llm/llm.mjs
+@@ -266,6 +266,11 @@ export function decisionRecords(d) {
+   if (!d || !Array.isArray(d.decisions)) return [];
+   return d.decisions.slice(0, MAX_ROWS).map((x) => ({ kind: 'decision', data: { title: txt(x.title), decides: txt(x.decides), waits: txt(x.blocked), since: x.since || '', due: x.due || '', state: x.state || '' } }));
+ }
++// Dinis's requests of the CRM tool (R9, /data/requests.json): id, when, the request, who holds it, its state.
++export function requestRecords(r) {
++  if (!r || !Array.isArray(r.requests)) return [];
++  return r.requests.slice(0, MAX_ROWS).map((x) => ({ kind: 'request', data: { id: txt(x.id), asked: txt(x.asked), request: txt(x.request), with: txt(x.with), state: x.state || '', state_words: txt(x.state_words) } }));
++}
+ export function repoRecords(r) {
+   if (!r || !Array.isArray(r.repos)) return [];
+   return r.repos.slice(0, MAX_ROWS).map((x) => ({ kind: 'repository', data: {
+@@ -294,6 +299,12 @@ export const DATA_SOURCES = [
+     items: (j) => (j?.repos || []).map((r) => ({ name: `${r.repo} ${r.branch}`, hay: `${r.repo || ''} ${r.branch || ''} ${r.purpose || ''} ${(r.pushers || []).join(' ')} ${r.last?.subject || ''} ${r.last?.agent || ''}`, active: r.active !== false,
+       show: `${txt(r.repo)} (${txt(r.branch)}): ${txt(r.purpose)}. Pushed by ${(r.pushers || []).map(txt).join(', ') || 'nobody yet'}${r.last ? `; last change ${String(r.last.time || '').slice(0, 16).replace('T', ' ')} by ${txt(r.last.agent)}: ${txt(r.last.subject)}` : ''}.` })),
+     none: 'No repository mentions', title: 'Repositories' },
++  { id: 'requests', url: '/data/requests.json', schema: 'crm.admin.requests/1', noun: 'the requests', short: 'requests data', count: (j) => j?.requests?.length || 0,
++    label: (n) => `Include the requests (${n}: what Dinis asked of the CRM, who holds each, its state)`, records: (j) => requestRecords(j),
++    words: /\b(requests?|asked|reported|issues?|bugs?|feedback|follow(?:ing)?[ -]?up|still open|what of mine|my asks?)\b/i,
++    all: /\b(requests?|what of mine|still open|my asks?)\b/i,
++    items: (j) => (j?.requests || []).map((x) => ({ name: x.id, hay: `${x.id || ''} ${x.request || ''} ${x.with || ''} ${x.state || ''} ${x.state_words || ''}`, active: x.state !== 'done', show: `${txt(x.id)} (${txt(x.asked)}): ${txt(x.request)}. With ${txt(x.with) || 'nobody yet'}; ${x.state || 'open'}${x.state_words ? ` (${txt(x.state_words)})` : ''}.` })),
++    none: 'No request mentions', title: 'Requests' },
+ ];
+ export const dataSource = (id) => DATA_SOURCES.find((s) => s.id === id);
+ 
+diff --git a/crm/scripts/build-admin.mjs b/crm/scripts/build-admin.mjs
+index 48d92c4..280845e 100644
+--- a/crm/scripts/build-admin.mjs
++++ b/crm/scripts/build-admin.mjs
+@@ -1,5 +1,5 @@
+ // Build the CRM site's admin and build section and the join guide as static files, from public sources only.
+-// Writes <out>/data/{team,repos,decisions}.json and the pages admin/, admin/team/, admin/repos/, admin/how/, join/
++// Writes <out>/data/{team,repos,decisions,requests}.json and the pages admin/, admin/team/, admin/repos/, admin/how/, join/
+ // (plain HTML, no page script, so the site's CSP needs nothing new), and workshop/ from crm/workshop/ (one same-origin
+ // script file, no inline script: org-task0061). Copy <out>/ over Site__Tool__CRM site/ to deploy.
+ //
+@@ -28,6 +28,7 @@ import { renderPages } from '../admin/pages.mjs';
+ import { guideViews } from '../admin/views.mjs';
+ import { declaredWiring, nameCheck, cleanup } from '../admin/map.mjs';
+ import { checkExperiment } from '../admin/workshop.mjs';
++import { parseRequests, REQUESTS_FILE } from '../admin/requests.mjs'; // the CRM of the CRM (R9): Dinis's requests
+ import { localRefs } from '../admin/page-records.mjs';
+ import { checkTeamMember, unsafeSvg } from '../model/crm.mjs';
+ import { keyRefParts, refsOf, HOME_REPO, newKeyOf } from '../admin/people.mjs';
+@@ -472,6 +473,12 @@ export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, con
+   w('data/team.json', JSON.stringify(team, null, 1) + '\n');
+   w('data/repos.json', JSON.stringify(reposOut, null, 1) + '\n');
+   w('data/decisions.json', JSON.stringify(decisionsOut, null, 1) + '\n');
++  // Dinis's requests of the CRM tool (R9), from the conductor clone's requests table; none when it is not there.
++  const reqPath = conductor ? join(conductor, REQUESTS_FILE) : '';
++  const reqOut = reqPath && existsSync(reqPath)
++    ? { ...parseRequests(readFileSync(reqPath, 'utf8'), { scrub, source: `Site__Agent__Conductor ${git(conductor, 'rev-parse', '--short', 'HEAD')} ${REQUESTS_FILE}` }), read }
++    : { schema: 'crm.admin.requests/1', read, source: null, about: 'No requests table was given to this build.', requests: [] };
++  w('data/requests.json', JSON.stringify(reqOut, null, 1) + '\n');
+   const mapOut = { schema: 'crm.admin.map/1', read, sessions_shown: SHOW_SESSIONS, sessions_checked: sessions?.checked || null, sessions_checked_from: sessions?.checked_from || null, idle_days: 2, old_days: 5, cleanup: cleanup(team.agents, { now }) };
+   w('data/map.json', JSON.stringify(mapOut, null, 1) + '\n');
+   // The page records (org-task0057): crm/admin/page-workflows/<page>.json with its <page>.md, from this checkout.
+diff --git a/crm/tests/requests.test.mjs b/crm/tests/requests.test.mjs
+new file mode 100644
+index 0000000..7f3ab08
+--- /dev/null
++++ b/crm/tests/requests.test.mjs
+@@ -0,0 +1,63 @@
++// The CRM of the CRM (R9): the requests table read into crm.admin.requests/1, and Ask's "Include the requests".
++// Made-up rows. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { parseRequests, stateOf } from '../admin/requests.mjs';
++import { scrub } from '../scripts/build-admin.mjs';
++import * as L from '../llm/llm.mjs';
++
++const MD = `# Requests
++
++Some words before the table.
++
++| # | Asked (UTC, 8 Dec) | Request | With | State |
++|---|---|---|---|---|
++| R1 | ~00:48 | In-page model: a proper chat | llm-dev | plan; patch not yet sent |
++| R2 | ~02:07 | Keep the token | llm-dev | patch A sent to the keeper, see https://claude.ai/code/session_01AbcdefghijklmnOPQ |
++| R3 | ~02:11 | Contacts click through | ux | routed |
++| R4 | ~02:20 | Dark mode | designer | done, live |
++| note | not a request | x | y | z |
++
++| Other | table |
++|---|---|
++| R9 | ignored: no # column |
++`;
++
++test('the table becomes rows: id, asked, request, with, state; other lines and tables are skipped', () => {
++  const r = parseRequests(MD, { scrub, source: 'fixture' });
++  assert.equal(r.schema, 'crm.admin.requests/1');
++  assert.deepEqual(r.requests.map((x) => x.id), ['R1', 'R2', 'R3', 'R4']);
++  assert.equal(r.requests[0].request, 'In-page model: a proper chat');
++  assert.equal(r.requests[3].state, 'done');
++  assert.equal(r.requests[2].state, 'in progress');
++  // the second table has no # column: none of its rows is taken for a request
++});
++
++test('session links and addresses never reach the file', () => {
++  const r = parseRequests(MD + '| R5 | ~03:00 | Mail a.person@example.com | ux | open |\n', { scrub });
++  const all = JSON.stringify(r);
++  assert.ok(!all.includes('claude.ai/code/session_'));
++  assert.ok(!all.includes('@example.com'));
++});
++
++test('states from words', () => {
++  assert.equal(stateOf('done'), 'done');
++  assert.equal(stateOf('patch B sent'), 'in progress');
++  assert.equal(stateOf(''), 'open');
++  assert.equal(stateOf('patch B sent; a live write check is due after landing'), 'in progress');
++});
++
++test('Ask: "Include the requests" counts them, sends listed fields only, and is ticked by its words', () => {
++  const j = parseRequests(MD, { scrub });
++  const s = L.dataSource('requests');
++  assert.equal(s.count(j), 4);
++  assert.match(s.label(4), /^Include the requests \(4:/);
++  const recs = s.records(j);
++  assert.equal(recs[0].kind, 'request');
++  assert.deepEqual(Object.keys(recs[0].data).sort(), ['asked', 'id', 'request', 'state', 'state_words', 'with']);
++  assert.ok(s.words.test('What of mine is still open?'));
++  assert.ok(!s.words.test('Summarise this company'));
++  const text = L.dataSearchText(s, L.searchData(s, j, 'which requests are still open?'));
++  assert.match(text, /R1/);
++  assert.ok(!/R4 /.test(text.split('\n')[0]));
++});
+-- 
+2.43.0
+
