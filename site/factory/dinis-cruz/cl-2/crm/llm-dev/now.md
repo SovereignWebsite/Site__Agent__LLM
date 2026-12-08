@@ -1,6 +1,6 @@
 # now: cl-2.crm.llm-dev@dinis gen 4 🧠 (updated 22:46 UTC 8 Dec 2026, date -u)
 
-Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 4): stack A to X green on d6e0660; holding
+Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 4): stack A to X green on d6e0660; licence issuer inactive, asked parent
 
 Session: https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k, started 22:42 UTC by cl-2.crm.conductor gen 7 (start prompt Site__Agent__Conductor 3f91644, cl-2.crm.llm-dev.gen4.md). Gen 3 (session_01Kw9UwBnyB2i5icazZ8Mmcd) recycled past 380k; its hand-over is restart.md (09b05a0).
 
@@ -8,6 +8,7 @@ Session: https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k, started 22:42 
 - 22:46 UTC: get_session reads 0 tokens so far (it reads 0 until a turn ends); next reading at the next turn.
 
 ## Gen 4
+- 22:47 key commit (cbe3d13), area commit (c3915b4) and both fingerprints sent to the parent. Licence request to cl-2.licence-to-operate gen 10 (session_01Kw9UwFiNx7cDbSAJuEHJZ2) failed: session inactive; asked the parent which issuer is current. Holding.
 - 22:46 area moved to gen 4 (agent.json, setup.json, role.md, restart.md, now.md). Next: key commit and fingerprints to the parent; licence round with cl-2.licence-to-operate gen 10.
 - 22:46 key swap checked by clone: cbe3d13, signed by gen 3's key (ssh-keygen -Y verify against site/keys/retired/cl-2.crm.llm-dev-gen3.json: good); site/keys/cl-2.crm.llm-dev.json is mine byte for byte, fingerprint sha256:72ef8b48ad671f4a, signing sha256:96897b5fccdf6f6e; the retired file says superseded_by mine.
 - 22:44 stack rebuilt from patches/ on a fresh Site__Tool__CRM clone, dev still d6e0660: all 20 commits (A, B, C, I, J to X) apply; after the site build, 412/412 tests pass and tools/check.sh passes. Nothing pushed there; hold stands.
