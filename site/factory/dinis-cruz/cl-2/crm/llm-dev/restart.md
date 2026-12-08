@@ -19,6 +19,8 @@ Next, by Dinis's order only (asked, not answered): part 3, the "Include the team
 
 Open questions for Dinis (all in now.md): lane (R1), order, crm.flag.token-from-handover (QR-only token), which site has the drawers he meant, the compact hook here.
 
+- 02:20: ux gen 2 built the Decisions card time (Site__Tool__CRM c8484fa on its Other patch 60a0201, both on df1c97d); it touches app.js decisionPanel, decisionsPage, askAnswer's summary, #decide and form.decide, not doPending: no clash with A and B; whoever lands second rebases. It will name any extra requests.json fields when it draws the Admin flows.
+
 Teammates: cl-2.crm.ux gen 2 (session_01Kw9UwDBby8QnoKSp7XL2ha: Other answers, density, Admin page on my requests.json; Decisions card timing left to it), cl-2.crm.designer (session_01Kw9UwBkPPFbX4x7zYNQj1A: icon bar, drawer mock-up). Reviewers: cl-2.licence-to-operate gen 6 (session_01Kw9UwBmuRh4HCUPBYeSx88), cl-2.jml gen 5, cl-2.abp gen 4 (session_01Kw9UwDbNxxgPEgzzavvBWZ), cl-2.security gen 6, cl-2.accountant gen 4.
 
 Signing in a new session: the key is a session key; make your own with tools/setup-signing.sh, publish it alone here, and do a key swap as gen 1's successor (keep gen 1's under site/keys/retired/).
