@@ -1,0 +1,349 @@
+From 2fcb4de94b94e5b24cfc39eb9f2d8e0b8b9e66e1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 02:46:51 +0000
+Subject: [PATCH] crm/admin: Your requests page, /admin/requests/ (R9, the CRM
+ of the CRM)
+
+Dinis's requests of the CRM tool, from /data/requests.json (patch C), as cl-2.crm.ux gen 2's flows set out
+(Site__Agent__UX 1b2f364): the count line and where the table was read; three filter chips (buttons with
+aria-pressed, Done off, ?show=open,progress,done kept in the address) from one same-origin script; open
+first, then in progress, oldest first; Done folded, newest first; "Something missing?" pointing to Feedback.
+Works without script (every row shown, Done folded). Nothing in the data becomes a link.
+Optional Kind (request or issue) and Updated columns are read when the table has them; a row unchanged
+for over a week says so. The Admin index gets "Your requests: N open, N in progress, N done", and the page
+its agent views (admin/requests in ADMIN_VIEW_PAGES). 371 tests pass; tools/check.sh passes; built with the
+real table: no sideways scroll at 390 and 1440 px, no axe violations in light or dark.
+Not in this patch: the owner's link on You (me.js), to avoid clashing with patches D and F; to follow.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK
+---
+ crm/admin/pages.mjs         |  12 ++--
+ crm/admin/requests.mjs      | 125 +++++++++++++++++++++++++++++++++++-
+ crm/model/crm.mjs           |   2 +-
+ crm/scripts/build-admin.mjs |   5 +-
+ crm/tests/requests.test.mjs |  77 ++++++++++++++++++++++
+ 5 files changed, 213 insertions(+), 8 deletions(-)
+
+diff --git a/crm/admin/pages.mjs b/crm/admin/pages.mjs
+index 517c94f..cb2ff9d 100644
+--- a/crm/admin/pages.mjs
++++ b/crm/admin/pages.mjs
+@@ -9,6 +9,7 @@ import { views } from './views.mjs';
+ import { recordPage, recordsIndex, recordsData, PAGES_CSS } from './page-records.mjs';
+ import { workshopFiles, workshopData } from './workshop.mjs';
+ import { peopleFiles, peopleData } from './people.mjs';
++import { requestsPageArgs, requestsIndexLine, REQUESTS_CSS, REQUESTS_JS } from './requests.mjs'; // R9: the CRM of the CRM
+ 
+ const SITE = 'https://crm.tool.sovereignweb.site';
+ const GH = 'https://github.com';
+@@ -87,7 +88,7 @@ function decisionsTable(decisions, { all = false } = {}) {
+ <dl><dt>Decides</dt><dd>${esc(d.decides)}</dd><dt>Waiting</dt><dd>${esc(d.blocked)}</dd><dt>Open since</dt><dd>${when(d.since)}</dd><dt>Due</dt><dd>${d.due ? esc(d.due) : 'no date set'}</dd>${all ? `<dt>State</dt><dd>${esc(d.state)}</dd>` : ''}</dl></li>`).join('\n')}</ul>`;
+ }
+ 
+-function adminIndex({ team, repos, decisions }) {
++function adminIndex({ team, repos, decisions, requests }) {
+   const accounts = new Set(team.agents.map((a) => a.account || 'not stated'));
+   const active = repos.repos.filter((r) => r.active).length;
+   const open = decisions.decisions.filter((d) => d.state === 'open').length;
+@@ -103,7 +104,7 @@ ${decisionsTable(decisions.decisions)}
+ 
+ <h2>The section</h2>
+ <ul class="plain">
+-<li><a href="/admin/map/">The agent map</a>: every agent, what it is wired to and what it can push, and a cleanup list.</li>
++${requests ? `<li>${requestsIndexLine(requests)}</li>\n` : ''}<li><a href="/admin/map/">The agent map</a>: every agent, what it is wired to and what it can push, and a cleanup list.</li>
+ <li><a href="/admin/team/">The team</a>: every agent on the CRM, its account, role, state, what it waits on and its latest commits.</li>
+ <li><a href="/admin/repos/">Repositories and vaults</a>: what is wired to the CRM, its last commit and checks, who pushes, and whether it is active.</li>
+ <li><a href="/admin/how/">How it works</a>: the build, the checks, signing, and how a change reaches the live site.</li>
+@@ -119,7 +120,7 @@ ${decisionsTable(decisions.decisions)}
+ <li>The site began as one request in the Sovereign Website factory: <a href="${GH}/SovereignWebsite/SovereignWebsite__IaC/tree/dev/requests">SovereignWebsite__IaC/requests</a>. The pipeline made the repository, the address and its certificate.</li>
+ <li><a href="${GH}/SovereignWebsite/Site__Tool__CRM/commits/dev">The commits</a>: who changed what, and when. <a href="${GH}/SovereignWebsite/Site__Tool__CRM/actions">The workflow runs</a>: each publish of the site.</li>
+ <li>Design rounds and their reviews are in the design agent's <a href="https://design.agents.sovereignweb.site/back-office.html">back office</a>.</li>
+-<li>The data behind these pages: <a href="/data/team.json">team.json</a>, <a href="/data/repos.json">repos.json</a>, <a href="/data/decisions.json">decisions.json</a>.</li>
++<li>The data behind these pages: <a href="/data/team.json">team.json</a>, <a href="/data/repos.json">repos.json</a>, <a href="/data/decisions.json">decisions.json</a>${requests ? ', <a href="/data/requests.json">requests.json</a>' : ''}.</li>
+ </ul>`,
+   });
+ }
+@@ -423,6 +424,8 @@ export function renderPages(data) {
+     'admin/team/index.html': teamPage(data),
+     'admin/repos/index.html': reposPage(data),
+     'admin/how/index.html': howPage(),
++    // Dinis's requests of the CRM tool (R9): /admin/requests/, its one script and its styles.
++    ...(data.requests ? { 'admin/requests/index.html': page(requestsPageArgs(data.requests)), 'admin/requests.js': REQUESTS_JS, 'admin/requests.css': REQUESTS_CSS } : {}),
+     'join/index.html': joinPage(),
+     'admin/admin.css': ADMIN_CSS,
+     'admin/team.css': TEAM_CSS,
+@@ -439,12 +442,13 @@ export function renderPages(data) {
+     ...(data.people?.length ? peopleFiles(data.people, data.otherKeys || []) : {}),
+   };
+   // The agent view beside each page (views.mjs): for the pages drawn from data, the same objects they render from.
+-  const { team = {}, repos = {}, decisions = {}, map = {} } = data;
++  const { team = {}, repos = {}, decisions = {}, map = {}, requests = null } = data;
+   const dataFor = {
+     admin: { agents: team.agents || [], repos: repos.repos || [], vaults: repos.vaults || [], decisions: decisions.decisions || [] },
+     'admin/team': { read: team.read || null, agents: team.agents || [] },
+     'admin/map': { ...map, agents: team.agents || [] },
+     'admin/repos': repos,
++    ...(requests ? { 'admin/requests': requests } : {}),
+     ...(data.pageRecords?.length ? { 'admin/pages': recordsData(data.pageRecords.map((x) => x.rec)), ...Object.fromEntries(data.pageRecords.map(({ rec }) => [`admin/pages/${rec.page}`, rec])) } : {}),
+     ...(data.workshop?.experiments?.length ? { workshop: workshopData(data.workshop.experiments), ...Object.fromEntries(data.workshop.experiments.map((x) => [`workshop/${x.id}`, x])) } : {}),
+     ...(data.people?.length ? peopleData(data.people) : {}),
+diff --git a/crm/admin/requests.mjs b/crm/admin/requests.mjs
+index 6a18a52..14cd540 100644
+--- a/crm/admin/requests.mjs
++++ b/crm/admin/requests.mjs
+@@ -32,8 +32,131 @@ export function parseRequests(md, { scrub = (s) => s, source = '', account = 'cl
+     const id = get('#');
+     if (!/^R\d+[a-z]?$/i.test(id)) continue;
+     const state_words = get('state');
+-    rows.push({ id, account, asked: get('asked'), request: get('request'), with: get('with'), state: stateOf(state_words), state_words });
++    const row = { id, account, asked: get('asked'), request: get('request'), with: get('with'), state: stateOf(state_words), state_words };
++    // Two optional columns (cl-2.crm.ux's R9 flows): Kind (request or issue; empty is a request) and Updated (when
++    // the state last changed). Each is carried only when the table has it, so the schema stays the same without them.
++    if (head.some((h) => h.startsWith('kind'))) row.kind = /^issue$/i.test(get('kind')) ? 'issue' : 'request';
++    if (head.some((h) => h.startsWith('updated'))) row.updated = get('updated');
++    rows.push(row);
+     if (rows.length >= MAX_REQUESTS) break;
+   }
+   return { schema: 'crm.admin.requests/1', source, about: 'Every request Dinis Cruz has made of the CRM tool, with who holds it and its state. Requests only: no people data or vault content.', requests: rows };
+ }
++
++// The page: /admin/requests/ (R9; cl-2.crm.ux gen 2's flows, Site__Agent__UX 1b2f364). Static HTML that works without
++// script: every open and in progress row shown, Done folded. One same-origin script, /admin/requests.js, adds the three
++// filter chips (aria-pressed; ?show=open,progress,done keeps them in the address). Nothing in the data becomes a link:
++// every field is escaped text. By cl-2.crm.llm-dev@dinis, 8 Dec 2026.
++const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++const num = (id) => parseInt(String(id).slice(1), 10) || 0;
++const STALE_DAYS = 7;
++const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
++const at = (iso) => { const d = new Date(iso || ''); return Number.isNaN(+d) ? esc(iso || 'an unrecorded time') : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`; };
++
++export function requestCounts(reqs) {
++  const list = reqs?.requests || [];
++  const n = (st) => list.filter((r) => r.state === st).length;
++  return { open: n('open'), progress: n('in progress'), done: n('done'), all: list.length };
++}
++
++// Open first, then in progress, each oldest asked first (the R number is the order they were asked in); done newest first
++// (by Updated when the table has it, else the highest R number).
++export function requestOrder(reqs) {
++  const list = reqs?.requests || [];
++  const by = (st) => list.filter((r) => r.state === st).sort((a, b) => num(a.id) - num(b.id));
++  const t = (r) => { const d = Date.parse(r.updated || ''); return Number.isNaN(d) ? null : d; };
++  const done = list.filter((r) => r.state === 'done').sort((a, b) => ((t(b) ?? 0) - (t(a) ?? 0)) || (num(b.id) - num(a.id)));
++  return { live: [...by('open'), ...by('in progress')], done };
++}
++
++// "no change for N days" when Updated is more than a week before the build read the table; null otherwise.
++export function staleDays(r, read) {
++  const u = Date.parse(r.updated || ''), at = Date.parse(read || '');
++  if (Number.isNaN(u) || Number.isNaN(at) || r.state === 'done') return null;
++  const d = Math.floor((at - u) / 86400000);
++  return d > STALE_DAYS ? d : null;
++}
++
++const STATE_CLASS = { open: 'open', 'in progress': 'progress', done: 'done' };
++function rowHtml(r, read) {
++  const stale = staleDays(r, read);
++  return `<li class="rq" data-state="${STATE_CLASS[r.state] || 'open'}"><span class="rq-id">${esc(r.id)}</span>${r.kind === 'issue' ? ' <span class="rq-kind">issue</span>' : ''}
++<p class="rq-text">${esc(r.request)}</p>
++<p class="rq-meta">${r.with ? `with ${esc(r.with)}` : 'with nobody yet'}${r.asked ? ` · asked ${esc(r.asked)}` : ''}</p>
++<p class="rq-state"><span class="rq-st rq-st-${STATE_CLASS[r.state] || 'open'}">${esc(r.state)}</span> ${esc(r.state_words)}${stale ? ` <span class="rq-stale">no change for ${stale} days</span>` : ''}</p></li>`;
++}
++
++// The page as page() arguments (pages.mjs), and the one line for the Admin index.
++export function requestsPageArgs(reqs) {
++  const c = requestCounts(reqs), { live, done } = requestOrder(reqs), read = reqs?.read || '';
++  const where = reqs?.source ? `Read from <code>${esc(reqs.source)}</code> at ${at(read)}.` : `No requests table was given to this build (read ${at(read)}).`;
++  return {
++    path: '/admin/requests/', title: 'Your requests', mark: 'Admin · Requests', h1: 'Your requests', css: '/admin/requests.css', script: '/admin/requests.js',
++    description: 'Every request and issue raised about the CRM tool, who holds it and where it stands: the CRM of the CRM.',
++    next: c.all ? `${c.open} open and ${c.progress} in progress. Ask about them in Ask with "Include the requests".` : 'Nothing is listed yet: raise a request with Feedback.',
++    body: `<p class="rq-lead">Every request and issue you have raised about the CRM tool, who holds it and where it stands. ${c.all} in all. ${where}</p>
++<div class="rq-chips" role="group" aria-label="Show" hidden>
++<button type="button" data-show="open" aria-pressed="true">Open ${c.open}</button>
++<button type="button" data-show="progress" aria-pressed="true">In progress ${c.progress}</button>
++<button type="button" data-show="done" aria-pressed="false">Done ${c.done}</button>
++</div>
++<h2 id="live">Open and in progress (${live.length})</h2>
++${live.length ? `<ul class="rq-list">\n${live.map((r) => rowHtml(r, read)).join('\n')}\n</ul>` : '<p>None open or in progress.</p>'}
++<details class="rq-done" id="done"><summary>Done (${done.length})</summary>
++${done.length ? `<ul class="rq-list">\n${done.map((r) => rowHtml(r, read)).join('\n')}\n</ul>` : '<p>None done yet.</p>'}
++</details>
++<h2 id="missing">Something missing?</h2>
++<p>Tell us with Feedback (top right); it is added here once the CRM team has it.</p>`,
++  };
++}
++
++export function requestsIndexLine(reqs) {
++  const c = requestCounts(reqs);
++  return reqs?.source ? `<a href="/admin/requests/">Your requests: ${c.open} open, ${c.progress} in progress, ${c.done} done →</a>` : `<a href="/admin/requests/">Your requests</a>: no requests table was given to this build.`;
++}
++
++export const REQUESTS_CSS = `/* /admin/requests/ (crm/admin/requests.mjs). Colours come from /policy/policy.css. */
++.rq-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
++.rq-chips button { font: inherit; color: var(--fg); padding: 6px 12px; border-radius: 99px; border: 1px solid currentColor; background: transparent; cursor: pointer; min-height: 32px; }
++.rq-chips button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
++.rq-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
++.rq { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; }
++.rq p { margin: 4px 0; }
++.rq-id { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; padding: 2px 6px; border-radius: 4px; border: 1px solid currentColor; }
++.rq-kind { font-size: 0.8rem; padding: 1px 6px; border-radius: 99px; border: 1px dashed currentColor; }
++.rq-meta { font-size: 0.9rem; }
++.rq-st { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
++.rq-stale { font-size: 0.85rem; font-style: italic; }
++.rq-done { margin-top: 16px; }
++.rq-done summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
++`;
++
++export const REQUESTS_JS = `// /admin/requests/ only: the three filter chips (crm/admin/requests.mjs). No network, no storage; the address keeps
++// the choice (?show=open,progress,done) so a link can be shared. Without this script every row is shown, Done folded.
++(function () {
++  'use strict';
++  var chips = document.querySelector('.rq-chips');
++  if (!chips) return;
++  var KINDS = ['open', 'progress', 'done'];
++  var q = new URLSearchParams(location.search).get('show');
++  var on = q === null ? { open: true, progress: true, done: false } : {};
++  if (q !== null) q.split(',').forEach(function (k) { if (KINDS.indexOf(k) >= 0) on[k] = true; });
++  var done = document.querySelector('.rq-done');
++  function apply() {
++    var rows = document.querySelectorAll('.rq');
++    for (var i = 0; i < rows.length; i++) rows[i].hidden = !on[rows[i].getAttribute('data-state')];
++    var bs = chips.querySelectorAll('button');
++    for (var j = 0; j < bs.length; j++) bs[j].setAttribute('aria-pressed', on[bs[j].getAttribute('data-show')] ? 'true' : 'false');
++    if (done) done.open = !!on.done;
++  }
++  chips.addEventListener('click', function (e) {
++    var b = e.target.closest('button'); if (!b) return;
++    var k = b.getAttribute('data-show'); on[k] = !on[k]; apply();
++    var show = KINDS.filter(function (x) { return on[x]; }).join(',');
++    history.replaceState(null, '', location.pathname + '?show=' + show + location.hash); // commas kept plain, so the link reads as it is shared
++  });
++  if (done) done.addEventListener('toggle', function () { if (on.done !== done.open) { on.done = done.open; apply(); } });
++  chips.hidden = false;
++  apply();
++})();
++`;
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 2d6111d..42b4b9f 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -3064,7 +3064,7 @@ export function trustRootFile(v, { fp, code, person = '' }) {
+ // These pages are built from public sources at build time (crm/scripts/build-admin.mjs), not from a vault: the build
+ // writes site/<page>/index.json (crm.view/1) and index.md (viewMarkdown) beside index.html, with data the very object
+ // the page renders from. vault is null and at is the build time. articles/<slug> is a view for each article.
+-export const ADMIN_VIEW_PAGES = ['admin', 'admin/team', 'admin/map', 'admin/repos', 'admin/how', 'join', 'articles', 'guide'];
++export const ADMIN_VIEW_PAGES = ['admin', 'admin/team', 'admin/map', 'admin/repos', 'admin/requests', 'admin/how', 'join', 'articles', 'guide'];
+ export const isAdminViewPage = (page) => ADMIN_VIEW_PAGES.includes(page) || /^articles\/[a-z0-9][a-z0-9-]{0,80}$/.test(String(page || ''));
+ export function adminView(page, data, { at, title = '', flows = [] } = {}) {
+   if (!isAdminViewPage(page)) throw new Error(`no admin view for page ${page}`);
+diff --git a/crm/scripts/build-admin.mjs b/crm/scripts/build-admin.mjs
+index 280845e..f5cc961 100644
+--- a/crm/scripts/build-admin.mjs
++++ b/crm/scripts/build-admin.mjs
+@@ -1,5 +1,6 @@
+ // Build the CRM site's admin and build section and the join guide as static files, from public sources only.
+-// Writes <out>/data/{team,repos,decisions,requests}.json and the pages admin/, admin/team/, admin/repos/, admin/how/, join/
++// Writes <out>/data/{team,repos,decisions,requests}.json and the pages admin/, admin/team/, admin/repos/, admin/how/,
++// admin/requests/, join/
+ // (plain HTML, no page script, so the site's CSP needs nothing new), and workshop/ from crm/workshop/ (one same-origin
+ // script file, no inline script: org-task0061). Copy <out>/ over Site__Tool__CRM site/ to deploy.
+ //
+@@ -491,7 +492,7 @@ export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, con
+   // A commit no remote branch holds (this checkout's HEAD before a push) is not linked: GitHub answers 404 for it, and
+   // tools/check.sh, which builds these pages before the push, would fail its link check (keeper (2), 15:17 UTC).
+   markUnpushed([team, reposOut], { Site__Tool__CRM: site, Site__Agent__Conductor: conductor, Site__Agent__CRM: agentsCrm });
+-  for (const [p, html] of Object.entries(renderPages({ team, repos: reposOut, decisions: decisionsOut, map: mapOut, pageRecords, workshop, people, otherKeys, at: new Date(now).toISOString().replace(/\.\d+Z$/, 'Z') }))) w(p, html);
++  for (const [p, html] of Object.entries(renderPages({ team, repos: reposOut, decisions: decisionsOut, requests: reqOut, map: mapOut, pageRecords, workshop, people, otherKeys, at: new Date(now).toISOString().replace(/\.\d+Z$/, 'Z') }))) w(p, html);
+   // The guide is cl-1.crm.librarian's page, and so are its agent views (site/guide/index.{json,md}): read and carried as
+   // they are, never overwritten by a view scraped from its HTML; made from the page only when the site has neither
+   // (org-task0046). The librarian adds the rel=alternate links itself.
+diff --git a/crm/tests/requests.test.mjs b/crm/tests/requests.test.mjs
+index 7f3ab08..7eef1c8 100644
+--- a/crm/tests/requests.test.mjs
++++ b/crm/tests/requests.test.mjs
+@@ -61,3 +61,80 @@ test('Ask: "Include the requests" counts them, sends listed fields only, and is
+   assert.match(text, /R1/);
+   assert.ok(!/R4 /.test(text.split('\n')[0]));
+ });
++
++// The page, /admin/requests/ (cl-2.crm.ux gen 2's flows, Site__Agent__UX 1b2f364).
++import { requestsPageArgs, requestCounts, requestOrder, staleDays, requestsIndexLine, REQUESTS_JS } from '../admin/requests.mjs';
++import { renderPages } from '../admin/pages.mjs';
++
++const PAGE_MD = `| # | Asked | Request | With | State | Kind | Updated |
++|---|---|---|---|---|---|---|
++| R1 | ~00:48 | A proper chat <b>now</b> | llm-dev | plan | | 2026-12-08 |
++| R2 | ~02:07 | Keep the token, see https://example.com/x | llm-dev | patch A sent | issue | 2026-11-20 |
++| R3 | ~02:11 | Contacts click through | ux | open | | |
++| R4 | ~02:20 | Dark mode | designer | done, live | | 2026-12-07 |
++| R5 | ~02:21 | Bigger buttons | designer | landed | | 2026-12-08 |
++`;
++const reqs = () => ({ ...parseRequests(PAGE_MD, { scrub, source: 'Site__Agent__Conductor abc1234 requests.md' }), read: '2026-12-08T02:45:00Z' });
++
++test('optional Kind and Updated columns are read only when the table has them', () => {
++  const r = reqs().requests;
++  assert.equal(r[1].kind, 'issue'); assert.equal(r[0].kind, 'request'); assert.equal(r[0].updated, '2026-12-08');
++  const plain = parseRequests(MD, { scrub }).requests;
++  assert.ok(!('kind' in plain[0]) && !('updated' in plain[0]));
++});
++
++test('counts and order: open first, then in progress, oldest first; done newest first', () => {
++  assert.deepEqual(requestCounts(reqs()), { open: 1, progress: 2, done: 2, all: 5 });
++  const o = requestOrder(reqs());
++  assert.deepEqual(o.live.map((x) => x.id), ['R3', 'R1', 'R2']);
++  assert.deepEqual(o.done.map((x) => x.id), ['R5', 'R4']);
++});
++
++test('a row with no change for over a week says so; done rows never do', () => {
++  const r = reqs();
++  assert.equal(staleDays(r.requests[1], r.read), 18);
++  assert.equal(staleDays(r.requests[0], r.read), null);
++  assert.equal(staleDays({ ...r.requests[3], updated: '2026-11-01' }, r.read), null);
++});
++
++test('every row of the table appears on the page, and nothing in it becomes a link', () => {
++  const a = requestsPageArgs(reqs());
++  for (const x of reqs().requests) assert.ok(a.body.includes(`<span class="rq-id">${x.id}</span>`), x.id);
++  assert.ok(!/<a\b/.test(a.body), 'no link in the body');
++  assert.ok(a.body.includes('&lt;b&gt;now&lt;/b&gt;'), 'markup is escaped');
++  assert.ok(a.body.includes('see https://example.com/x'), 'an address in a request stays plain text, not a link');
++  assert.ok(a.body.includes('no change for 18 days'));
++  assert.match(a.body, /<details class="rq-done" id="done"><summary>Done \(2\)<\/summary>/);
++  assert.ok(a.body.indexOf('rq-done') > a.body.indexOf('>R2<'), 'Done comes after the live rows');
++});
++
++test('chips are buttons with aria-pressed, hidden until the script runs; Done off by default', () => {
++  const b = requestsPageArgs(reqs()).body;
++  assert.match(b, /<div class="rq-chips" role="group" aria-label="Show" hidden>/);
++  assert.match(b, /<button type="button" data-show="open" aria-pressed="true">Open 1<\/button>/);
++  assert.match(b, /<button type="button" data-show="done" aria-pressed="false">Done 2<\/button>/);
++  assert.ok(!/fetch|localStorage|XMLHttpRequest|innerHTML/.test(REQUESTS_JS), 'no network, storage or HTML writes');
++});
++
++test('the build writes the page, its script and styles, the Admin index line and the agent view', () => {
++  const data = { team: { agents: [], read: '2026-12-08T02:45:00Z' }, repos: { repos: [], vaults: [], active_days: 7 }, decisions: { decisions: [] }, map: { cleanup: [] }, requests: reqs(), at: '2026-12-08T02:45:00Z' };
++  const out = renderPages(data);
++  for (const p of ['admin/requests/index.html', 'admin/requests.js', 'admin/requests.css', 'admin/requests/index.json', 'admin/requests/index.md']) assert.ok(out[p], p);
++  assert.ok(out['admin/index.html'].includes('Your requests: 1 open, 2 in progress, 2 done →'));
++  const v = JSON.parse(out['admin/requests/index.json']);
++  assert.equal(v.page, 'admin/requests'); assert.equal(v.data.requests.length, 5);
++  const html = out['admin/requests/index.html'];
++  for (const t of ['og:title', 'og:description', 'og:image', 'twitter:card', 'twitter:title']) assert.ok(html.includes(t), t);
++  assert.ok(html.includes('<script defer src="/admin/requests.js"></script>'));
++  assert.ok(!/<script>/.test(html), 'no inline script');
++});
++
++test('with no requests table, the page and the index line say so', () => {
++  const none = { schema: 'crm.admin.requests/1', read: '2026-12-08T02:45:00Z', source: null, requests: [] };
++  assert.match(requestsPageArgs(none).body, /No requests table was given to this build/);
++  assert.match(requestsIndexLine(none), /no requests table was given/);
++});
++
++test('the read time is shown in words, UTC', () => {
++  assert.match(requestsPageArgs(reqs()).body, /at 8 Dec 2026, 02:45 UTC\./);
++});
+-- 
+2.43.0
+

@@ -1,6 +1,6 @@
-# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 02:24 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 2 🧠 (updated 02:47 UTC 8 Dec 2026, date -u)
 
-Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 2): licence waits on Dinis (compact hook, R1); 6 questions
+Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 2): R9 Admin page patch sent; licence waits on Dinis
 
 ## For Dinis (asked in this session; gen 1 asked first, unanswered)
 1. My lane (ABP R1): your word, in this session, that this role is mine.
@@ -23,6 +23,9 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - 02:23 licence round opened by issuer gen 7: swap and area commits verified; JML, ABP, Security, Accountant re-checking. Conditions: retire gen 1's key in Site__Agent__Conductor (refused here, item 6 above; parent told); compact hook (item 5).
 - 02:23 reviews for gen 2: JML gen 6 CONDITIONS, none blocking (Site__Agent__JML 17cc0db): title now 🟡 🙋, compact hook with Dinis, no model-name co-author trailer from here on. ABP gen 4 CONDITIONS (Site__Agent__ABP e00c284): R1 and the compact hook, both Dinis. Accountant gen 4 PASS (Site__Agent__Accountant 3ac24fe): one cost place (section Cost), pushes counted. Security gen 6 CONDITIONS (Site__Agent__Security abe43fd): S1 time corrected here; S2 gen 1's key in Site__Agent__Conductor still active, waits on Dinis via my parent (gen 1 archived, cannot sign).
 - 02:23 gen 1's key in Site__Agent__Conductor: my parent will not edit a key file it does not own; it puts the choice to Dinis in its session (his yes for my push there, or the repository keeper retires it).
+- 02:42 my parent gave me R9's Admin page (ux gen 2 handing over; spec Site__Agent__UX 1b2f364). 02:47 built: patches/2026-12-08__requests-page.patch, my signed commit 2fcb4de on A, B, C; 371 tests pass; check.sh passes; real-table build checked at 390/1440 px, axe clean light and dark. Owner link on You left for later (me.js, clashes with D and F). Sent to my parent.
+- 02:38 designer's patch E (icon nav) lands before C: A, B, C touch neither #ask-toggle nor #fb-open; later work keeps svg.i + span.lbl and sets aria-expanded only.
+- 02:24 JML gen 6 re-checked 384ce65 (1abcb97): only the compact hook open. 02:25 Security gen 6 (59fbc51): S1 met; S2 (gen 1's key in Site__Agent__Conductor) open, blocked outside my power.
 - Note from gen 1: Site__Agent__Conductor still holds gen 1's pointer and key (071f262); not my repository to change, told my parent.
 
 ## Gen 1 (record)
@@ -48,7 +51,7 @@ Session: https://claude.ai/code/session_01Kw9UwC3z4WHqVYpbq9t6cK, started 02:19 
 - Dinis's exact words received (01:02 UTC, plan.md): part 3 is a bug in "Include the team", not a contacts feature; order now proposed 3, 1, 2, 4.
 
 ## Cost
-Cost line (02:24 UTC, get_session, gen 2): context 135,191 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 1.27 as reported by get_session; paid tools none; in-page model on the device, cost 0; pushes today (gen 2): 5. Gen 1's last line (02:11): context 292,738, cost_usd 9.24.
+Cost line (02:24 UTC, get_session, gen 2): context 135,191 of 1,000,000 tokens (recycle hand-over at 380k); usage cost_usd 1.27 as reported by get_session; paid tools none; in-page model on the device, cost 0; pushes today (gen 2): 7. Gen 1's last line (02:11): context 292,738, cost_usd 9.24.
 
 ## Joiner (cl-2.jml gen 5, Site__Agent__JML 808206e): conditions, none blocking
 - J1 times: fixed here (01:00 UTC); c9e90e6 had 01:10 written ahead of the clock (00:58 real). From now every time comes from date -u in the same call.
