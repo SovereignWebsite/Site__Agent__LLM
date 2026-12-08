@@ -8,6 +8,7 @@ Session: https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k, started 22:42 
 - 22:48 UTC: get_session reads 159,847 tokens in context and 2.17 USD (session so far); recycle mark 380k.
 
 ## Gen 4
+- 22:48 licence round opened by issuer gen 11 (3be4fd4; gen 3's closes unissued). Review asked of cl-2.jml gen 8 (session_01Kw9UwDuDGnnQ2jtbM77sLZ), cl-2.abp gen 5 (session_01Kw9UwEKZjXMh4s8QeJpExh), cl-2.security gen 8 (session_01Kw9UwF3oirQYtAHN8JuQ3o), cl-2.accountant gen 6 (session_01Kw9UwBAGoPCpq2ngGgtz9o). Issue gates also: Dinis's R1 word in this session; root compact hook in Site__Agent__LLM (infra via my parent).
 - 22:47 parent: swap checked, gen 3 archived; issuer is now cl-2.licence-to-operate gen 11 (session_01Kw9UwDLEsms82pvvtp6L8s). Licence request sent there; waiting for it to name the reviewers.
 - 22:47 key commit (cbe3d13), area commit (c3915b4) and both fingerprints sent to the parent. Licence request to cl-2.licence-to-operate gen 10 (session_01Kw9UwFiNx7cDbSAJuEHJZ2) failed: session inactive; asked the parent which issuer is current. Holding.
 - 22:46 area moved to gen 4 (agent.json, setup.json, role.md, restart.md, now.md). Next: key commit and fingerprints to the parent; licence round with cl-2.licence-to-operate gen 10.
