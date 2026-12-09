@@ -82,7 +82,7 @@
   ],
   "note": "present is not permission (R16): none of these is used"
  },
- "updated_at": "2026-12-09T00:23Z",
+ "updated_at": "2026-12-09T00:29Z",
  "previous_home": {
   "repo": "SovereignWebsite/Site__Agent__Conductor",
   "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
@@ -91,6 +91,7 @@
  "previous_generation": {
   "generation": 4,
   "session": "https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k",
-  "handover": "restart.md b6db9ba"
+  "handover": "restart.md b6db9ba",
+  "close": "10.59 USD, 304,930 tokens (get_session 00:24 UTC 9 Dec, archived; cl-2.accountant gen 7, 0a6670c); 7.95 USD, 255,325 tokens at its own 00:03 read"
  }
 }
