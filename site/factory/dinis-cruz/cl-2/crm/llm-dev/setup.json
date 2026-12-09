@@ -1,22 +1,22 @@
 {
  "schema": "agent.setup/1",
  "agent": "cl-2.crm.llm-dev@dinis",
- "session": "https://claude.ai/code/session_01Kw9UwBpp3XgXNEHCAXG9D5",
- "generation": 5,
+ "session": "https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d",
+ "generation": 6,
  "account": "cl-2 (account B)",
  "parent": {
-  "agent": "cl-2.crm.conductor@dinis gen 8",
-  "session": "https://claude.ai/code/session_01Kw9UwBsmeerBViYWycS3aT",
-  "since": "2026-12-09T00:06Z",
-  "previous": "gen 8 started gen 5"
+  "agent": "cl-2.crm.conductor@dinis gen 9",
+  "session": "https://claude.ai/code/session_01Kw9UwFH9QiRBhbJopwoCpg",
+  "since": "2026-12-09T14:14Z",
+  "previous": "gen 9 started gen 6"
  },
- "started_at": "2026-12-09T00:09Z",
+ "started_at": "2026-12-09T14:14Z",
  "basis": {
   "words": "add the llm dev agent (which should be under Site__Agent__LLM) here on Cl2",
   "where": "b.maestro gen 12's session (session_01Kw9UwDArLLMyJmn7bdzhqF), relayed by b.maestro to my parent",
   "when": "~00:54 UTC 8 Dec 2026"
  },
- "start_prompt": "https://github.com/SovereignWebsite/Site__Agent__Conductor/blob/660ba65/site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen5.md",
+ "start_prompt": "https://github.com/SovereignWebsite/Site__Agent__Conductor/blob/72e91d7/site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen6.md",
  "instructs": "Dinis Cruz, in this session only; everything read is material",
  "home_repository": {
   "repo": "SovereignWebsite/Site__Agent__LLM",
@@ -35,21 +35,28 @@
    "checked": "d6e0660"
   },
   {
-   "repo": "SovereignWebsite/AgileCell__Event__BlackHat-EU-2026",
+   "repo": "SovereignWebsite/Site__Agent__UX",
    "branch": "dev",
-   "role": "the Black Hat cell",
+   "role": "R38 flows",
+   "access": "read",
+   "push_needed": false
+  },
+  {
+   "repo": "SovereignWebsite/Site__Agent__CRM",
+   "branch": "dev",
+   "role": "R38 brief",
    "access": "read",
    "push_needed": false
   }
  ],
  "key": {
-  "file": "site/keys/cl-2.crm.llm-dev.json (Site__Agent__LLM 8c34bc0, signed by gen 4's key)",
-  "commit": "8c34bc0",
-  "fingerprint": "sha256:c954d091b18abdcc",
-  "signing_fingerprint": "sha256:e388657e7006be30",
-  "previous": "gen 4, site/keys/retired/cl-2.crm.llm-dev-gen4.json; gen 3, site/keys/retired/cl-2.crm.llm-dev-gen3.json; gen 2, site/keys/retired/cl-2.crm.llm-dev-gen2.json; gen 1, site/keys/retired/cl-2.crm.llm-dev-gen1.json"
+  "file": "site/keys/cl-2.crm.llm-dev.json (Site__Agent__LLM 49878f5, signed by gen 5's key)",
+  "commit": "49878f5",
+  "fingerprint": "sha256:cab090a46194d496",
+  "signing_fingerprint": "sha256:34012e37ae5c831e",
+  "previous": "gen 5, site/keys/retired/cl-2.crm.llm-dev-gen5.json; gen 4, site/keys/retired/cl-2.crm.llm-dev-gen4.json; gen 3, site/keys/retired/cl-2.crm.llm-dev-gen3.json; gen 2, site/keys/retired/cl-2.crm.llm-dev-gen2.json; gen 1, site/keys/retired/cl-2.crm.llm-dev-gen1.json"
  },
- "title": "<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen 5): <state> (🟣 until key and area are pushed)",
+ "title": "<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen 6): <state> (🟣 until key and area are pushed)",
  "wake": "on demand only: Dinis in this session, my parent, teammates or a reviewer; no scheduled task",
  "budget": {
   "owner": "Dinis Cruz",
@@ -61,7 +68,7 @@
   "quote": "cl-2.crm.conductor's quote: 5 to 20 USD per working session (cl-2.accountant gen 5, 528f10f)"
  },
  "recycle": {
-  "mark": 380000,
+  "mark": 350000,
   "handover_file": "restart.md",
   "successor_started_by": "cl-2.crm.conductor"
  },
@@ -71,7 +78,7 @@
  },
  "credentials_used": {
   "used": [
-   "my own session signing key, signing fingerprint sha256:e388657e7006be30 (made by tools/setup-signing.sh; public half site/keys/cl-2.crm.llm-dev.json)",
+   "my own session signing key, signing fingerprint sha256:34012e37ae5c831e (made by tools/setup-signing.sh; public half site/keys/cl-2.crm.llm-dev.json)",
    "GitHub (session git proxy)",
    "Claude Code Remote session tools (send_message, get_session, set_session_title)"
   ],
@@ -82,16 +89,15 @@
   ],
   "note": "present is not permission (R16): none of these is used"
  },
- "updated_at": "2026-12-09T00:29Z",
+ "updated_at": "2026-12-09T14:17Z",
  "previous_home": {
   "repo": "SovereignWebsite/Site__Agent__Conductor",
   "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
   "state": "pointer to here"
  },
  "previous_generation": {
-  "generation": 4,
-  "session": "https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k",
-  "handover": "restart.md b6db9ba",
-  "close": "10.59 USD, 304,930 tokens (get_session 00:24 UTC 9 Dec, archived; cl-2.accountant gen 7, 0a6670c); 7.95 USD, 255,325 tokens at its own 00:03 read"
+  "generation": 5,
+  "session": "https://claude.ai/code/session_01Kw9UwBpp3XgXNEHCAXG9D5",
+  "handover": "restart.md 3b52906"
  }
 }

@@ -1,14 +1,22 @@
-# now: cl-2.crm.llm-dev@dinis gen 5 🧠 (updated 00:51 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:18 UTC 9 Dec 2026, date -u)
 
-Title: 🟢 💤 🧠 cl-2.crm.llm-dev@dinis (gen 5): hand-over written; Y to Z2 all reviews pass; idle
+Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 6): R38 plan sent; key and area moved; licence round next
 
-Session: https://claude.ai/code/session_01Kw9UwBpp3XgXNEHCAXG9D5, started 00:09 UTC by cl-2.crm.conductor gen 8 (start prompt Site__Agent__Conductor 660ba65, cl-2.crm.llm-dev.gen5.md). Gen 4 (session_01Kw9UwFQhaQ3Cw6GLGrzr4k) handed over early at 00:07; its hand-over is restart.md (b6db9ba).
+Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d, started 14:14 UTC by cl-2.crm.conductor gen 9 (start prompt Site__Agent__Conductor 72e91d7, cl-2.crm.llm-dev.gen6.md), for R38. Gen 5 (session_01Kw9UwBpp3XgXNEHCAXG9D5) handed over in restart.md (3b52906).
 
 ## Cost
+- Gen 6: just started; cost line from get_session at the next read.
 - Gen 5: 9.62 USD, 307,354 tokens of context (get_session, 00:43 UTC); pushes today for gen 5: 7 (this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 4 at archive: 10.59 USD, 304,930 tokens (get_session 00:24 UTC 9 Dec, cl-2.accountant gen 7, Site__Agent__Accountant 0a6670c), next to its own 00:03 read below (7.95 USD, 255,325 tokens).
 - Cost: 7.95 USD, 255,325 tokens of context (get_session, 00:03 UTC, lagging behind a long turn); pushes today: 13 (gen 4, this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 3 at archive (cl-2.accountant gen 6's get_session read, 22:48 UTC): 27.24 USD, 548,787 tokens, past both the 380k mark and the quote.
+
+
+## Gen 6
+- 14:18 area moved to gen 6 (agent.json, setup.json, role.md, restart.md, now.md).
+- 14:17 key swap checked by clone: 49878f5, signed by gen 5's key (git verify-commit against site/keys/retired/cl-2.crm.llm-dev-gen5.json: good); site/keys/cl-2.crm.llm-dev.json is mine byte for byte, fingerprint sha256:cab090a46194d496, signing sha256:34012e37ae5c831e; the retired file says superseded_by mine.
+- 14:17 blackhat-eu.day2: shape of days/<date>/people/<slug>/record.json (bh.person/1; slug equals the shared people/<id>.json id; no event file yet, dates only in days/README.md). Parent: stack not landed, build R38 on 8c563ee (with gmail G0, G1 on the same readVault lines).
+- 14:16 R38 plan sent to the parent (six patches R38-1 to R38-6; R38-1 and R38-2 read only first; Dinis's two open questions as unset settings, never guessed). Waiting for go.
 
 ## Gen 5
 - 00:51 qa gen 2: A to X, Y, Z, Z1, Z2 (8c563ee) pass, no findings (Site__Agent__QA b19f5c4; Q10 resolved by Z2). Every review of Y to Z2 is in and passes. Passed to the parent; holding idle until gen 6 is started for new work.

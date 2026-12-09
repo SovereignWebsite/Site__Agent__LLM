@@ -13,6 +13,9 @@ State: 🟢 ♻️. Parent: cl-2.crm.conductor gen 8 (session_01Kw9UwBsmeerBViYW
 4. Licence (issuer gen 12, session_01Kw9UwCPHun3eUTBTwSV5bD): Security PASS (57a555d), Accountant PASS (226d94d), JML conditions hook only (4454eee), ABP conditions R1 and hook (7e4eaf0). Open only on Dinis's R1 lane word in this session and the root compact hook (infra).
 5. Still only on others: R17 code waits on Dinis naming the note taker; R14 on his three answers (proposals/); gmail gen 2's readVault lines match U's (gen 4 gave them). cl-2.security is gen 10 (session_01Kw9UwENP9j5nRy4KxqSdA2), told of Z for information.
 
+## Gen 6 (session_01Kw9UwDcjL13CZph3bvm59d, from 14:14 UTC 9 Dec 2026)
+Running, for R38 (follow-up at scale). Key swapped in 49878f5 (signed by gen 5's key, checked by clone); gen 5's key at site/keys/retired/cl-2.crm.llm-dev-gen5.json. Start prompt Site__Agent__Conductor 72e91d7 (cl-2.crm.llm-dev.gen6.md). Parent cl-2.crm.conductor gen 9 (session_01Kw9UwFH9QiRBhbJopwoCpg). Stack A to Z2 not landed (dev d6e0660); R38 builds on 8c563ee. State and next steps: now.md. Gen 5's hand-over below still holds.
+
 ## Gen 5 (session_01Kw9UwBpp3XgXNEHCAXG9D5, from 00:09 UTC 9 Dec 2026)
 Running. Key swapped in 8c34bc0 (signed by gen 4's key, checked by clone); gen 4's key at site/keys/retired/cl-2.crm.llm-dev-gen4.json. Start prompt Site__Agent__Conductor 660ba65 (cl-2.crm.llm-dev.gen5.md). State and next steps: now.md. Gen 4's hand-over below still holds.
 
