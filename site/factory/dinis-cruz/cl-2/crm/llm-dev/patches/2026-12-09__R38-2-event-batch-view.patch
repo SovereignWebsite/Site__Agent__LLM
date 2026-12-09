@@ -1,4 +1,4 @@
-From 3e4a005c76fec8fb0b579c8dbd5431cf7e983b84 Mon Sep 17 00:00:00 2001
+From d8534256f0515c742630bbc4c9de20fbbb9260db Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 9 Dec 2026 14:26:42 +0000
 Subject: [PATCH] crm/site: R38-2 event batch view and one person's
@@ -9,8 +9,8 @@ cl-2.crm.ux gen 4's S1 and S2 (Site__Agent__UX 8ba86a5):
 - Batch view: one row per person met, five marks (letter plus words for screen readers, never colour alone), next step and who it waits on; Dinis's waits first; a table from 641 px, cards below; Due says "not set yet" until R38-3.
 - Person page: the five strands folded to one line each, with source and the files proposed; the next step on top.
 - Today: one line per event (met, waiting for you). Ask gets the batch rows on #/event. Section "events" (opt-in from the manifest; not in the default menu), VIEW_EXEMPT until its agent view comes with R38-3.
-Nothing on these pages writes.
-Tests: events.test.mjs (+1, 13); 438 unit pass after build-site; browser-events (new) passes at 390, 900, 1440 with axe clean; routes, ux, firstvisit, drawers, feedback pass; tools/check.sh passes.
+Nothing on these pages writes. ux gen 4 (14:27 UTC) agreed the eight choices; the derived event names itself by its dates. No R15 person view on the stack yet, so the person page links the company; "Open their card" and "Met at" come when the person view lands.
+Tests: events.test.mjs (+1, 14); 439 unit pass after build-site; browser-events (new) passes at 390, 900, 1440 with axe clean; routes, ux, firstvisit, drawers, feedback pass; tools/check.sh passes.
 
 Agent: cl-2.crm.llm-dev@dinis
 Claude-Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d
@@ -133,7 +133,7 @@ index 914879a..2422ad5 100644
    // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
 diff --git a/crm/site/events-view.mjs b/crm/site/events-view.mjs
 new file mode 100644
-index 0000000..b25f0cb
+index 0000000..a90da2b
 --- /dev/null
 +++ b/crm/site/events-view.mjs
 @@ -0,0 +1,74 @@
@@ -170,7 +170,7 @@ index 0000000..b25f0cb
 +  if (!g) return `<h1>No such event</h1><p><a href="#/events">All events</a></p>`;
 +  filter = FILTERS.some((f) => f.id === filter) ? filter : '';
 +  const all = eventBatch(v, id), rows = filter ? eventBatch(v, id, { filter }) : all, mine = all.filter((r) => r.next.who === 'you').length;
-+  const derived = g.derived ? `<p class="small muted" id="event-derived">Read from the day folders (${esc(g.starts)} to ${esc(g.ends)}); no event record yet, so the name is the vault's.</p>` : '';
++  const derived = g.derived ? `<p class="small muted" id="event-derived">Read from the day folders (${esc(g.starts)} to ${esc(g.ends)}); no event record yet. An event record (crm/gatherings/&lt;id&gt;.json) gives it a name.</p>` : '';
 +  const chips = `<p class="filters" role="group" aria-label="Show">${FILTERS.map((f) => `<a href="#/event/${enc(id)}${f.id ? `?show=${f.id}` : ''}"${f.id === filter ? ' class="on" aria-current="true"' : ''}>${esc(f.label)}</a>`).join(' ')}</p>`;
 +  const row = (r) => `<tr><td><a href="#/event/${enc(id)}/${enc(r.slug)}">${esc(r.name)}</a></td><td>${esc(r.org)}</td><td>${marks(r.strands)}</td><td>${esc(r.next.step)} <span class="small muted">(${esc(WHO[r.next.who])})</span></td><td class="muted">not set yet</td></tr>`;
 +  const card = (r) => `<li class="event-card"><a href="#/event/${enc(id)}/${enc(r.slug)}">${esc(r.name)}</a><span class="small muted"> ${esc(r.org)}</span><br><strong>${esc(r.next.step)}</strong> <span class="small muted">(${esc(WHO[r.next.who])})</span><br>${marks(r.strands)}</li>`;
@@ -328,10 +328,10 @@ index 0000000..ffc8ed6
 +  process.exit(bad ? 1 : 0);
 +})();
 diff --git a/crm/tests/events.test.mjs b/crm/tests/events.test.mjs
-index 03bb1b1..12d26aa 100644
+index 1eaed87..fdbdfe2 100644
 --- a/crm/tests/events.test.mjs
 +++ b/crm/tests/events.test.mjs
-@@ -128,3 +128,17 @@ test('the schema file matches what the model checks', () => {
+@@ -135,3 +135,17 @@ test('the schema file matches what the model checks', () => {
    assert.deepEqual(s.required, ['schema', 'id', 'name', 'starts', 'ends', 'added_by', 'added_at']);
    assert.deepEqual(EV.STRAND_STATES.map((x) => x.label), ['none yet', 'being made', 'waiting for you', 'ready', 'sent']);
  });

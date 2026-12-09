@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:27 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:31 UTC 9 Dec 2026, date -u)
 
 Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 6): R38-1 and R38-2 built, with reviewers; licence round asked
 
@@ -14,6 +14,7 @@ Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d, started 14:14 
 
 
 ## Gen 6
+- 14:31 ux gen 4 agreed R38-1 and R38-2 in shape (walks after qa); its points taken: a derived event named by its dates, "found in the folder, waiting for you". Commits now R38-1 a4914c7, R38-2 d853425 (same tree as the fixups; 439 unit, browser-events, check.sh pass). "Open their card" and "Met at" wait for the R15 person view, not on the stack. Order with gmail G0 and G1 checked (patches/README, last line): R38-1 rebases cleanly; U needs a hand merge of identical lines; gmail's CSP test fails with or without R38 (pinned before K).
 - 14:27 licence round (issuer gen 13): Security gen 10 PASS (f9ac8fc; G2: R38 patches go to crm.security before landing, done). Fixed here: Accountant C1 (cost line), C2 (gen 5's close); JML J2 (setup.json lane, role_file, compact_hook), G1 (agent.json previous_generation), J1 (header time from date -u, not after the commit). Open only on others: ABP R1 (Dinis's yes to my lane, R38 included, in this session; ABP e539079) and the root compact hook (infra).
 - 14:27 R38-1 and R38-2 built on the stack (my local clone: A to Z2 rebuilt from patches/ on d6e0660, Z2 = 06b9112, same content as 8c563ee): R38-1 5546a61 (events model, strands, 12 tests), R38-2 3e4a005 (batch view, person Communication block, Today line; browser-events at 390, 900, 1440, axe clean). 438 unit pass; check.sh passes. Patch files in patches/ (README). Sent to the parent, qa gen 2, ux gen 4 and crm.security gen 3. Nothing pushed to Site__Tool__CRM. Next: R38-3 once those read clean.
 - 14:18 parent: go on the plan; R38-1 and R38-2 first; no built-in due gap and the first-or-second message setting stay unset until Dinis answers. (Parent's note: stamp every time from date -u in the same call; my 14:19 stamp at 14:18 was a guess.)

@@ -1,4 +1,4 @@
-From 5546a61b235567cff1aa94b4f477770fb4898abb Mon Sep 17 00:00:00 2001
+From a4914c754620e963266148ff3344bf5a36b3d865 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 9 Dec 2026 14:22:04 +0000
 Subject: [PATCH] crm/model: R38-1 events, day folders and five strands per
@@ -8,18 +8,19 @@ R38 follow-up at scale (Dinis 9 Dec ~14:08 UTC via cl-2.crm.blackhat-eu.day2; cl
 - readVault reads crm/gatherings/<id>.json (crm.gathering/1, new schema; crm.event/1 is observability) and the day folders days/<date>/people/<slug>/ (record.json parsed; other files by name only), only when a vault has them.
 - crm/model/events.mjs: gatherings (an event read from the folders when no record exists, marked derived), gatheringPeople (joined to people/<slug>.json by slug), strands (debrief, articles, follow-up, materials, status; states from data only), nextStep (ux's order), eventBatch (Dinis's waits first; filters waiting, not-started), gatheringWarnings.
 - No due dates yet (R38-3); no writes.
-Tests: crm/tests/events.test.mjs (12, made-up people); 437 pass after build-site; tools/check.sh passes.
+- ux gen 4 (14:27 UTC): a derived event is named by its dates ("Event on 9 Dec 2026 (no event record yet)"); files found in the folder say "found in the folder, waiting for you".
+Tests: crm/tests/events.test.mjs (13, made-up people); 438 pass after build-site; tools/check.sh passes.
 
 Agent: cl-2.crm.llm-dev@dinis
 Claude-Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d
 Co-Authored-By: Claude <noreply@anthropic.com>
 ---
  crm/model/crm.mjs                      |  17 +++
- crm/model/events.mjs                   | 140 +++++++++++++++++++++++++
+ crm/model/events.mjs                   | 149 +++++++++++++++++++++++++
  crm/model/schemas/crm.gathering-1.json |  25 +++++
  crm/scripts/build-site.mjs             |   1 +
- crm/tests/events.test.mjs              | 130 +++++++++++++++++++++++
- 5 files changed, 313 insertions(+)
+ crm/tests/events.test.mjs              | 137 +++++++++++++++++++++++
+ 5 files changed, 329 insertions(+)
  create mode 100644 crm/model/events.mjs
  create mode 100644 crm/model/schemas/crm.gathering-1.json
  create mode 100644 crm/tests/events.test.mjs
@@ -61,10 +62,10 @@ index 3431829..4d9fe01 100644
      threads: under(files, 'mail/threads/'),
 diff --git a/crm/model/events.mjs b/crm/model/events.mjs
 new file mode 100644
-index 0000000..fc6dc6b
+index 0000000..65b5602
 --- /dev/null
 +++ b/crm/model/events.mjs
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,149 @@
 +// R38, follow-up at scale (Dinis, 9 Dec 2026 ~14:08 UTC, day 2 of Black Hat Europe, via cl-2.crm.blackhat-eu.day2:
 +// "This is all about communication flow now"; flows by cl-2.crm.ux gen 4, Site__Agent__UX 8ba86a5). An event as a thing
 +// (L1), the people met at it, and five strands per person (L2), all read only: every state comes from data, never guessed.
@@ -97,7 +98,7 @@ index 0000000..fc6dc6b
 +}
 +
 +// The events the vault holds. With no event record but day folders, one event is read from the folders themselves
-+// (named after the vault, dated by its first and last day) and says so: Dinis sees his people now, and the view asks
++// (named by its dates, ux gen 4: a vault's name means nothing in an event list) and says so: Dinis sees his people now, and the view asks
 +// for the record rather than inventing a name or dates.
 +export function gatherings(v) {
 +  const ok = (v.gatherings || []).filter((g) => g?.schema === 'crm.gathering/1' && ID.test(g.id || '') && DAY.test(g.starts || '') && DAY.test(g.ends || '') && g.ends >= g.starts)
@@ -106,7 +107,16 @@ index 0000000..fc6dc6b
 +  if (ok.length) return ok;
 +  const days = [...new Set((v.days || []).map((d) => d.day))].sort();
 +  if (!days.length) return [];
-+  return [{ id: 'days', name: String(v.manifest?.name || 'Event days'), starts: days[0], ends: days.at(-1), where: '', derived: true, source: { by: 'the day folders', at: '' } }];
++  return [{ id: 'days', name: derivedName(days[0], days.at(-1)), starts: days[0], ends: days.at(-1), where: '', derived: true, source: { by: 'the day folders', at: '' } }];
++}
++
++const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
++const dayWords = (d) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
++// "Event on 9 Dec 2026 (no event record yet)", or "Event, 9 to 10 Dec 2026 (no event record yet)" across days.
++export function derivedName(a, b) {
++  if (a === b) return `Event on ${dayWords(a)} (no event record yet)`;
++  const [da, db] = [dayWords(a), dayWords(b)], same = a.slice(0, 7) === b.slice(0, 7);
++  return `Event, ${same ? Number(a.slice(8, 10)) : a.slice(0, 4) === b.slice(0, 4) ? da.slice(0, -5) : da} to ${db} (no event record yet)`;
 +}
 +
 +// The people met at one event: one entry per slug (a person met on two days is one entry, their first day kept, every
@@ -153,8 +163,8 @@ index 0000000..fc6dc6b
 +    : has('notes.md') ? { state: 'ready', why: 'record and notes in the folder' }
 +    : m.record ? { state: 'making', why: 'record only, no notes yet' } : { state: 'none', why: 'no record yet' };
 +  const arts = m.files.filter(isArticle), mats = m.files.filter(isMaterial);
-+  const articles = arts.length ? { state: 'waiting', why: `${arts.length} proposed, none ticked yet`, files: arts } : { state: 'none', why: 'none proposed yet', files: [] };
-+  const materials = mats.length ? { state: 'waiting', why: `${mats.length} proposed, none ticked yet`, files: mats } : { state: 'none', why: 'none proposed yet', files: [] };
++  const articles = arts.length ? { state: 'waiting', why: `${arts.length} found in the folder, waiting for you`, files: arts } : { state: 'none', why: 'none found yet', files: [] };
++  const materials = mats.length ? { state: 'waiting', why: `${mats.length} found in the folder, waiting for you`, files: mats } : { state: 'none', why: 'none found yet', files: [] };
 +  const steps = m.person ? pathSteps(v, m.person.id) : [];
 +  const step = (id) => steps.find((s) => s.id === id);
 +  const sentAt = step('sent')?.done ? step('sent').at : null, replyAt = step('reply-received')?.done ? step('reply-received').at : null;
@@ -250,10 +260,10 @@ index 621f4c1..74ac9d1 100644
    cpSync(join(ROOT, 'crm/llm/agent.mjs'), join(out, 'agent.mjs')); // the browser agent's loop (org-task0059), cl-1.crm.llm
 diff --git a/crm/tests/events.test.mjs b/crm/tests/events.test.mjs
 new file mode 100644
-index 0000000..03bb1b1
+index 0000000..1eaed87
 --- /dev/null
 +++ b/crm/tests/events.test.mjs
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,137 @@
 +// R38-1: events, day folders and the five strands, read only (cl-2.crm.ux gen 4's flows, Site__Agent__UX 8ba86a5).
 +// Made-up people at example domains only. By cl-2.crm.llm-dev@dinis gen 6, 9 Dec 2026. Apache-2.0.
 +import { test } from 'node:test';
@@ -300,7 +310,13 @@ index 0000000..03bb1b1
 +
 +test('with no event record, one event is read from the folders and says so', () => {
 +  const [g] = EV.gatherings(CRM.readVault(base()));
-+  assert.deepEqual({ id: g.id, name: g.name, starts: g.starts, ends: g.ends, derived: g.derived }, { id: 'days', name: 'Made-up Conference week', starts: '2026-12-08', ends: '2026-12-09', derived: true });
++  assert.deepEqual({ id: g.id, name: g.name, starts: g.starts, ends: g.ends, derived: g.derived }, { id: 'days', name: 'Event, 8 to 9 Dec 2026 (no event record yet)', starts: '2026-12-08', ends: '2026-12-09', derived: true });
++});
++
++test('a derived event is named by its dates, never the vault', () => {
++  assert.equal(EV.derivedName('2026-12-09', '2026-12-09'), 'Event on 9 Dec 2026 (no event record yet)');
++  assert.equal(EV.derivedName('2026-11-30', '2026-12-02'), 'Event, 30 Nov to 2 Dec 2026 (no event record yet)');
++  assert.equal(EV.derivedName('2026-12-30', '2027-01-02'), 'Event, 30 Dec 2026 to 2 Jan 2027 (no event record yet)');
 +});
 +
 +test('an event record dates its people; folders outside its dates are not its people', () => {
@@ -331,6 +347,7 @@ index 0000000..03bb1b1
 +  const v = CRM.readVault(base());
 +  const st = (slug) => EV.strands(v, EV.gatheringPeople(v, 'days').find((m) => m.slug === slug));
 +  const cy = st('cy-c');
++  assert.match(cy.articles.why, /found in the folder, waiting for you/);
 +  assert.equal(cy.debrief.state, 'ready'); assert.equal(cy['follow-up'].state, 'waiting'); assert.equal(cy.articles.state, 'waiting'); assert.equal(cy.materials.state, 'none');
 +  assert.deepEqual([cy.status.step, cy.status.who], ['Approve the follow-up', 'you']);
 +  assert.equal(cy.debrief.source.by, 'day-agent');
