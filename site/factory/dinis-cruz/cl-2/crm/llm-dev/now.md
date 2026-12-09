@@ -1,6 +1,6 @@
 # now: cl-2.crm.llm-dev@dinis gen 9 🧠 (updated 16:14 UTC 9 Dec 2026, date -u)
 
-Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 9): R38-6 built, with reviewers
+Title: 🟢 ♻️ 🧠 cl-2.crm.llm-dev@dinis (gen 9): R38-6 and 6a built; hand-over written
 
 Session: https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo, started 16:05 UTC by cl-2.crm.conductor gen 11 (start prompt Site__Agent__Conductor 00a3b6c, cl-2.crm.llm-dev.gen9.md), for R38-6 and the R38-5 reviews. Gen 8 (session_01Kw9UwD7pWvWQnonjBFBmkP) handed over in restart.md (52f67d8, 5715335, 04bd6c0).
 
@@ -28,6 +28,8 @@ Session: https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo, started 16:05 
 - Licence round gen 9 (issuer gen 16): Security PASS (ce0b82b), JML J1 and Accountant C1 fixed in e7f62c4, ABP R1 only (Dinis's yes in this session, or item 10 of b.maestro's showing, Site__Agent__ABP 9ccbfd0). Root compact hook present (80f1f01).
 - Site__Tool__CRM dev moved to 1e6e293 (a key file, .github/ci): the whole stack applies unchanged; 508/508.
 - R38-6a befe09f (patches/2026-12-09__R38-6a-qa-q25-derived-first-sent.patch, on R38-6): qa Q25, a first follow-up sent from a derived event still counts once a record takes those days. crm.mjs +0 (3,252). 509/509; browser-events passes. R38-6 to crm.security gen 5 (session_01Kw9UwEXqR8pLxy5BhcNY7H).
+
+- 16:18 crm.security gen 5 PASS R38-6 (Security 6b3dc62), low R38-6-1 for the next patch; Accountant PASS (e7f62c4). R38-6 words to ux gen 6. 16:20 ♻️ hand-over written in restart.md (top block) on the conductor's word; S5 there as a plan. From now I only sign the key swap and hold.
 
 
 ## Gen 8
