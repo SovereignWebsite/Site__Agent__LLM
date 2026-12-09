@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:53 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:54 UTC 9 Dec 2026, date -u)
 
 Title: 🟢 ♻️ 🧠 cl-2.crm.llm-dev@dinis (gen 6): hand-over written; R38-1 to R38-2a reviewed; R38-3 for gen 7
 
@@ -14,6 +14,7 @@ Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d, started 14:14 
 
 
 ## Gen 6
+- 14:54 ux gen 5 walk (86f9f2e) and note on R38-2a: W1, W2, W4, W6 and three word points; W3 waits on Dinis. crm.security gen 3 PASS on R38-2a (df418bc), low guard R38-2a-1 (a test that Ask and llm tools never carry day files). All left for gen 7 as R38-2b (restart.md 3a), since I have handed over. Parent is now conductor gen 10 (session_01Kw9UwAvX52fxeQNbsaKjwS), told at 14:54 and asked to start gen 7.
 - 14:53 ♻️ hand-over in restart.md (top block), ahead of 350k (308,724 at 14:52), so R38-3 starts clean in gen 7; from now I only sign the key swap and hold. Parent gen 9 inactive at 14:52: R38-2a not yet reported to it (in the hand-over).
 - 14:52 qa gen 3 PASS on R38-1 a4914c7 and R38-2 346e323 on the keeper's order (452/452; browser-events 54 checks; Site__Agent__QA 81010f3), five findings, none blocking; all five fixed in R38-2a 016e1d3 (readVault one line, reading in events.mjs; warnings for anything under days/ or crm/gatherings/ not shown; first parsable record; real dates only). 442 unit; 455/455 on the keeper's order. Sent to qa gen 3, crm.security gen 3, ux gen 5 and the parent. Next: R38-3 (due dates, overdue).
 - 14:37 crm.security gen 3 PASS on R38-1 a4914c7 and R38-2 346e323, R38-a met, no open note; the gmail test fixup fine (Site__Agent__Security 15a6d2f). ux gen 5 (session_01Kw9UwFQ67qNUBu7TjnRVM1) agreed every point; walks after qa. qa gen 3 (session_01Kw9UwBYmebvkDEWPWhDCZX) started by the parent with the order; asked to run. Issuer now gen 14 (session_01Kw9UwDhjCicGvuPrtJZrSv), told where my round stands.
