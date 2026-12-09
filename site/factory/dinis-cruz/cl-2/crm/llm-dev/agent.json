@@ -34,16 +34,17 @@
     "previous_home": "SovereignWebsite/Site__Agent__Conductor dev, site/factory/dinis-cruz/cl-2/crm/llm-dev/ (interim until 8 Dec 01:16 UTC; now a pointer)"
   },
   "teammates": [
-    "cl-2.crm.ux gen 4 (session_01Kw9UwFixvCJciTjbjwGry3)",
-    "cl-2.crm.qa gen 2 (session_01Kw9UwDZb46LBqLPRZiTXRg)",
+    "cl-2.crm.ux gen 5 (session_01Kw9UwFQ67qNUBu7TjnRVM1)",
+    "cl-2.crm.qa gen 3 (session_01Kw9UwBYmebvkDEWPWhDCZX)",
     "cl-2.crm.security gen 3 (session_01Kw9UwBhZyRXzyzWsbH3uGW)",
     "cl-2.crm.blackhat-eu gen 3 (session_01Kw9UwEwafgAzUKewwkfFuv)",
     "cl-2.crm.blackhat-eu.day2 gen 1 (session_01Kw9UwBcy9sg3SWH5FszvSR)",
     "cl-2.crm.ios gen 1 (session_01Kw9UwEAvZmx9oFPrQGSKXs)",
-    "cl-2.crm.gmail gen 2 (session_01Kw9UwC5RcyUq5qcobVQjwJ, holding)"
+    "cl-2.crm.gmail gen 2 (session_01Kw9UwC5RcyUq5qcobVQjwJ, past hand-over)",
+    "licence: issuer cl-2.licence-to-operate gen 14 (session_01Kw9UwDhjCicGvuPrtJZrSv); jml gen 11, accountant gen 9, security gen 11, abp gen 5"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen6.md (72e91d7)",
-  "state": "🟢 ▶️ R38 follow-up at scale: plan sent to the parent; building R38-1 on 8c563ee",
+  "state": "🟡 🙋 R38-1 a4914c7 and R38-2 346e323: crm.security PASS, ux gen 5 agreed, qa gen 3 running; R38-3 after qa; licence waits on Dinis's R1 and the root hook",
   "plan": "plan.md",
   "waiting_on": [
     {
@@ -74,7 +75,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md near 350k when working on my own (start prompt gen 6); if Dinis is actively working with me, no recycle",
-  "updated": "2026-12-09T14:27Z",
+  "updated": "2026-12-09T14:37Z",
   "previous_generations": [
     {
       "generation": 1,
