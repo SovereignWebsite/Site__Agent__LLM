@@ -1,0 +1,131 @@
+From 5a15b2b8c2aef5f3c676d25beb1b3499d2f5b1c5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 00:33:33 +0000
+Subject: [PATCH] crm/site: Admin Ask and Feedback in ux gen 4's words; the
+ app's Feedback names the Admin page (on Z)
+
+cl-2.crm.ux gen 4, 9 Dec 2026 00:28 UTC, two word points on Z:
+- Ask's what is sent on an Admin page ends "from the page you are on, Admin,
+  Requests (/admin/requests/); no records from your vault" (was "none: ...").
+- Feedback that cannot load links to /app/#/today?feedback=open&from=<path>&fromname=<name>
+  and says "Feedback could not load here. Open it in the app; it will say you came
+  from Admin, Requests." app.js opens Feedback with that page in Sent with it (only
+  /admin/ and /workshop/ paths), then takes from= and fromname= out of the address.
+
+Tests: 423 unit pass; browser-admin-drawers (follows the link in the app) and
+browser-feedback pass; tools/check.sh passes.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBpp3XgXNEHCAXG9D5
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/admin-drawers.js           |  8 +++++---
+ crm/site/app.js                     | 11 +++++++++--
+ crm/tests/browser-admin-drawers.cjs | 15 ++++++++++++---
+ 3 files changed, 26 insertions(+), 8 deletions(-)
+
+diff --git a/crm/site/admin-drawers.js b/crm/site/admin-drawers.js
+index 369282b..c730b60 100644
+--- a/crm/site/admin-drawers.js
++++ b/crm/site/admin-drawers.js
+@@ -20,6 +20,8 @@ export function pageOf(doc = globalThis.document, loc = globalThis.location) {
+   return { name, path: loc.pathname };
+ }
+ export const pageLabel = (p) => `${p.name} (${p.path})`;
++// The app's Feedback, opened and told which Admin page the person came from (app.js reads from= and fromname=).
++export const appLink = (p) => `/app/#/today?feedback=open&from=${encodeURIComponent(p.path)}&fromname=${encodeURIComponent(p.name)}`;
+ 
+ // What Ask reads: the page's agent view (index.json) when there is one, else the text of <main>; titled with the page's name.
+ export function viewOf(json, doc, page) {
+@@ -27,7 +29,7 @@ export function viewOf(json, doc, page) {
+   let text = '';
+   if (json && json.schema === 'crm.view/1') text = typeof json.data?.text === 'string' ? json.data.text : JSON.stringify(json.data ?? {});
+   else { const main = doc.querySelector('main') || doc.body; text = (main?.innerText || main?.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); }
+-  return { title, vault: `none: ${title}, a page of this site`, confidential: false, records: text ? [{ kind: 'page', data: text.slice(0, MAX_TEXT) }] : [] };
++  return { title, vault: `the page you are on, ${title}; no records from your vault`, confidential: false, records: text ? [{ kind: 'page', data: text.slice(0, MAX_TEXT) }] : [] };
+ }
+ 
+ const BTN = { font: 'inherit', fontSize: '15px', padding: '8px 16px', minHeight: '44px', borderRadius: '999px', border: '1px solid currentColor', background: 'Canvas', color: 'CanvasText', cursor: 'pointer' };
+@@ -93,8 +95,8 @@ export function install({ doc = globalThis.document, store = globalThis.localSto
+       try { await loadBase(); FBD = await import(new URL('feedback-drawer.js', HERE).href); live.textContent = ''; }
+       catch {
+         live.textContent = '';
+-        const a = doc.createElement('a'); a.href = '/app/'; a.textContent = 'Open it in the app';
+-        live.append(`Feedback could not load here. `, a, `, and say it is about ${pageLabel(page)}.`);
++        const a = doc.createElement('a'); a.href = appLink(page); a.textContent = 'Open it in the app';
++        live.append('Feedback could not load here. ', a, `; it will say you came from ${page.name}.`);
+       }
+       fb.disabled = false;
+       if (!FBD) return;
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 38954b1..974ce5f 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -2124,7 +2124,14 @@ async function route() {
+   if (STALE_NOTE) { addHTML($('#main'), 'afterbegin', `<p class="warn" id="stale-note" role="alert">${esc(STALE_NOTE)}</p>`); STALE_NOTE = ''; } // once, after a write stopped (R17 S4): above his kept change
+   if (TOKEN_NOTE) { addHTML($('#main h1'), 'afterend', `<p class="small muted" id="token-kept" role="status">${esc(TOKEN_NOTE)}</p>`); TOKEN_NOTE = ''; } // once, after a typed token is kept
+   // Admin's Experiments "Ask to promote" (R13 E4) comes here with ?feedback=open and its words already in the draft.
+-  if (new URLSearchParams(query || '').get('feedback') === 'open') { history.replaceState(null, '', location.hash.replace(/([?&])feedback=open&?/, '$1').replace(/[?&]$/, '')); openFeedback(null); }
++  // An Admin page whose Feedback could not load sends the person here with from= (its path) and fromname= (its name),
++  // so "Sent with it" names that page (patch Z1, ux gen 4).
++  const fq = new URLSearchParams(query || '');
++  if (fq.get('feedback') === 'open') {
++    const from = /^\/(admin|workshop)\/[A-Za-z0-9._/-]{0,80}$/.test(fq.get('from') || '') ? { name: fq.get('fromname') || '', path: fq.get('from') } : null;
++    history.replaceState(null, '', location.hash.replace(/([?&])(feedback|from|fromname)=[^&]*/g, '$1').replace(/[?&]+$/, '').replace(/\?&+/, '?').replace(/&&+/g, '&'));
++    openFeedback(null, from);
++  }
+   $('#main').classList.toggle('has-nfy', !!$('#main > .next-for-you'));
+   document.body.classList.toggle('setup', page === 'me' && MODE === 'demo');
+   drawMenu(page); drawVaultHead(page, query); const trail = knownPage(page) ? stepTrail(page || 'today', id, query) : readTrail(); drawTrail(FV.isTopPage(page) || !knownPage(page) ? [] : trail); // recorded on top pages, drawn below them
+@@ -2161,7 +2168,7 @@ $('#menu-toggle')?.addEventListener('click', () => document.body.classList.toggl
+ addHTML($('#ask-toggle'), 'afterend', ' <button type="button" id="fb-open" class="quiet small fb-btn" data-fb-open aria-controls="fb-dialog" aria-expanded="false">Feedback</button>');
+ // No floating Feedback button (cl-4.crm.design, 3 Dec 2026): on phones (up to 640 px) Feedback is the Menu's last item.
+ const fbPeopleOnly = () => MODE === 'vault' && ((CRM_MANIFEST?.access ?? 'people') === 'people' || CRM_MANIFEST?.confidential === true);
+-const openFeedback = (opener) => FBD.openFeedback(opener, { profile: profile(), peopleOnly: fbPeopleOnly(), from: me(), fallback: () => $('#menu-toggle') });
++const openFeedback = (opener, page = null) => FBD.openFeedback(opener, { profile: profile(), peopleOnly: fbPeopleOnly(), from: me(), page, fallback: () => $('#menu-toggle') });
+ document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-fb-open]'); if (!b) return; document.body.classList.remove('menu-open'); if (FBD.isOpen()) FBD.close(); else openFeedback(b); }); // pressing Feedback again closes it
+ // More, as a dropdown (org-task0087): the button opens and closes its panel; Esc, a click outside and choosing an item
+ // close it, and focus goes back to the button (except when an item was chosen: the page then takes focus).
+diff --git a/crm/tests/browser-admin-drawers.cjs b/crm/tests/browser-admin-drawers.cjs
+index b68b93b..ad517c4 100644
+--- a/crm/tests/browser-admin-drawers.cjs
++++ b/crm/tests/browser-admin-drawers.cjs
+@@ -7,7 +7,7 @@
+ //     sent" names "Admin, Requests (/admin/requests/)"; Feedback then takes the slot, its "Sent with it" names the
+ //     page; Escape closes each and focus goes back to its button; axe finds nothing in either open drawer;
+ //   - from 1100 px a kept width that would leave the page under 680 px lies over the page (ux gen 4);
+-//   - when the Feedback code cannot load, the page says so and links to /app/.
++//   - when the Feedback code cannot load, the page says so and links to the app's Feedback, which names the page.
+ //   node crm/scripts/build-site.mjs && NODE_PATH=<folder with @axe-core/playwright@4.10.1>/node_modules:<playwright's node_modules> node crm/tests/browser-admin-drawers.cjs
+ // By cl-2.crm.llm-dev@dinis, 9 Dec 2026. Apache-2.0.
+ const { chromium } = require('playwright');
+@@ -67,6 +67,7 @@ const mode = (p) => p.evaluate(() => (document.body.classList.contains('drawer-s
+       check(tag, `Ask opens as ${want}`, await mode(p) === want, await mode(p));
+       if (want === 'push') check(tag, 'the page keeps 680 px or more beside it', await p.evaluate(() => document.querySelector('main').getBoundingClientRect().right <= innerWidth - document.getElementById('ask').getBoundingClientRect().width + 1 && innerWidth - document.getElementById('ask').getBoundingClientRect().width >= 680));
+       const sent = await p.textContent('#ask-sent');
++      check(tag, 'Ask says the page you are on and no vault records', sent.includes(`from the page you are on, ${LABEL}; no records from your vault`), sent);
+       check(tag, `Ask's "what is sent" names ${LABEL}`, sent.includes(LABEL), sent);
+       check(tag, 'loads came from this site only', extra().every((u) => u.startsWith(ORIGIN)));
+       const a1 = await axeIds(p, '#ask'); check(tag, 'axe: nothing in the open Ask', !a1.length, a1.join(', '));
+@@ -97,8 +98,16 @@ const mode = (p) => p.evaluate(() => (document.body.classList.contains('drawer-s
+     { const { ctx, p } = await load(browser, 1440, { block: '/app/feedback-drawer.js' });
+       await p.click('#fb-open'); await p.waitForFunction(() => /could not load/.test(document.getElementById('admin-drawers-live')?.textContent || ''));
+       const t = await p.textContent('#admin-drawers-live');
+-      check('[1440]', 'Feedback that cannot load says so and links to the app', /^Feedback could not load here\. Open it in the app, and say it is about Admin, Requests/.test(t) && await p.getAttribute('#admin-drawers-live a', 'href') === '/app/', t);
+-      await ctx.close(); }
++      const href = await p.getAttribute('#admin-drawers-live a', 'href');
++      check('[1440]', 'Feedback that cannot load says so and links to the app', t === 'Feedback could not load here. Open it in the app; it will say you came from Admin, Requests.' && href.startsWith('/app/#/today?feedback=open&from='), t);
++      await ctx.close();
++      // Followed where the app's code loads (this context blocked feedback-drawer.js for the whole origin).
++      const c2 = await browser.newContext({ viewport: { width: 1440, height: 800 } }), p2 = await c2.newPage();
++      await p2.goto(ORIGIN + href); await p2.waitForSelector('#fb-dialog');
++      const w = await p2.textContent('#fb-with');
++      check('[1440]', `the app's Feedback, opened from that link, names ${LABEL}`, w.startsWith(`Page ${LABEL} · `), w);
++      check('[1440]', 'the link\'s from= and fromname= leave the address', !/from=|fromname=|feedback=/.test(await p2.evaluate(() => location.hash)), await p2.evaluate(() => location.hash));
++      await c2.close(); }
+   } finally { await browser.close(); server.kill(); fs.rmSync(root, { recursive: true, force: true }); }
+   console.log(bad ? `${bad} FAILED` : 'all passed');
+   process.exit(bad ? 1 : 0);
+-- 
+2.43.0
+
