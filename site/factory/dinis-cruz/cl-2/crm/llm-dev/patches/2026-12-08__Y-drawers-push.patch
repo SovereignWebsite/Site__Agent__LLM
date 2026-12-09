@@ -1,18 +1,19 @@
-From 53e52ee544f05e0f48735cb4c7c8053e81b0f91e Mon Sep 17 00:00:00 2001
+From 5d2183c61dbf328ae25de52c33b9fcb62d2a7ade Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 9 Dec 2026 00:02:36 +0000
 Subject: [PATCH] crm/site: Ask and Feedback in one right-hand drawer slot that
  pushes the page aside (on X)
 
-Dinis Cruz, 8 Dec 2026 23:51 UTC, "1 push, yes": the drawers push the page on wide screens.
-drawers.mjs: from 641 px the open drawer pushes the page by its width (420 px, half the window
-under 840 px; a width the person set wins), under 641 px a full-width sheet with the page's
-scroll locked; one open at a time; a grip on the left edge (separator, pointer, Left and Right
-20 px, Home and End; 320 px to 60% of the window), the width kept per drawer in this browser;
-Escape closes and focus goes back to the button. Feedback moves from a modal dialog into the
-slot (same form and ids; draft kept); its button gets aria-controls and aria-expanded. panel.mjs
-takes optional onOpen and onClose (the vault app is unchanged). Agreed shape: cl-2.crm.ux gen 3
-(Site__Agent__UX 8ca681d), designer's mock-up (Site__Agent__Design 5896989).
+Dinis Cruz, 8 Dec 2026 23:51 UTC, "1 push, yes", as cl-2.crm.ux gen 4 recorded it (flows section
+15, Site__Agent__UX bd79cda; width rule of section 3, 8ca681d). drawers.mjs: from 1100 px the open
+drawer pushes the page by its width and the page keeps 680 px or more; 641 to 1099 px it lies over
+the page; up to 640 px a full-width sheet with the page's scroll locked. It opens at 420 px; a
+width the person set wins; one open at a time; a grip on the left edge (separator, pointer, Left
+and Right 20 px, Home and End; 320 px to 60% of the window), the width kept per drawer in this
+browser; Escape closes and focus goes back to the button. Feedback moves from a modal dialog into
+the slot (same form and ids; draft kept); its button gets aria-controls and aria-expanded.
+panel.mjs takes optional onOpen and onClose (the vault app is unchanged). Designer's mock-up:
+Site__Agent__Design 5896989.
 
 Tests: drawers.test.mjs (4), browser-drawers.cjs (new), browser-feedback.cjs (selectors for the
 drawer). 416 unit tests pass; check.sh passes.
@@ -24,14 +25,14 @@ Co-Authored-By: Claude <noreply@anthropic.com>
  crm/llm/panel.mjs              |  7 +--
  crm/site/app.js                | 15 ++++--
  crm/site/ask.js                |  4 +-
- crm/site/drawers.mjs           | 86 ++++++++++++++++++++++++++++++++++
+ crm/site/drawers.mjs           | 88 ++++++++++++++++++++++++++++++++++
  crm/site/feedback.mjs          |  6 +--
- crm/site/style.css             | 14 ++++--
+ crm/site/style.css             | 15 ++++--
  crm/tests/BROWSER-TESTS.md     |  1 +
  crm/tests/browser-drawers.cjs  | 65 +++++++++++++++++++++++++
  crm/tests/browser-feedback.cjs | 12 ++---
- crm/tests/drawers.test.mjs     | 36 ++++++++++++++
- 10 files changed, 225 insertions(+), 21 deletions(-)
+ crm/tests/drawers.test.mjs     | 37 ++++++++++++++
+ 10 files changed, 229 insertions(+), 21 deletions(-)
  create mode 100644 crm/site/drawers.mjs
  create mode 100644 crm/tests/browser-drawers.cjs
  create mode 100644 crm/tests/drawers.test.mjs
@@ -133,27 +134,29 @@ index 42b4a0b..6d86ec7 100644
    });
 diff --git a/crm/site/drawers.mjs b/crm/site/drawers.mjs
 new file mode 100644
-index 0000000..0c7fe7a
+index 0000000..38f48cc
 --- /dev/null
 +++ b/crm/site/drawers.mjs
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,88 @@
 +// Ask and Feedback as right-hand drawers, one open at a time, pushing the page aside (Dinis Cruz, 8 Dec 2026
-+// 23:51 UTC, "1 push, yes": the drawers push the page on wide screens). Agreed with cl-2.crm.ux gen 3 (Site__Agent__UX
-+// 8ca681d) and the designer's mock-up (Site__Agent__Design 5896989): from 641 px a drawer pushes the page aside (420 px,
-+// half the window under 840 px; a width the person dragged wins), under 641 px a full-width sheet with the page's
-+// scroll locked; a grip on the left edge (pointer, and keys: Left and Right 20 px, Home and End), between 320 px and 60%
++// 23:51 UTC, "1 push, yes": the drawers push the page on wide screens), as cl-2.crm.ux gen 4 recorded it (flows
++// section 15, Site__Agent__UX bd79cda; width rule of section 3, 8ca681d): from 1100 px the drawer pushes the page aside
++// and the page keeps 680 px or more; 641 to 1099 px it lies over the page; up to 640 px a full-width sheet with the
++// page's scroll locked. It opens at 420 px; a width the person dragged wins; a grip on the left edge (pointer, and keys: Left and Right 20 px, Home and End), between 320 px and 60%
 +// of the window, the width kept per drawer in this browser only; Escape closes, focus returns to the control that
 +// opened it. No HTML is written here: elements are made with createElement (Trusted Types).
 +
-+export const MIN = 320, STEP = 20, PHONE = 640, DEFAULT = 420;
-+export const maxWidth = (vw) => Math.max(MIN, Math.floor(vw * 0.6));
-+export const clamp = (w, vw) => Math.min(maxWidth(vw), Math.max(MIN, Math.round(Number(w) || 0)));
++export const MIN = 320, STEP = 20, PHONE = 640, PUSH = 1100, PAGE_KEEPS = 680, DEFAULT = 420;
 +export const isSheet = (vw) => vw <= PHONE;
-+// The width a drawer opens at: the dragged one if kept, else 420 px (half the window under 840 px), within the limits.
++export const isPush = (vw) => vw >= PUSH;
++export const mode = (vw) => (isSheet(vw) ? 'sheet' : isPush(vw) ? 'push' : 'overlay');
++export const maxWidth = (vw) => Math.max(MIN, Math.min(Math.floor(vw * 0.6), isPush(vw) ? vw - PAGE_KEEPS : Infinity));
++export const clamp = (w, vw) => Math.min(maxWidth(vw), Math.max(MIN, Math.round(Number(w) || 0)));
++// The width a drawer opens at: the dragged one if kept, else 420 px, within the limits.
 +export function widthFor(vw, saved = null) {
 +  if (isSheet(vw)) return vw;
 +  const n = Number(saved);
-+  return clamp(Number.isFinite(n) && n > 0 ? n : (vw < 840 ? Math.floor(vw / 2) : DEFAULT), vw);
++  return clamp(Number.isFinite(n) && n > 0 ? n : DEFAULT, vw);
 +}
 +// One key press on the grip: the new width, or null for a key the grip does not use. The grip sits on the drawer's
 +// left edge, so Left widens and Right narrows.
@@ -174,10 +177,10 @@ index 0000000..0c7fe7a
 +
 +// Lays out an open drawer: its width, and the page pushed aside by it (or locked behind a sheet on phones).
 +function apply(doc, el, w, vw) {
-+  const sheet = isSheet(vw);
-+  el.style.width = sheet ? '' : `${w}px`;
-+  doc.body.style.setProperty('--drawer-w', sheet ? '0px' : `${w}px`);
-+  doc.body.classList.add('drawer-open'); doc.body.classList.toggle('drawer-sheet', sheet);
++  const m = mode(vw);
++  el.style.width = m === 'sheet' ? '' : `${w}px`;
++  doc.body.style.setProperty('--drawer-w', m === 'push' ? `${w}px` : '0px');
++  doc.body.classList.add('drawer-open'); doc.body.classList.toggle('drawer-sheet', m === 'sheet'); doc.body.classList.toggle('drawer-push', m === 'push');
 +  const grip = el.querySelector(':scope > .drawer-grip');
 +  if (grip) { grip.setAttribute('aria-valuenow', String(w)); grip.setAttribute('aria-valuemax', String(maxWidth(vw))); }
 +}
@@ -213,7 +216,7 @@ index 0000000..0c7fe7a
 +export function drawerClosed(name, { doc = globalThis.document } = {}) {
 +  if (current?.name !== name) return;
 +  current = null;
-+  doc.body.classList.remove('drawer-open', 'drawer-sheet'); doc.body.style.removeProperty('--drawer-w');
++  doc.body.classList.remove('drawer-open', 'drawer-sheet', 'drawer-push'); doc.body.style.removeProperty('--drawer-w');
 +}
 +// Escape closes the open drawer; a resize lays it out again. Installed once by the page.
 +export function installDrawerKeys({ doc = globalThis.document, win = globalThis, store = globalThis.localStorage } = {}) {
@@ -248,28 +251,29 @@ index 7274652..12a61ed 100644
  export function thumbHtml(p, i) {
    const alt = p.alt || `Screenshot ${i + 1}`;
 diff --git a/crm/site/style.css b/crm/site/style.css
-index 4b1354d..2ce97ef 100644
+index 4b1354d..5ecbb19 100644
 --- a/crm/site/style.css
 +++ b/crm/site/style.css
-@@ -454,7 +454,16 @@ h2.d-details { margin-top: 28px; color: var(--muted); }
+@@ -454,7 +454,17 @@ h2.d-details { margin-top: 28px; color: var(--muted); }
  .d-opt, .d-opt .d-label, .d-opt .d-then { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
  /* The Ask panel (site/ask.js, cl-1.crm.llm): beside the page on wide screens, under the bar on a phone. */
  .ask { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); overflow-y: auto; background: var(--bg); border-left: 1px solid var(--line); padding: 12px 16px 24px; box-sizing: border-box; z-index: 20; box-shadow: -4px 0 16px rgba(0,0,0,.08); }
 -@media (min-width: 1100px) { body.ask-open main, body.ask-open .bar, body.ask-open .foot, body.ask-open .banner, body.ask-open .vaulthead, body.ask-open .trail { margin-right: 420px; } }
-+/* One drawer slot on the right for Ask and Feedback (drawers.mjs; Dinis, 8 Dec 23:51 UTC: "push"). From 641 px the open
-+   drawer pushes the page aside by its width (--drawer-w, set by drawers.mjs); up to 640 px it is a full-width sheet and
-+   the page behind it does not scroll. The grip on its left edge sets the width (pointer or keys). */
++/* One drawer slot on the right for Ask and Feedback (drawers.mjs; Dinis, 8 Dec 23:51 UTC: "push"; ux gen 4 section 15).
++   From 1100 px the open drawer pushes the page aside by its width (--drawer-w, set by drawers.mjs); 641 to 1099 px it
++   lies over the page; up to 640 px it is a full-width sheet and the page behind it does not scroll. The grip on its
++   left edge sets the width (pointer or keys). */
 +.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: var(--drawer-w, 420px); max-width: 100vw; overflow-y: auto; background: var(--bg); color: var(--fg); border-left: 1px solid var(--line); padding: 12px 16px 24px 20px; box-sizing: border-box; z-index: 20; box-shadow: -4px 0 16px rgba(0,0,0,.08); }
 +.drawer-grip { position: absolute; top: 0; bottom: 0; left: 0; width: 10px; cursor: ew-resize; touch-action: none; }
 +.drawer-grip::after { content: ""; position: absolute; top: 50%; left: 3px; width: 4px; height: 48px; margin-top: -24px; border-radius: 2px; background: var(--line); }
 +.drawer-grip:hover::after, .drawer-grip:focus-visible::after { background: var(--accent); }
 +.drawer-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-+@media (min-width: 641px) { body.drawer-open main, body.drawer-open .bar, body.drawer-open .foot, body.drawer-open .banner, body.drawer-open .vaulthead, body.drawer-open .trail { margin-right: var(--drawer-w, 420px); } }
++body.drawer-push main, body.drawer-push .bar, body.drawer-push .foot, body.drawer-push .banner, body.drawer-push .vaulthead, body.drawer-push .trail { margin-right: var(--drawer-w, 420px); }
 +@media (max-width: 640px) { .drawer { width: 100vw !important; border-left: 0; padding-left: 16px; } .drawer-grip { display: none; } body.drawer-sheet { overflow: hidden; } }
  .ask-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
  .ask-head h2 { margin: 4px 0; font-size: 18px; }
  .ask-who { background: var(--chip); padding: 6px 8px; border-radius: 6px; }
-@@ -672,8 +681,7 @@ code.not-here { overflow-wrap: anywhere; }
+@@ -672,8 +682,7 @@ code.not-here { overflow-wrap: anywhere; }
    .fb-btn { display: none; }
    body.menu-open .bar nav .fb-nav { display: block; text-align: left; margin-top: 6px; }
  }
@@ -290,12 +294,12 @@ index a4d8399..ced25e5 100644
 +| drawers | `node crm/tests/browser-drawers.cjs` (patch Y; Dinis, 8 Dec 23:51 UTC "push": Ask and Feedback in one right-hand drawer slot pushing the page aside at 900 and 1440, one at a time, grip keys and limits, width kept, Escape and focus, draft kept; a full-width sheet at 390) |
 diff --git a/crm/tests/browser-drawers.cjs b/crm/tests/browser-drawers.cjs
 new file mode 100644
-index 0000000..628f83d
+index 0000000..4001658
 --- /dev/null
 +++ b/crm/tests/browser-drawers.cjs
 @@ -0,0 +1,65 @@
-+// Ask and Feedback as one right-hand drawer slot (patch Y; Dinis Cruz, 8 Dec 2026 23:51 UTC, "push"): from 641 px the open
-+// drawer pushes the page aside by its width; one open at a time; the grip sets the width by keys (and is a separator);
++// Ask and Feedback as one right-hand drawer slot (patch Y; Dinis Cruz, 8 Dec 2026 23:51 UTC, "push"; ux gen 4 section 15):
++// from 1100 px the open drawer pushes the page aside by its width (the page keeps 680 px), 641 to 1099 px it lies over it; one open at a time; the grip sets the width by keys (and is a separator);
 +// the width is kept per drawer in this browser; Escape closes and focus goes back to the button; on a phone a
 +// full-width sheet with the page's scroll locked.
 +//   node crm/tests/browser-drawers.cjs   (built site at http://localhost:8765, or CRM_BASE)
@@ -314,24 +318,24 @@ index 0000000..628f83d
 +    await go(p, BASE + '#/today'); await settle(p, 'header.bar nav a[href="#/me"]');
 +    // How far the page is pushed: the open drawer's width, once the page's main column ends left of the drawer (0 when closed).
 +    const pushed = () => p.evaluate(() => { const d = [...document.querySelectorAll('.drawer')].find((x) => x.isConnected && !x.hidden); if (!d || !document.body.classList.contains('drawer-open')) return 0;
-+      const w = Math.round(d.getBoundingClientRect().width), right = document.querySelector('main').getBoundingClientRect().right; return right <= innerWidth - w + 0.5 ? w : -w; });
-+    const wide = width >= 840 ? 420 : Math.floor(width / 2);
++      const w = Math.round(d.getBoundingClientRect().width), right = document.querySelector('main').getBoundingClientRect().right; return document.body.classList.contains('drawer-push') && right <= innerWidth - w + 0.5 ? w : -w; });
++    const push = width >= 1100, wide = 420, E = (w) => (push ? w : -w); // pushed by w, or lying over the page (-w)
 +    // Ask opens and pushes the page by its width.
 +    await p.click('#ask-toggle'); await p.locator('#ask:not([hidden])').waitFor();
-+    check(await pushed() === wide && await p.$eval('#ask', (a) => Math.round(a.getBoundingClientRect().width)) === wide, `${width}: Ask did not push the page by ${wide} px (main ${await pushed()})`);
++    check(await pushed() === E(wide), `${width}: Ask did not open at ${wide} px, ${push ? 'pushing' : 'over'} the page (${await pushed()})`);
 +    check(await p.getAttribute('#ask-toggle', 'aria-expanded') === 'true', `${width}: Ask's button not expanded`);
 +    // The grip: a separator; Left widens by 20, Home is the least, End the most (60% of the window).
 +    const grip = '#ask > .drawer-grip';
 +    check(await p.getAttribute(grip, 'role') === 'separator' && await p.getAttribute(grip, 'aria-orientation') === 'vertical', `${width}: the grip is not a vertical separator`);
 +    await p.focus(grip); await p.keyboard.press('ArrowLeft');
-+    check(await pushed() === wide + 20 && await p.getAttribute(grip, 'aria-valuenow') === String(wide + 20), `${width}: Left did not widen by 20 px`);
-+    await p.keyboard.press('Home'); check(await pushed() === 320, `${width}: Home is not 320 px`);
-+    await p.keyboard.press('End'); check(await pushed() === Math.floor(width * 0.6), `${width}: End is not 60% of the window`);
++    check(await pushed() === E(wide + 20) && await p.getAttribute(grip, 'aria-valuenow') === String(wide + 20), `${width}: Left did not widen by 20 px`);
++    await p.keyboard.press('Home'); check(await pushed() === E(320), `${width}: Home is not 320 px`);
++    await p.keyboard.press('End'); check(await pushed() === E(push ? width - 680 : Math.floor(width * 0.6)), `${width}: End is not the most (${await pushed()})`);
 +    await p.keyboard.press('Home');
 +    // Feedback opens in the same slot: Ask closes, the page is pushed by Feedback's own width.
 +    await p.click('#fb-open'); await p.locator('#fb-dialog.drawer').waitFor();
 +    check(await p.isHidden('#ask') && await p.getAttribute('#ask-toggle', 'aria-expanded') === 'false', `${width}: Ask stayed open beside Feedback`);
-+    check(await p.getAttribute('#fb-open', 'aria-expanded') === 'true' && await pushed() === wide, `${width}: Feedback did not push the page by its own width`);
++    check(await p.getAttribute('#fb-open', 'aria-expanded') === 'true' && await pushed() === E(wide), `${width}: Feedback did not open at its own width`);
 +    check(await p.evaluate(() => document.activeElement?.id) === 'fb-text', `${width}: focus not in Feedback's words`);
 +    await p.fill('#fb-text', 'a draft');
 +    // Escape closes; the page takes its width back; focus goes back to the button; the draft is kept.
@@ -340,7 +344,7 @@ index 0000000..628f83d
 +    // Ask again: the width dragged (here by keys) is kept, also after a reload.
 +    await p.reload(); await settle(p, 'header.bar nav a[href="#/me"]');
 +    await p.click('#ask-toggle'); await p.locator('#ask:not([hidden])').waitFor();
-+    check(await pushed() === 320, `${width}: Ask's width was not kept (${await pushed()})`);
++    check(await pushed() === E(320), `${width}: Ask's width was not kept (${await pushed()})`);
 +    await p.keyboard.press('Escape');
 +    check(await p.isHidden('#ask') && await pushed() === 0 && await p.evaluate(() => document.activeElement?.id) === 'ask-toggle', `${width}: Escape did not close Ask and give focus back`);
 +    await p.click('#fb-open'); await p.locator('#fb-dialog.drawer').waitFor();
@@ -357,7 +361,7 @@ index 0000000..628f83d
 +  check(await p.$eval('body', (x) => getComputedStyle(x).overflow) === 'hidden' && await p.$eval('body', (x) => x.classList.contains('drawer-sheet')), '390: the page behind the sheet scrolls or is pushed');
 +  await ctx.close(); await b.close();
 +  if (errors.length) { console.error('FAIL: browser-drawers\n- ' + errors.join('\n- ')); process.exit(1); }
-+  console.log('PASS: browser-drawers (push by width at 900 and 1440, one at a time, grip keys and limits, width kept, Escape and focus, draft kept; phone sheet)');
++  console.log('PASS: browser-drawers (over the page at 900, push at 1440 with 680 px kept, one at a time, grip keys and limits, width kept, Escape and focus, draft kept; phone sheet)');
 +})().catch((e) => { console.error(e); process.exit(1); });
 diff --git a/crm/tests/browser-feedback.cjs b/crm/tests/browser-feedback.cjs
 index d27f896..0974570 100644
@@ -417,27 +421,28 @@ index d27f896..0974570 100644
  })().catch((e) => { console.error(e); process.exit(2); });
 diff --git a/crm/tests/drawers.test.mjs b/crm/tests/drawers.test.mjs
 new file mode 100644
-index 0000000..4c3bb34
+index 0000000..da022d8
 --- /dev/null
 +++ b/crm/tests/drawers.test.mjs
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,37 @@
 +// The drawer slot's width rules (crm/site/drawers.mjs; patch Y, Dinis Cruz 8 Dec 2026 23:51 UTC "push").
 +import test from 'node:test';
 +import assert from 'node:assert/strict';
 +import * as DR from '../site/drawers.mjs';
 +
-+test('drawers: opens at 420 px, half the window under 840 px, full width on a phone', () => {
++test('drawers: push from 1100 px, over the page 641 to 1099 px, a sheet up to 640 px; opens at 420 px', () => {
++  assert.deepEqual([1440, 1100, 1099, 641, 640, 390].map(DR.mode), ['push', 'push', 'overlay', 'overlay', 'sheet', 'sheet']);
 +  assert.equal(DR.widthFor(1440), 420);
 +  assert.equal(DR.widthFor(900), 420);
-+  assert.equal(DR.widthFor(800), 400);
-+  assert.equal(DR.widthFor(700), 350);
-+  assert.equal(DR.widthFor(641), 320); // never under 320
++  assert.equal(DR.widthFor(641), 384); // 60% of the window
 +  assert.equal(DR.widthFor(640), 640); // a sheet
 +  assert.equal(DR.widthFor(390, 500), 390); // a kept width does not apply to the sheet
 +});
-+test('drawers: a kept width wins, held between 320 px and 60% of the window', () => {
++test('drawers: a kept width wins, held between 320 px and 60% of the window; when pushing, the page keeps 680 px', () => {
 +  assert.equal(DR.widthFor(1440, 700), 700);
-+  assert.equal(DR.widthFor(1440, 2000), 864);
++  assert.equal(DR.widthFor(1440, 2000), 760); // 1440 - 680
++  assert.equal(DR.widthFor(1100, 600), 420); // 1100 - 680
++  assert.equal(DR.widthFor(1000, 2000), 600); // over the page: 60%
 +  assert.equal(DR.widthFor(1440, 100), 320);
 +  assert.equal(DR.widthFor(1440, 'junk'), 420);
 +});
@@ -445,9 +450,9 @@ index 0000000..4c3bb34
 +  assert.equal(DR.keyWidth('ArrowLeft', 420, 1440), 440);
 +  assert.equal(DR.keyWidth('ArrowRight', 420, 1440), 400);
 +  assert.equal(DR.keyWidth('ArrowRight', 330, 1440), 320);
-+  assert.equal(DR.keyWidth('ArrowLeft', 860, 1440), 864);
++  assert.equal(DR.keyWidth('ArrowLeft', 750, 1440), 760);
 +  assert.equal(DR.keyWidth('Home', 500, 1440), 320);
-+  assert.equal(DR.keyWidth('End', 500, 1440), 864);
++  assert.equal(DR.keyWidth('End', 500, 1440), 760);
 +  assert.equal(DR.keyWidth('a', 500, 1440), null);
 +});
 +test('drawers: the width is kept per drawer; a store that throws keeps nothing and breaks nothing', () => {
