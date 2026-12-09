@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:31 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:36 UTC 9 Dec 2026, date -u)
 
 Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 6): R38-1 and R38-2 built, with reviewers; licence round asked
 
@@ -14,6 +14,7 @@ Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d, started 14:14 
 
 
 ## Gen 6
+- 14:36 crm.security gen 3 PASS on R38-1 and R38-2 (Site__Agent__Security 4a287a1), low note R38-a taken: R38-2 now 346e323 (safe decode; browser-events checks malformed addresses). gmail test fixup 436b89d at the end of the keeper's order (452/452 on G0, G1, A to Z2, R38-1, R38-2, fixup), on the parent's ask. qa gen 2 at its mark: the run goes to qa gen 3. Licence: Accountant PASS (9851a72), JML hook only (efaaa1c; jml gen 11 now session_01Kw9UwBYVGqmAewua6cRohK), Security PASS; open: ABP R1 (Dinis) and the hook (infra).
 - 14:31 ux gen 4 agreed R38-1 and R38-2 in shape (walks after qa); its points taken: a derived event named by its dates, "found in the folder, waiting for you". Commits now R38-1 a4914c7, R38-2 d853425 (same tree as the fixups; 439 unit, browser-events, check.sh pass). "Open their card" and "Met at" wait for the R15 person view, not on the stack. Order with gmail G0 and G1 checked (patches/README, last line): R38-1 rebases cleanly; U needs a hand merge of identical lines; gmail's CSP test fails with or without R38 (pinned before K).
 - 14:27 licence round (issuer gen 13): Security gen 10 PASS (f9ac8fc; G2: R38 patches go to crm.security before landing, done). Fixed here: Accountant C1 (cost line), C2 (gen 5's close); JML J2 (setup.json lane, role_file, compact_hook), G1 (agent.json previous_generation), J1 (header time from date -u, not after the commit). Open only on others: ABP R1 (Dinis's yes to my lane, R38 included, in this session; ABP e539079) and the root compact hook (infra).
 - 14:27 R38-1 and R38-2 built on the stack (my local clone: A to Z2 rebuilt from patches/ on d6e0660, Z2 = 06b9112, same content as 8c563ee): R38-1 5546a61 (events model, strands, 12 tests), R38-2 3e4a005 (batch view, person Communication block, Today line; browser-events at 390, 900, 1440, axe clean). 438 unit pass; check.sh passes. Patch files in patches/ (README). Sent to the parent, qa gen 2, ux gen 4 and crm.security gen 3. Nothing pushed to Site__Tool__CRM. Next: R38-3 once those read clean.

@@ -1,0 +1,38 @@
+From 436b89dded6d5d86ad68f45cb04f721b455fac16 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 14:34:46 +0000
+Subject: [PATCH] crm/tests: gmail's test pins the main page CSP as patch K
+ left it (fixup at the end of the keeper's order)
+
+gmail gen 2's G0 test 'gmail page: the main CRM page CSP is unchanged' pins the CSP string from before patch K
+(Security R2-1: require-trusted-types-for 'script'; trusted-types crm-html), so on the order G0, G1, A to Z2, R38-1,
+R38-2 it fails although nothing in G0 or G1 changes that page. The expected string is updated to the post-K CSP; the
+test is gmail's (cl-2.crm.gmail), fixed here because gmail gen 2 is past its hand-over (cl-2.crm.conductor gen 9, 14:32 UTC).
+Tests: 452 of 452 pass on that order after build-site.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/tests/gmail.test.mjs | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/crm/tests/gmail.test.mjs b/crm/tests/gmail.test.mjs
+index a3bb6f6..32f2127 100644
+--- a/crm/tests/gmail.test.mjs
++++ b/crm/tests/gmail.test.mjs
+@@ -28,9 +28,10 @@ test('gmail page: CSP is the agreed one, with no inline script and no Google scr
+   assert.ok(!html.includes('__URL__'), 'the page URL is filled in');
+ });
+ 
++// The CSP as patch K (Security R2-1, Trusted Types) left it; G0 was written before K (fixup by cl-2.crm.llm-dev gen 6, 9 Dec 2026).
+ test('gmail page: the main CRM page CSP is unchanged', () => {
+   const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+-  assert.equal(html.match(/Content-Security-Policy" content="([^"]+)"/)[1], "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://dev.send.sgraph.ai; base-uri 'none'; form-action 'none'");
++  assert.equal(html.match(/Content-Security-Policy" content="([^"]+)"/)[1], "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://dev.send.sgraph.ai; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types crm-html");
+ });
+ 
+ test('gmail page: no send call anywhere in its own code, and only the agreed hosts', () => {
+-- 
+2.43.0
+
