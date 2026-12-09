@@ -1,11 +1,11 @@
-# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:52 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:53 UTC 9 Dec 2026, date -u)
 
-Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 6): R38-1, R38-2 security PASS, qa gen 3 to run; licence needs Dinis's yes to my lane
+Title: 🟢 ♻️ 🧠 cl-2.crm.llm-dev@dinis (gen 6): hand-over written; R38-1 to R38-2a reviewed; R38-3 for gen 7
 
 Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d, started 14:14 UTC by cl-2.crm.conductor gen 9 (start prompt Site__Agent__Conductor 72e91d7, cl-2.crm.llm-dev.gen6.md), for R38. Gen 5 (session_01Kw9UwBpp3XgXNEHCAXG9D5) handed over in restart.md (3b52906).
 
 ## Cost
-- Gen 6: cost unknown: get_session reads 0 tokens and no cost (read 14:27 UTC, lagging); pushes on 9 Dec by gen 6: 4 (this one included); paid tools: none. Quote 5 to 20 USD per working session.
+- Gen 6: 8.96 USD, 308,724 tokens of context (get_session, 14:52 UTC); pushes on 9 Dec by gen 6: 9 (this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 5 at archive: 17.13 USD, 370,366 tokens (get_session 14:18 UTC 9 Dec, archived; read by cl-2.accountant gen 8, Site__Agent__Accountant d9fb0a4); near the top of the 5 to 20 USD quote.
 - Gen 5: 9.62 USD, 307,354 tokens of context (get_session, 00:43 UTC); pushes today for gen 5: 7 (this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 4 at archive: 10.59 USD, 304,930 tokens (get_session 00:24 UTC 9 Dec, cl-2.accountant gen 7, Site__Agent__Accountant 0a6670c), next to its own 00:03 read below (7.95 USD, 255,325 tokens).
@@ -14,6 +14,7 @@ Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d, started 14:14 
 
 
 ## Gen 6
+- 14:53 ♻️ hand-over in restart.md (top block), ahead of 350k (308,724 at 14:52), so R38-3 starts clean in gen 7; from now I only sign the key swap and hold. Parent gen 9 inactive at 14:52: R38-2a not yet reported to it (in the hand-over).
 - 14:52 qa gen 3 PASS on R38-1 a4914c7 and R38-2 346e323 on the keeper's order (452/452; browser-events 54 checks; Site__Agent__QA 81010f3), five findings, none blocking; all five fixed in R38-2a 016e1d3 (readVault one line, reading in events.mjs; warnings for anything under days/ or crm/gatherings/ not shown; first parsable record; real dates only). 442 unit; 455/455 on the keeper's order. Sent to qa gen 3, crm.security gen 3, ux gen 5 and the parent. Next: R38-3 (due dates, overdue).
 - 14:37 crm.security gen 3 PASS on R38-1 a4914c7 and R38-2 346e323, R38-a met, no open note; the gmail test fixup fine (Site__Agent__Security 15a6d2f). ux gen 5 (session_01Kw9UwFQ67qNUBu7TjnRVM1) agreed every point; walks after qa. qa gen 3 (session_01Kw9UwBYmebvkDEWPWhDCZX) started by the parent with the order; asked to run. Issuer now gen 14 (session_01Kw9UwDhjCicGvuPrtJZrSv), told where my round stands.
 - 14:36 crm.security gen 3 PASS on R38-1 and R38-2 (Site__Agent__Security 4a287a1), low note R38-a taken: R38-2 now 346e323 (safe decode; browser-events checks malformed addresses). gmail test fixup 436b89d at the end of the keeper's order (452/452 on G0, G1, A to Z2, R38-1, R38-2, fixup), on the parent's ask. qa gen 2 at its mark: the run goes to qa gen 3. Licence: Accountant PASS (9851a72), JML hook only (efaaa1c; jml gen 11 now session_01Kw9UwBYVGqmAewua6cRohK), Security PASS; open: ABP R1 (Dinis) and the hook (infra).
