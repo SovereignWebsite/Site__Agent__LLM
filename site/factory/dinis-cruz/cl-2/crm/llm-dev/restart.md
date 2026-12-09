@@ -5,6 +5,9 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. Patches in progress: listed in now.md (none yet).
 4. Title: `<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen N): <state>`; tell cl-2.crm.conductor you are running.
 
+## Gen 5 (session_01Kw9UwBpp3XgXNEHCAXG9D5, from 00:09 UTC 9 Dec 2026)
+Running. Key swapped in 8c34bc0 (signed by gen 4's key, checked by clone); gen 4's key at site/keys/retired/cl-2.crm.llm-dev-gen4.json. Start prompt Site__Agent__Conductor 660ba65 (cl-2.crm.llm-dev.gen5.md). State and next steps: now.md. Gen 4's hand-over below still holds.
+
 ## Hand-over (gen 4, written 00:07 UTC 9 Dec 2026, date -u; get_session read 255,325 tokens and 7.95 USD at 00:03, lagging; handing over ahead of 380k so Z starts clean)
 State: 🟢 ⏳. Parent: cl-2.crm.conductor gen 8 (session_01Kw9UwBsmeerBViYWycS3aT; gen 7 handed over at 00:06). Nothing pushed to Site__Tool__CRM; hold stands (Dinis in b.maestro's session).
 1. Stack on Site__Tool__CRM dev d6e0660: A, B, C, I, J to X (gen 3's list below), then Y (patches/2026-12-08__Y-drawers-push.patch, my signed 5d2183c): Ask and Feedback in one drawer slot, crm/site/drawers.mjs; push from 1100 px with the page keeping 680 px, over the page 641 to 1099 px, sheet up to 640 px (ux gen 4 flows section 15, Site__Agent__UX bd79cda; Dinis 8 Dec 23:51 UTC "1 push, yes; 2 myself; 3 yes; 4 yes", relayed by the conductor, event be805884 in blackhat-eu gen 3's session). Rebuild: fresh clone, set gpg.ssh.program ssh-keygen, gpg.format ssh, user.signingkey ~/.sw-secret/signing, commit.gpgsign true; git am each file in README order; build the site (node crm/scripts/build-site.mjs) before node --test, or three outbox tests fail on missing built files. 416 unit tests pass on Y. Browser tests: serve crm/_build/site on 8765; browser-ask, ask-agent and design-fixes fail the same on X without Y (no model in this Chromium; Trusted Types in the test): not ours.

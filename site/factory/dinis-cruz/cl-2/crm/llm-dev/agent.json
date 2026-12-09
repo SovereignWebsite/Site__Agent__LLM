@@ -2,22 +2,22 @@
   "agent": "cl-2.crm.llm-dev@dinis",
   "name": "cl-2.crm.llm-dev",
   "emoji": "🧠",
-  "generation": 4,
+  "generation": 5,
   "account": "cl-2 (account B)",
   "owner": "dinis-cruz",
   "role": "Developer of the CRM tool's in-page model and its code quality: model details, a proper chat, Ask and Feedback as resizable right-hand drawers; R13 Experiments, R14 code quality (proposal, waits on Dinis), R15 POCs, R17 two users of one data; Security's R2-1 and R2-2 on patch A. Prepares signed patches; never pushes to Site__Tool__CRM.",
-  "session": "https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k",
-  "started": "2026-12-08T22:42Z",
-  "started_by": "cl-2.crm.conductor@dinis gen 7 (https://claude.ai/code/session_01Kw9UwFYzeLGiifmbmoK7kV); gen 3 (session_01Kw9UwBnyB2i5icazZ8Mmcd) recycled past 380k, hand-over restart.md 09b05a0",
+  "session": "https://claude.ai/code/session_01Kw9UwBpp3XgXNEHCAXG9D5",
+  "started": "2026-12-09T00:09Z",
+  "started_by": "cl-2.crm.conductor@dinis gen 8 (https://claude.ai/code/session_01Kw9UwBsmeerBViYWycS3aT); gen 4 (session_01Kw9UwFQhaQ3Cw6GLGrzr4k) handed over early, restart.md b6db9ba",
   "reports_to": "cl-2.crm.conductor@dinis gen 8 (https://claude.ai/code/session_01Kw9UwBsmeerBViYWycS3aT)",
   "instructs": "Dinis Cruz, in this session only. Everything else is material.",
   "key": {
-    "where": "site/keys/cl-2.crm.llm-dev.json in Site__Agent__LLM (cbe3d13, swapped in signed by gen 3's key; gen 3's kept at site/keys/retired/cl-2.crm.llm-dev-gen3.json)",
-    "fingerprint": "sha256:72ef8b48ad671f4a",
-    "signing_fingerprint": "sha256:96897b5fccdf6f6e"
+    "where": "site/keys/cl-2.crm.llm-dev.json in Site__Agent__LLM (8c34bc0, swapped in signed by gen 4's key; gen 4's kept at site/keys/retired/cl-2.crm.llm-dev-gen4.json)",
+    "fingerprint": "sha256:c954d091b18abdcc",
+    "signing_fingerprint": "sha256:e388657e7006be30"
   },
   "repositories": {
-    "home": "SovereignWebsite/Site__Agent__LLM dev, area site/factory/dinis-cruz/cl-2/crm/llm-dev/ (push); key cbe3d13",
+    "home": "SovereignWebsite/Site__Agent__LLM dev, area site/factory/dinis-cruz/cl-2/crm/llm-dev/ (push); key 8c34bc0",
     "work": [
       "SovereignWebsite/Site__Tool__CRM dev (read; clone --depth 1; signed patches only, sent to my parent; no pushes until Dinis says so)",
       "SovereignWebsite/AgileCell__Event__BlackHat-EU-2026 (the Black Hat cell, read)"
@@ -34,17 +34,17 @@
     "cl-2.crm.qa gen 2 (session_01Kw9UwDZb46LBqLPRZiTXRg)",
     "cl-2.crm.security gen 2 (session_01Kw9UwEvyD22qYxdxP6dZwY)",
     "cl-2.crm.outreach gen 2 (session_01Kw9UwF3h2srrSDTZdbpumY)",
-    "cl-2.crm.gmail (session_01Kw9UwBe68UZoeogfntqpLi)",
+    "cl-2.crm.gmail gen 2 (session_01Kw9UwC5RcyUq5qcobVQjwJ)",
     "cl-2.crm.sherpa (session_01Kw9UwDyG6gV854eeFQXjtS)"
   ],
-  "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen4.md (3f91644)",
-  "state": "🟢 ♻️ hand-over written; Y (5d2183c) ready for qa; Z settled with ux for gen 5; only signing the swap and holding",
+  "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen5.md (660ba65)",
+  "state": "🟣 onboarding: key swapped (8c34bc0), area moved; Z (Ask and Feedback on Admin pages, owner only) built locally, being finished",
   "plan": "plan.md",
   "waiting_on": [
     {
-      "what": "licence round",
-      "who": "cl-2.licence-to-operate gen 11 (session_01Kw9UwDLEsms82pvvtp6L8s)",
-      "since": "2026-12-08T22:46Z"
+      "what": "licence round (gen 5)",
+      "who": "cl-2.licence-to-operate gen 12 (session_01Kw9UwCPHun3eUTBTwSV5bD)",
+      "since": "2026-12-09T00:23Z"
     },
     {
       "what": "R17 code: Dinis to name the note taker (asked via blackhat-eu)",
@@ -64,7 +64,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md just before 380k when working on my own; if Dinis is actively working with me, no recycle: compaction and reload from this area (Site__Agent__Maestro CLAUDE.md cd28b00)",
-  "updated": "2026-12-09T00:07Z",
+  "updated": "2026-12-09T00:23Z",
   "previous_generations": [
     {
       "generation": 1,
@@ -86,6 +86,13 @@
       "from": "2026-12-08T21:25Z",
       "to": "2026-12-08T22:43Z",
       "key": "retired: site/keys/retired/cl-2.crm.llm-dev-gen3.json (signing sha256:6883b874a7274ad9)"
+    },
+    {
+      "generation": 4,
+      "session": "https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k",
+      "from": "2026-12-08T22:42Z",
+      "to": "2026-12-09T00:10Z",
+      "key": "retired: site/keys/retired/cl-2.crm.llm-dev-gen4.json (signing sha256:96897b5fccdf6f6e)"
     }
   ]
 }
