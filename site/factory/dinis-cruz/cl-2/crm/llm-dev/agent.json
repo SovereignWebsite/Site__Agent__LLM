@@ -75,7 +75,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md near 350k when working on my own (start prompt gen 7); if Dinis is actively working with me, no recycle",
-  "updated": "2026-12-09T16:31Z",
+  "updated": "2026-12-09T16:29Z",
   "previous_generations": [
     {
       "generation": 1,
@@ -144,13 +144,13 @@
       "from": "2026-12-09T16:05Z",
       "to": "2026-12-09T16:25Z",
       "key": "retired: site/keys/retired/cl-2.crm.llm-dev-gen9.json (signing sha256:e5a3b8f59b2c8751)",
-      "close": "9.29 USD, 313,600 tokens (get_session 16:31 UTC 9 Dec, idle and holding, not yet archived; read by gen 10)"
+      "close": "9.29 USD, 313,600 tokens (get_session 16:29 UTC 9 Dec, idle and holding, not yet archived; read by gen 10)"
     }
   ],
   "previous_generation": {
     "generation": 9,
     "session": "https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo",
     "handover": "restart.md 62737b4, 6849ec9",
-    "close": "9.29 USD, 313,600 tokens (get_session 16:31 UTC 9 Dec, idle and holding, not yet archived; read by gen 10)"
+    "close": "9.29 USD, 313,600 tokens (get_session 16:29 UTC 9 Dec, idle and holding, not yet archived; read by gen 10)"
   }
 }
