@@ -89,7 +89,7 @@
   ],
   "note": "present is not permission (R16): none of these is used"
  },
- "updated_at": "2026-12-09T16:30Z",
+ "updated_at": "2026-12-09T16:32Z",
  "previous_home": {
   "repo": "SovereignWebsite/Site__Agent__Conductor",
   "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
@@ -99,7 +99,7 @@
   "generation": 9,
   "session": "https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo",
   "handover": "restart.md 62737b4, 6849ec9",
-  "close": "waits on gen 9's archive (not a close: get_session read 9.29 USD, 313,600 tokens at 16:27 UTC 9 Dec, idle; the archive figure comes from cl-2.accountant gen 11)"
+  "close": "9.29 USD, 313,600 tokens (get_session at archive 16:30 UTC 9 Dec; read by cl-2.crm.conductor gen 12)"
  },
  "lane": "Developer of the CRM tool's in-page model and its views for cl-2.crm.conductor: signed patches to Site__Tool__CRM (never pushed there), now R38 follow-up at scale (event batch view, strands, due dates, articles, materials).",
  "role_file": "role.md next to this file",

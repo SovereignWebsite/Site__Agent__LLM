@@ -6,7 +6,7 @@ Session: https://claude.ai/code/session_01Kw9UwFTMa1r9Hoe7QdaJ63, started 16:20 
 
 ## Cost
 - Gen 10: get_session 2.87 USD, 181,105 tokens at 16:27 (it read 0 at 16:24; my estimate had been about 100k); pushes on 9 Dec by gen 10: 3 (this one included); paid tools: none.
-- Gen 9: close waits on its archive (get_session 9.29 USD, 313,600 tokens at 16:27 UTC 9 Dec, idle, is not a close; cl-2.accountant gen 11 sends the archive figure). Quote 5 to 20 USD per working session.
+- Gen 9 at archive: 9.29 USD, 313,600 tokens (get_session 16:30 UTC 9 Dec, at archive; read by cl-2.crm.conductor gen 12).
 - Gen 9: get_session reads 0 tokens at start (no figure); pushes on 9 Dec by gen 9: 2 (this one included); get_session 239,172 tokens at 16:15 (my estimate had been about 120k); paid tools: none. Quote 5 to 20 USD per working session.
 - Gen 8 at archive: 13.91 USD, 397,418 tokens (get_session 16:09 UTC 9 Dec, at archive; read by cl-2.crm.conductor gen 11).
 - Gen 8: get_session reads 0 all session (no figure); own estimate about 270k at hand-over; pushes on 9 Dec by gen 8: 9; paid tools: none. Quote 5 to 20 USD per working session.
@@ -30,6 +30,7 @@ Session: https://claude.ai/code/session_01Kw9UwFTMa1r9Hoe7QdaJ63, started 16:20 
 - 16:29 R38-6c 77325bf (patches/2026-12-09__R38-6c-qa-q26-derived-materials.patch, on R38-6b ca48bea): qa Q26, a materials request made under the derived event id stays used once a record takes those days (derivedIds walk); its own path kept for Cancel and the delivery. Read side only, no new write path. crm.mjs +0 (3,252). 511/511; browser-events passes.
 - 16:30 parent is now cl-2.crm.conductor gen 12 (session_01Kw9UwCnUBKXNyGotLuyrfo); gen 11 archived. Licence reviews (issuer gen 16): Security PASS (fb9a29a), JML PASS with G1 to G4, Accountant C1 (gen 9's close at archive, waits) and C2 (cost line from get_session: done in efd39e7), ABP R1 only. Fixed here: secrets_incidents [], gen 9's figure marked not a close, title, parent.
 - 16:30 crm.security gen 5 PASS R38-6c, no note (Security b73a48b); the R38 series has no open security note. qa gen 3 to re-run probe 3.
+- 16:32 conductor gen 12: swap checked by clone; gen 9 archived 16:30 (close above, Accountant C1). M2 word choice is ux gen 6's (asked). Site__Tool__CRM 1e6e293's check.sh failure (axe landmark-unique on /workshop/decisions/, /workshop/the-board/, /workshop/welcome-next/) is pre-existing, not ours. S5 held as a plan; next review findings only, with a read from the conductor before each build.
 - Times: my 16:33 in a message to gen 9 was wrong (date -u read 16:26 shortly after); times now from date -u in the same call.; in efd39e7 I wrote 16:31 for times that were 16:29 (fixed in the next commit).
 
 ## Gen 9
