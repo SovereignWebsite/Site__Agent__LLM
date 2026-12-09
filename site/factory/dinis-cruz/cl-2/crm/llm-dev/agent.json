@@ -38,7 +38,7 @@
     "cl-2.crm.sherpa (session_01Kw9UwDyG6gV854eeFQXjtS)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen4.md (3f91644)",
-  "state": "🟡 🙋 licence waits on Dinis's R1 lane word in this session and infra's root compact hook; stack A to X rebuilt on Site__Tool__CRM d6e0660, 412/412 tests and check.sh pass; holding",
+  "state": "🟢 ⏳ patch Y (Ask and Feedback drawers push the page, Dinis 8 Dec 23:51 UTC) ready on X, 416/416 and check.sh pass; qa asked; licence waits on Dinis's R1 word and infra's hook",
   "plan": "plan.md",
   "waiting_on": [
     {
@@ -64,7 +64,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md just before 380k when working on my own; if Dinis is actively working with me, no recycle: compaction and reload from this area (Site__Agent__Maestro CLAUDE.md cd28b00)",
-  "updated": "2026-12-08T22:50Z",
+  "updated": "2026-12-09T00:02Z",
   "previous_generations": [
     {
       "generation": 1,

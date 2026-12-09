@@ -1,0 +1,462 @@
+From 53e52ee544f05e0f48735cb4c7c8053e81b0f91e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 00:02:36 +0000
+Subject: [PATCH] crm/site: Ask and Feedback in one right-hand drawer slot that
+ pushes the page aside (on X)
+
+Dinis Cruz, 8 Dec 2026 23:51 UTC, "1 push, yes": the drawers push the page on wide screens.
+drawers.mjs: from 641 px the open drawer pushes the page by its width (420 px, half the window
+under 840 px; a width the person set wins), under 641 px a full-width sheet with the page's
+scroll locked; one open at a time; a grip on the left edge (separator, pointer, Left and Right
+20 px, Home and End; 320 px to 60% of the window), the width kept per drawer in this browser;
+Escape closes and focus goes back to the button. Feedback moves from a modal dialog into the
+slot (same form and ids; draft kept); its button gets aria-controls and aria-expanded. panel.mjs
+takes optional onOpen and onClose (the vault app is unchanged). Agreed shape: cl-2.crm.ux gen 3
+(Site__Agent__UX 8ca681d), designer's mock-up (Site__Agent__Design 5896989).
+
+Tests: drawers.test.mjs (4), browser-drawers.cjs (new), browser-feedback.cjs (selectors for the
+drawer). 416 unit tests pass; check.sh passes.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/llm/panel.mjs              |  7 +--
+ crm/site/app.js                | 15 ++++--
+ crm/site/ask.js                |  4 +-
+ crm/site/drawers.mjs           | 86 ++++++++++++++++++++++++++++++++++
+ crm/site/feedback.mjs          |  6 +--
+ crm/site/style.css             | 14 ++++--
+ crm/tests/BROWSER-TESTS.md     |  1 +
+ crm/tests/browser-drawers.cjs  | 65 +++++++++++++++++++++++++
+ crm/tests/browser-feedback.cjs | 12 ++---
+ crm/tests/drawers.test.mjs     | 36 ++++++++++++++
+ 10 files changed, 225 insertions(+), 21 deletions(-)
+ create mode 100644 crm/site/drawers.mjs
+ create mode 100644 crm/tests/browser-drawers.cjs
+ create mode 100644 crm/tests/drawers.test.mjs
+
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index 7507044..fabc49c 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -21,7 +21,7 @@ export function kindsOf(records, max) {
+ //   "Say hello" button, or null, onConfirm: async (proposal) => { done, copy } }. Nothing is sent until the person presses a
+ //   button: the greeting is a button, not automatic (cl-1.crm.vault-app's condition: show what is sent before the first send). When given, a tickbox runs questions through the
+ //   agent: a model with tools on a loop, every step shown as it happens, replayable and exportable (org-task0043, step 4b).
+-export function mountAsk({ llm, provider, getView, noModelHint = '', usage = null, sources = [], getTeam = null, agent = null, speech = globalThis.speechSynthesis, doc = globalThis.document }) {
++export function mountAsk({ llm, provider, getView, noModelHint = '', usage = null, sources = [], getTeam = null, agent = null, speech = globalThis.speechSynthesis, doc = globalThis.document, onOpen = null, onClose = null }) {
+   const { ask, buildContext, ledger, formatCost, narrationText, localVoices } = llm;
+   const gateOf = (view) => (llm.confidentialGate ? llm.confidentialGate(view, provider) : { refuse: null, caution: null });
+   const panel = doc.getElementById('ask'), toggle = doc.getElementById('ask-toggle');
+@@ -104,8 +104,9 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     el('details', { class: 'ask-voice' }, el('summary', {}, 'Reading aloud'), voicePick, voiceNote),
+   );
+ 
+-  function close() { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); doc.body.classList.remove('ask-open'); }
+-  function open() { panel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); doc.body.classList.add('ask-open'); refresh(); q.focus(); loadSources(); }
++  // onOpen and onClose: the page's drawer slot (crm/site/drawers.mjs), when it has one; focus: back to the toggle (Escape).
++  function close({ focus = false } = {}) { if (panel.hidden) return; panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); doc.body.classList.remove('ask-open'); onClose?.(); if (focus) toggle.focus(); }
++  function open() { panel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); doc.body.classList.add('ask-open'); onOpen?.(); refresh(); q.focus(); loadSources(); }
+   toggle.addEventListener('click', () => (panel.hidden ? open() : close()));
+ 
+   async function checkProvider() {
+diff --git a/crm/site/app.js b/crm/site/app.js
+index ab8ff6e..c2e4aa5 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -16,6 +16,7 @@ import * as ME from './me.js';
+ import * as OBS from './observe.js'; // the observability lane (crm.event/1): on in demo, off for real users (see observe.js)
+ import { isZip, unzip, safeName, MAX_FILE } from './unzip.mjs';
+ import { mountAsk } from './ask.js';
++import * as DR from './drawers.mjs'; // Ask and Feedback: one right-hand drawer at a time, pushing the page aside (Dinis, 8 Dec 23:51 UTC)
+ import { pageView, viewMarkdown, VIEW_PAGES, uxFor, UX_DESIGNS, UX_THEMES } from './crm.mjs';
+ import { boardMigration, boardLayout, TASK_STAGES, joinCode, newTaskFiles, editTaskFiles, editInitiativeFiles, editCommentFiles, deleteRecordFiles, restoreRecordFiles, claimCommentFiles, goneRecord } from './crm.mjs';
+ import * as BI from './board-items.mjs'; // board items read the same under both layouts (board/1)
+@@ -2029,7 +2030,9 @@ function agentPageText() {
+ }
+ const ASK = mountAsk({ getView: askView, agent: { getVault: () => V, getNow: () => NOW, getMe: () => me(), getPageText: agentPageText,
+   // The person's own menu (shown and under More): open_page offers only these.
+-  getPages: () => { try { const m = menuNow(); return [...m.items, ...m.more]; } catch { return null; } } } });
++  getPages: () => { try { const m = menuNow(); return [...m.items, ...m.more]; } catch { return null; } } },
++  onOpen: () => DR.drawerOpened('ask', $('#ask'), () => ASK.close({ focus: true })), onClose: () => DR.drawerClosed('ask') });
++DR.installDrawerKeys();
+ 
+ // One draft, read only: who it is to, the subject and the text, and how it would be sent.
+ function draftPage(person) {
+@@ -2177,7 +2180,7 @@ async function fbTransport(setup, message) {
+   if (!res.ok) throw new Error(res.status === 413 ? 'too big for one message. Remove a picture or use a smaller one' : res.status === 507 ? 'the inbox is full until it is read' : `the inbox answered ${res.status}`);
+ }
+ const FB = { pictures: [], opener: null };
+-addHTML($('#ask-toggle'), 'afterend', ' <button type="button" id="fb-open" class="quiet small fb-btn" data-fb-open>Feedback</button>');
++addHTML($('#ask-toggle'), 'afterend', ' <button type="button" id="fb-open" class="quiet small fb-btn" data-fb-open aria-controls="fb-dialog" aria-expanded="false">Feedback</button>');
+ // No floating Feedback button (cl-4.crm.design, 3 Dec 2026): on phones (up to 640 px) Feedback is the Menu's last item.
+ const fbPeopleOnly = () => MODE === 'vault' && ((CRM_MANIFEST?.access ?? 'people') === 'people' || CRM_MANIFEST?.confidential === true);
+ async function fbVersion() { try { const v = (await (await fetch('/version.json', { cache: 'no-store' })).json()).commit; return /^[A-Za-z0-9._-]{1,32}$/.test(v || '') ? v : 'unknown'; } catch { return 'unknown'; } } // the commit, as me.js and observe.js read it
+@@ -2197,7 +2200,11 @@ async function openFeedback(opener) {
+   $('#fb-dialog')?.remove(); FB.pictures = []; FB.opener = opener || document.activeElement;
+   const context = FB_.sentWith({ hash: location.hash, version: 'checking…', width: innerWidth, height: innerHeight, dark: matchMedia('(prefers-color-scheme: dark)').matches || ['night', 'map'].includes(document.documentElement.dataset.theme), profile: profile(), at: new Date().toISOString() });
+   addHTML(document.body, 'beforeend', FB_.dialogHtml({ peopleOnly: fbPeopleOnly(), context, draft: FB_.readDraft(sessionStorage) }));
+-  const dlg = $('#fb-dialog'); dlg.showModal(); $('#fb-text').focus();
++  const dlg = $('#fb-dialog');
++  // In the drawer slot (not modal): closing removes it, keeps the draft for this tab, and gives focus back to the opener.
++  const closeFb = () => { if (!dlg.isConnected) return; DR.drawerClosed('feedback'); $('#fb-open')?.setAttribute('aria-expanded', 'false'); dlg.dispatchEvent(new Event('close')); };
++  dlg.close = closeFb; DR.drawerOpened('feedback', dlg, closeFb); $('#fb-open')?.setAttribute('aria-expanded', 'true'); $('#fb-text').focus();
++  dlg.addEventListener('submit', (e) => e.preventDefault());
+   fbVersion().then((v) => { context.version = v; const w = $('#fb-with'); if (w) w.textContent = FB_.sentWithLine(context); });
+   const setupP = fbSetup(); setupP.then((s) => { const t = $('#fb-to'); if (t && s) t.textContent = FB_.recipientsLine(s.recipients); });
+   dlg.addEventListener('close', () => { dlg.remove(); FB.pictures = []; const o = FB.opener, seen = (el) => !!el?.getClientRects?.().length; (seen(o) ? o : [$('#menu-toggle')].find(seen))?.focus?.(); }); // from the drawer, which closes: back to the menu button
+@@ -2226,7 +2233,7 @@ async function openFeedback(opener) {
+     } catch (e) { ev.target.disabled = false; fbLive(`Not sent: ${e.message}. Everything is kept; press Send to try again.`); }
+   });
+ }
+-document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-fb-open]'); if (b) { document.body.classList.remove('menu-open'); openFeedback(b); } });
++document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-fb-open]'); if (!b) return; document.body.classList.remove('menu-open'); if (DR.openName() === 'feedback') $('#fb-dialog')?.close(); else openFeedback(b); }); // pressing Feedback again closes it
+ // More, as a dropdown (org-task0087): the button opens and closes its panel; Esc, a click outside and choosing an item
+ // close it, and focus goes back to the button (except when an item was chosen: the page then takes focus).
+ function moreOpen(open, { focus = false } = {}) {
+diff --git a/crm/site/ask.js b/crm/site/ask.js
+index 42b4a0b..6d86ec7 100644
+--- a/crm/site/ask.js
++++ b/crm/site/ask.js
+@@ -100,9 +100,9 @@ export async function fetchData(def, fetchFn = globalThis.fetch) {
+ export const fetchTeam = (url = LLM.TEAM_URL, fetchFn = globalThis.fetch) => fetchData({ ...LLM.dataSource('team'), url }, fetchFn);
+ 
+ // agent: { getVault, getNow, getMe, getPageText } to offer the browser agent (siteAgent above), or null.
+-export function mountAsk({ getView, provider = LLM.chromeLocal(), speech, sources = LLM.DATA_SOURCES.map((def) => ({ def, load: () => fetchData(def) })), agent = null }) {
++export function mountAsk({ getView, provider = LLM.chromeLocal(), speech, sources = LLM.DATA_SOURCES.map((def) => ({ def, load: () => fetchData(def) })), agent = null, onOpen = null, onClose = null }) {
+   return mountPanel({
+-    llm: LLM, provider, getView, speech, sources,
++    llm: LLM, provider, getView, speech, sources, onOpen, onClose,
+     agent: agent ? siteAgent({ provider, getView, ...agent }) : null,
+     noModelHint: 'On this site, the only model is one built into the browser, on this device (Chrome\'s built-in model). Models through OpenRouter are in the CRM vault app, opened in SG/Vault. Questions about the team, the decisions and the repositories can still be answered by a search of the site\'s public data.',
+   });
+diff --git a/crm/site/drawers.mjs b/crm/site/drawers.mjs
+new file mode 100644
+index 0000000..0c7fe7a
+--- /dev/null
++++ b/crm/site/drawers.mjs
+@@ -0,0 +1,86 @@
++// Ask and Feedback as right-hand drawers, one open at a time, pushing the page aside (Dinis Cruz, 8 Dec 2026
++// 23:51 UTC, "1 push, yes": the drawers push the page on wide screens). Agreed with cl-2.crm.ux gen 3 (Site__Agent__UX
++// 8ca681d) and the designer's mock-up (Site__Agent__Design 5896989): from 641 px a drawer pushes the page aside (420 px,
++// half the window under 840 px; a width the person dragged wins), under 641 px a full-width sheet with the page's
++// scroll locked; a grip on the left edge (pointer, and keys: Left and Right 20 px, Home and End), between 320 px and 60%
++// of the window, the width kept per drawer in this browser only; Escape closes, focus returns to the control that
++// opened it. No HTML is written here: elements are made with createElement (Trusted Types).
++
++export const MIN = 320, STEP = 20, PHONE = 640, DEFAULT = 420;
++export const maxWidth = (vw) => Math.max(MIN, Math.floor(vw * 0.6));
++export const clamp = (w, vw) => Math.min(maxWidth(vw), Math.max(MIN, Math.round(Number(w) || 0)));
++export const isSheet = (vw) => vw <= PHONE;
++// The width a drawer opens at: the dragged one if kept, else 420 px (half the window under 840 px), within the limits.
++export function widthFor(vw, saved = null) {
++  if (isSheet(vw)) return vw;
++  const n = Number(saved);
++  return clamp(Number.isFinite(n) && n > 0 ? n : (vw < 840 ? Math.floor(vw / 2) : DEFAULT), vw);
++}
++// One key press on the grip: the new width, or null for a key the grip does not use. The grip sits on the drawer's
++// left edge, so Left widens and Right narrows.
++export function keyWidth(key, w, vw) {
++  if (key === 'ArrowLeft') return clamp(w + STEP, vw);
++  if (key === 'ArrowRight') return clamp(w - STEP, vw);
++  if (key === 'Home') return MIN;
++  if (key === 'End') return maxWidth(vw);
++  return null;
++}
++const storeKey = (name) => `crm.drawer.${name}.width`;
++export function savedWidth(store, name) { try { return Number(store?.getItem(storeKey(name))) || null; } catch { return null; } }
++export function keepWidth(store, name, w) { try { store?.setItem(storeKey(name), String(w)); } catch { /* private window: the width is not kept */ } }
++
++// The open drawer, if any: { name, el, close }. Opening one closes the other (its draft is kept by its owner).
++let current = null;
++export const openName = () => current?.name || null;
++
++// Lays out an open drawer: its width, and the page pushed aside by it (or locked behind a sheet on phones).
++function apply(doc, el, w, vw) {
++  const sheet = isSheet(vw);
++  el.style.width = sheet ? '' : `${w}px`;
++  doc.body.style.setProperty('--drawer-w', sheet ? '0px' : `${w}px`);
++  doc.body.classList.add('drawer-open'); doc.body.classList.toggle('drawer-sheet', sheet);
++  const grip = el.querySelector(':scope > .drawer-grip');
++  if (grip) { grip.setAttribute('aria-valuenow', String(w)); grip.setAttribute('aria-valuemax', String(maxWidth(vw))); }
++}
++
++// Called by a drawer's owner when it opens: closes the other, adds the grip once, sets the width and the push.
++// close: the owner's own close (which must call drawerClosed). Returns the width used.
++export function drawerOpened(name, el, close, { doc = globalThis.document, win = globalThis, store = globalThis.localStorage } = {}) {
++  if (current && current.name !== name) { const c = current; current = null; c.close(); }
++  current = { name, el, close };
++  el.classList.add('drawer');
++  let grip = el.querySelector(':scope > .drawer-grip');
++  if (!grip) {
++    grip = doc.createElement('div');
++    grip.className = 'drawer-grip'; grip.tabIndex = 0;
++    for (const [k, v] of Object.entries({ role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Drawer width', 'aria-valuemin': String(MIN) })) grip.setAttribute(k, v);
++    grip.addEventListener('keydown', (e) => {
++      const vw = win.innerWidth, w = keyWidth(e.key, widthFor(vw, savedWidth(store, name)), vw); if (w === null) return;
++      e.preventDefault(); keepWidth(store, name, w); apply(doc, el, w, vw);
++    });
++    grip.addEventListener('pointerdown', (e) => {
++      e.preventDefault(); grip.setPointerCapture?.(e.pointerId);
++      const move = (m) => { const vw = win.innerWidth, w = clamp(vw - m.clientX, vw); keepWidth(store, name, w); apply(doc, el, w, vw); };
++      const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); };
++      grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
++    });
++    el.prepend(grip);
++  }
++  const vw = win.innerWidth, w = widthFor(vw, savedWidth(store, name));
++  apply(doc, el, w, vw);
++  return w;
++}
++// Called by a drawer's owner when it closes: the page takes the full width back.
++export function drawerClosed(name, { doc = globalThis.document } = {}) {
++  if (current?.name !== name) return;
++  current = null;
++  doc.body.classList.remove('drawer-open', 'drawer-sheet'); doc.body.style.removeProperty('--drawer-w');
++}
++// Escape closes the open drawer; a resize lays it out again. Installed once by the page.
++export function installDrawerKeys({ doc = globalThis.document, win = globalThis, store = globalThis.localStorage } = {}) {
++  doc.addEventListener('keydown', (e) => {
++    if (e.key !== 'Escape' || !current || e.defaultPrevented || doc.querySelector('.nav-more-btn[aria-expanded="true"]')) return;
++    e.preventDefault(); current.close();
++  });
++  win.addEventListener('resize', () => { if (current) { const vw = win.innerWidth; apply(doc, current.el, widthFor(vw, savedWidth(store, current.name)), vw); } });
++}
+diff --git a/crm/site/feedback.mjs b/crm/site/feedback.mjs
+index 7274652..12a61ed 100644
+--- a/crm/site/feedback.mjs
++++ b/crm/site/feedback.mjs
+@@ -33,8 +33,8 @@ export function sentWith({ hash, version = 'unknown', width = 0, height = 0, dar
+ export const sentWithLine = (c) => `Page ${c.route} · version ${c.version} · screen ${c.screen} · ${c.theme} · ${c.profile || 'visitor'} · ${c.at.replace('T', ' ').slice(0, 16)} UTC`;
+ 
+ export function dialogHtml({ peopleOnly = false, context, draft = '' }) {
+-  return `<dialog id="fb-dialog" class="fb-dialog" aria-labelledby="fb-h">
+-  <form method="dialog" id="fb-form" class="open" autocomplete="off">
++  return `<aside id="fb-dialog" class="fb-dialog" aria-labelledby="fb-h">
++  <form id="fb-form" class="open" autocomplete="off">
+     <h2 id="fb-h">Send feedback</h2>
+     <label for="fb-text">What happened, or what would help?</label>
+     <textarea id="fb-text" rows="5" required autofocus>${esc(draft)}</textarea>
+@@ -50,7 +50,7 @@ export function dialogHtml({ peopleOnly = false, context, draft = '' }) {
+     <p class="small muted fb-with"><b>Sent with it:</b> <span id="fb-with">${esc(sentWithLine(context))}</span></p>
+     <p id="fb-live" class="small" role="status" aria-live="polite"></p>
+     <p class="fb-acts"><button type="button" id="fb-send">Send</button> <button type="button" class="quiet" id="fb-cancel">Cancel</button></p>
+-  </form></dialog>`;
++  </form></aside>`;
+ }
+ export function thumbHtml(p, i) {
+   const alt = p.alt || `Screenshot ${i + 1}`;
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 4b1354d..2ce97ef 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -454,7 +454,16 @@ h2.d-details { margin-top: 28px; color: var(--muted); }
+ .d-opt, .d-opt .d-label, .d-opt .d-then { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+ /* The Ask panel (site/ask.js, cl-1.crm.llm): beside the page on wide screens, under the bar on a phone. */
+ .ask { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); overflow-y: auto; background: var(--bg); border-left: 1px solid var(--line); padding: 12px 16px 24px; box-sizing: border-box; z-index: 20; box-shadow: -4px 0 16px rgba(0,0,0,.08); }
+-@media (min-width: 1100px) { body.ask-open main, body.ask-open .bar, body.ask-open .foot, body.ask-open .banner, body.ask-open .vaulthead, body.ask-open .trail { margin-right: 420px; } }
++/* One drawer slot on the right for Ask and Feedback (drawers.mjs; Dinis, 8 Dec 23:51 UTC: "push"). From 641 px the open
++   drawer pushes the page aside by its width (--drawer-w, set by drawers.mjs); up to 640 px it is a full-width sheet and
++   the page behind it does not scroll. The grip on its left edge sets the width (pointer or keys). */
++.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: var(--drawer-w, 420px); max-width: 100vw; overflow-y: auto; background: var(--bg); color: var(--fg); border-left: 1px solid var(--line); padding: 12px 16px 24px 20px; box-sizing: border-box; z-index: 20; box-shadow: -4px 0 16px rgba(0,0,0,.08); }
++.drawer-grip { position: absolute; top: 0; bottom: 0; left: 0; width: 10px; cursor: ew-resize; touch-action: none; }
++.drawer-grip::after { content: ""; position: absolute; top: 50%; left: 3px; width: 4px; height: 48px; margin-top: -24px; border-radius: 2px; background: var(--line); }
++.drawer-grip:hover::after, .drawer-grip:focus-visible::after { background: var(--accent); }
++.drawer-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
++@media (min-width: 641px) { body.drawer-open main, body.drawer-open .bar, body.drawer-open .foot, body.drawer-open .banner, body.drawer-open .vaulthead, body.drawer-open .trail { margin-right: var(--drawer-w, 420px); } }
++@media (max-width: 640px) { .drawer { width: 100vw !important; border-left: 0; padding-left: 16px; } .drawer-grip { display: none; } body.drawer-sheet { overflow: hidden; } }
+ .ask-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+ .ask-head h2 { margin: 4px 0; font-size: 18px; }
+ .ask-who { background: var(--chip); padding: 6px 8px; border-radius: 6px; }
+@@ -672,8 +681,7 @@ code.not-here { overflow-wrap: anywhere; }
+   .fb-btn { display: none; }
+   body.menu-open .bar nav .fb-nav { display: block; text-align: left; margin-top: 6px; }
+ }
+-.fb-dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 16px; background: var(--bg); color: var(--fg); }
+-.fb-dialog::backdrop { background: rgba(0, 0, 0, .45); }
++.fb-dialog h2 { margin-top: 4px; } /* in the drawer slot, styled by .drawer */
+ .fb-dialog textarea { width: 100%; }
+ .fb-dialog .fb-note { font-size: 15px; }
+ .fb-zone { border: 2px dashed var(--line); border-radius: 8px; padding: 10px 12px; }
+diff --git a/crm/tests/BROWSER-TESTS.md b/crm/tests/BROWSER-TESTS.md
+index a4d8399..ced25e5 100644
+--- a/crm/tests/BROWSER-TESTS.md
++++ b/crm/tests/BROWSER-TESTS.md
+@@ -83,3 +83,4 @@ CI installs Playwright 1.49.1 (`.github/workflows/crm-tests.yml`). That version
+ - Wait with a locator instead, which Playwright matches without `eval`: `await page.locator('#ask-status').filter({ hasText: /Ready/ }).first().waitFor({ state: 'attached' })`. Use `state: 'attached'` where the old wait only read text (a hidden element still counts), and `.nth(n)` plus a count check for "n of these".
+ - To check a test against CI's version: `npm install --no-save playwright@1.49.1` in a scratch folder and run with `NODE_PATH` pointing at it (and `PLAYWRIGHT_BROWSERS_PATH` at a folder where `chromium-1148` and `chromium_headless_shell-1148` point to an installed Chromium).
+ | two-writers | `node crm/tests/browser-two-writers.cjs` (R17 S4 and R32: a second writer on the same made-up vault changes the task the page is editing: the write stops, says so once, nothing lost; made again it is written; a change to another file does not stop it). By cl-2.crm.qa (Site__Agent__QA 633e7af), wording updated to patch O by cl-2.crm.llm-dev |
++| drawers | `node crm/tests/browser-drawers.cjs` (patch Y; Dinis, 8 Dec 23:51 UTC "push": Ask and Feedback in one right-hand drawer slot pushing the page aside at 900 and 1440, one at a time, grip keys and limits, width kept, Escape and focus, draft kept; a full-width sheet at 390) |
+diff --git a/crm/tests/browser-drawers.cjs b/crm/tests/browser-drawers.cjs
+new file mode 100644
+index 0000000..628f83d
+--- /dev/null
++++ b/crm/tests/browser-drawers.cjs
+@@ -0,0 +1,65 @@
++// Ask and Feedback as one right-hand drawer slot (patch Y; Dinis Cruz, 8 Dec 2026 23:51 UTC, "push"): from 641 px the open
++// drawer pushes the page aside by its width; one open at a time; the grip sets the width by keys (and is a separator);
++// the width is kept per drawer in this browser; Escape closes and focus goes back to the button; on a phone a
++// full-width sheet with the page's scroll locked.
++//   node crm/tests/browser-drawers.cjs   (built site at http://localhost:8765, or CRM_BASE)
++const { chromium } = require('playwright');
++const { go, settle } = require('./lib/go.cjs');
++const BASE = process.env.CRM_BASE || 'http://localhost:8765/';
++const errors = [];
++const check = (ok, what) => { if (!ok) errors.push(what); };
++
++(async () => {
++  const b = await chromium.launch();
++  for (const width of [900, 1440]) {
++    const ctx = await b.newContext({ viewport: { width, height: 900 } });
++    await ctx.route(/sgraph\.ai/, (r) => r.abort());
++    const p = await ctx.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => errors.push(`${width}: page error ${e.message}`));
++    await go(p, BASE + '#/today'); await settle(p, 'header.bar nav a[href="#/me"]');
++    // How far the page is pushed: the open drawer's width, once the page's main column ends left of the drawer (0 when closed).
++    const pushed = () => p.evaluate(() => { const d = [...document.querySelectorAll('.drawer')].find((x) => x.isConnected && !x.hidden); if (!d || !document.body.classList.contains('drawer-open')) return 0;
++      const w = Math.round(d.getBoundingClientRect().width), right = document.querySelector('main').getBoundingClientRect().right; return right <= innerWidth - w + 0.5 ? w : -w; });
++    const wide = width >= 840 ? 420 : Math.floor(width / 2);
++    // Ask opens and pushes the page by its width.
++    await p.click('#ask-toggle'); await p.locator('#ask:not([hidden])').waitFor();
++    check(await pushed() === wide && await p.$eval('#ask', (a) => Math.round(a.getBoundingClientRect().width)) === wide, `${width}: Ask did not push the page by ${wide} px (main ${await pushed()})`);
++    check(await p.getAttribute('#ask-toggle', 'aria-expanded') === 'true', `${width}: Ask's button not expanded`);
++    // The grip: a separator; Left widens by 20, Home is the least, End the most (60% of the window).
++    const grip = '#ask > .drawer-grip';
++    check(await p.getAttribute(grip, 'role') === 'separator' && await p.getAttribute(grip, 'aria-orientation') === 'vertical', `${width}: the grip is not a vertical separator`);
++    await p.focus(grip); await p.keyboard.press('ArrowLeft');
++    check(await pushed() === wide + 20 && await p.getAttribute(grip, 'aria-valuenow') === String(wide + 20), `${width}: Left did not widen by 20 px`);
++    await p.keyboard.press('Home'); check(await pushed() === 320, `${width}: Home is not 320 px`);
++    await p.keyboard.press('End'); check(await pushed() === Math.floor(width * 0.6), `${width}: End is not 60% of the window`);
++    await p.keyboard.press('Home');
++    // Feedback opens in the same slot: Ask closes, the page is pushed by Feedback's own width.
++    await p.click('#fb-open'); await p.locator('#fb-dialog.drawer').waitFor();
++    check(await p.isHidden('#ask') && await p.getAttribute('#ask-toggle', 'aria-expanded') === 'false', `${width}: Ask stayed open beside Feedback`);
++    check(await p.getAttribute('#fb-open', 'aria-expanded') === 'true' && await pushed() === wide, `${width}: Feedback did not push the page by its own width`);
++    check(await p.evaluate(() => document.activeElement?.id) === 'fb-text', `${width}: focus not in Feedback's words`);
++    await p.fill('#fb-text', 'a draft');
++    // Escape closes; the page takes its width back; focus goes back to the button; the draft is kept.
++    await p.keyboard.press('Escape'); await p.locator('#fb-dialog').waitFor({ state: 'detached' });
++    check(await pushed() === 0 && await p.evaluate(() => document.activeElement?.id) === 'fb-open', `${width}: after Escape the page is still pushed or focus is not on Feedback`);
++    // Ask again: the width dragged (here by keys) is kept, also after a reload.
++    await p.reload(); await settle(p, 'header.bar nav a[href="#/me"]');
++    await p.click('#ask-toggle'); await p.locator('#ask:not([hidden])').waitFor();
++    check(await pushed() === 320, `${width}: Ask's width was not kept (${await pushed()})`);
++    await p.keyboard.press('Escape');
++    check(await p.isHidden('#ask') && await pushed() === 0 && await p.evaluate(() => document.activeElement?.id) === 'ask-toggle', `${width}: Escape did not close Ask and give focus back`);
++    await p.click('#fb-open'); await p.locator('#fb-dialog.drawer').waitFor();
++    check(await p.inputValue('#fb-text') === 'a draft', `${width}: Feedback's draft was lost`);
++    await ctx.close();
++  }
++  // Phone: a full-width sheet, no grip, the page's scroll locked behind it.
++  const ctx = await b.newContext({ viewport: { width: 390, height: 800 } });
++  await ctx.route(/sgraph\.ai/, (r) => r.abort());
++  const p = await ctx.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => errors.push(`390: page error ${e.message}`));
++  await go(p, BASE + '#/today'); await settle(p, 'header.bar nav a[href="#/me"]');
++  await p.click('#ask-toggle'); await p.locator('#ask:not([hidden])').waitFor();
++  check(await p.$eval('#ask', (a) => Math.round(a.getBoundingClientRect().width)) === 390 && await p.isHidden('#ask > .drawer-grip'), '390: Ask is not a full-width sheet without a grip');
++  check(await p.$eval('body', (x) => getComputedStyle(x).overflow) === 'hidden' && await p.$eval('body', (x) => x.classList.contains('drawer-sheet')), '390: the page behind the sheet scrolls or is pushed');
++  await ctx.close(); await b.close();
++  if (errors.length) { console.error('FAIL: browser-drawers\n- ' + errors.join('\n- ')); process.exit(1); }
++  console.log('PASS: browser-drawers (push by width at 900 and 1440, one at a time, grip keys and limits, width kept, Escape and focus, draft kept; phone sheet)');
++})().catch((e) => { console.error(e); process.exit(1); });
+diff --git a/crm/tests/browser-feedback.cjs b/crm/tests/browser-feedback.cjs
+index d27f896..0974570 100644
+--- a/crm/tests/browser-feedback.cjs
++++ b/crm/tests/browser-feedback.cjs
+@@ -36,7 +36,7 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
+       check(await p.isVisible('#fb-open') && !(await p.$('.fb-fab')), `${width}: the header Feedback button is not shown, or a floating one is`);
+       await p.click('#fb-open'); opener = '#fb-open';
+     }
+-    await p.locator('#fb-dialog[open]').waitFor();
++    await p.locator('#fb-dialog.drawer').waitFor();
+     check(await text('#fb-h') === 'Send feedback' && await p.evaluate(() => document.activeElement?.id) === 'fb-text', `${width}: no heading, or focus not in the words`);
+     const order = await p.evaluate(() => { const n = document.querySelector('.fb-note'), z = document.querySelector('#fb-zone'); return !!(n.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); });
+     check(order && (await text('.fb-note')).startsWith("Please don't share data in screenshots: no contacts, emails or other private details."), `${width}: the note is not above the screenshot area`);
+@@ -58,7 +58,7 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
+     await p.keyboard.press('Escape'); await p.locator('#fb-dialog').waitFor({ state: 'detached' });
+     check(await p.evaluate((sel) => document.activeElement === document.querySelector(sel), opener), `${width}: focus did not go back to the Feedback button`);
+     if (width < 641) { await p.click('#menu-toggle'); await p.click('header.bar nav .fb-nav'); } else await p.click('#fb-open');
+-    await p.locator('#fb-dialog[open]').waitFor();
++    await p.locator('#fb-dialog.drawer').waitFor();
+     check(await p.$eval('#fb-text', (t) => t.value) === 'The board is slow on my phone (made up).', `${width}: the draft was not kept`);
+     await p.click('#fb-cancel'); await p.locator('#fb-dialog').waitFor({ state: 'detached' });
+     await ctx.close();
+@@ -74,7 +74,7 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
+     const text = async (sel) => ((await p.textContent(sel).catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+     const recipients = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '_build', 'site', 'feedback', 'recipients.json'), 'utf8')).recipients;
+     await go(p, BASE + '#/today'); await settle(p, 'header.bar nav a[href="#/me"]');
+-    await p.click('#fb-open'); await p.locator('#fb-dialog[open]').waitFor();
++    await p.click('#fb-open'); await p.locator('#fb-dialog.drawer').waitFor();
+     await p.locator('#fb-to', { hasText: 'Goes to:' }).waitFor();
+     check(await text('#fb-to') === 'Goes to: Dinis Cruz, cl-1.conductor.crm, cl-1.crm.pm.', `send: who it goes to "${await text('#fb-to')}"`);
+     await p.fill('#fb-text', 'Made-up feedback, no key yet.'); await p.click('#fb-send');
+@@ -85,7 +85,7 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
+     await go(p, BASE + '#/today'); await settle(p, 'header.bar nav a[href="#/me"]');
+     // The inbox refuses once: everything is kept and it says why.
+     status = 500;
+-    await p.click('#fb-open'); await p.locator('#fb-dialog[open]').waitFor();
++    await p.click('#fb-open'); await p.locator('#fb-dialog.drawer').waitFor();
+     await p.fill('#fb-text', 'The board is slow on my phone (made up).');
+     await p.setInputFiles('#fb-file', path.join(tmp, 'big-1440.png')); await p.locator('#fb-thumbs img').waitFor();
+     await p.click('#fb-send'); await p.locator('#fb-live', { hasText: 'Not sent' }).waitFor();
+@@ -97,7 +97,7 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
+     const env = posted ? JSON.parse(Buffer.from(posted.body.payload, 'base64').toString()) : {};
+     check(env.v === 3 && env.to?.map((x) => x.fp).join(',') === recipients.map((r) => r.enc_fp).join(',') && !JSON.stringify(env).includes('slow on my phone'), `send: not a v3 envelope to every recipient (${JSON.stringify(env.to?.map((x) => x.fp))})`);
+     await p.click('#fb-close'); await p.locator('#fb-dialog').waitFor({ state: 'detached' });
+-    await p.click('#fb-open'); await p.locator('#fb-dialog[open]').waitFor();
++    await p.click('#fb-open'); await p.locator('#fb-dialog.drawer').waitFor();
+     check(await p.$eval('#fb-text', (t) => t.value) === '', 'send: the draft was not cleared');
+     await p.click('#fb-cancel');
+     await go(p, BASE + '#/me'); await settle(p, '.your-feedback');
+@@ -105,5 +105,5 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
+     await ctx.close(); }
+   await b.close(); fs.rmSync(tmp, { recursive: true, force: true });
+   if (errors.length) { console.log('FAIL\n' + errors.join('\n')); process.exit(1); }
+-  console.log('PASS: browser-feedback (button, dialog, note, shrink, count, remove, no words, Esc and focus, draft at 390 and 1440; sending: no key, refused, sealed v3 to every recipient, Your feedback)');
++  console.log('PASS: browser-feedback (button, drawer, note, shrink, count, remove, no words, Esc and focus, draft at 390 and 1440; sending: no key, refused, sealed v3 to every recipient, Your feedback)');
+ })().catch((e) => { console.error(e); process.exit(2); });
+diff --git a/crm/tests/drawers.test.mjs b/crm/tests/drawers.test.mjs
+new file mode 100644
+index 0000000..4c3bb34
+--- /dev/null
++++ b/crm/tests/drawers.test.mjs
+@@ -0,0 +1,36 @@
++// The drawer slot's width rules (crm/site/drawers.mjs; patch Y, Dinis Cruz 8 Dec 2026 23:51 UTC "push").
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import * as DR from '../site/drawers.mjs';
++
++test('drawers: opens at 420 px, half the window under 840 px, full width on a phone', () => {
++  assert.equal(DR.widthFor(1440), 420);
++  assert.equal(DR.widthFor(900), 420);
++  assert.equal(DR.widthFor(800), 400);
++  assert.equal(DR.widthFor(700), 350);
++  assert.equal(DR.widthFor(641), 320); // never under 320
++  assert.equal(DR.widthFor(640), 640); // a sheet
++  assert.equal(DR.widthFor(390, 500), 390); // a kept width does not apply to the sheet
++});
++test('drawers: a kept width wins, held between 320 px and 60% of the window', () => {
++  assert.equal(DR.widthFor(1440, 700), 700);
++  assert.equal(DR.widthFor(1440, 2000), 864);
++  assert.equal(DR.widthFor(1440, 100), 320);
++  assert.equal(DR.widthFor(1440, 'junk'), 420);
++});
++test('drawers: grip keys: Left widens, Right narrows by 20 px; Home and End are the limits; other keys do nothing', () => {
++  assert.equal(DR.keyWidth('ArrowLeft', 420, 1440), 440);
++  assert.equal(DR.keyWidth('ArrowRight', 420, 1440), 400);
++  assert.equal(DR.keyWidth('ArrowRight', 330, 1440), 320);
++  assert.equal(DR.keyWidth('ArrowLeft', 860, 1440), 864);
++  assert.equal(DR.keyWidth('Home', 500, 1440), 320);
++  assert.equal(DR.keyWidth('End', 500, 1440), 864);
++  assert.equal(DR.keyWidth('a', 500, 1440), null);
++});
++test('drawers: the width is kept per drawer; a store that throws keeps nothing and breaks nothing', () => {
++  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
++  DR.keepWidth(store, 'ask', 500); DR.keepWidth(store, 'feedback', 360);
++  assert.equal(DR.savedWidth(store, 'ask'), 500); assert.equal(DR.savedWidth(store, 'feedback'), 360);
++  const bad = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
++  assert.doesNotThrow(() => DR.keepWidth(bad, 'ask', 500)); assert.equal(DR.savedWidth(bad, 'ask'), null);
++});
+-- 
+2.43.0
+

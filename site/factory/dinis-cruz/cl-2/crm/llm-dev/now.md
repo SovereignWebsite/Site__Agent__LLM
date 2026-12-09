@@ -1,6 +1,6 @@
-# now: cl-2.crm.llm-dev@dinis gen 4 🧠 (updated 22:50 UTC 8 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 4 🧠 (updated 00:02 UTC 9 Dec 2026, date -u)
 
-Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 4): licence waits on Dinis's lane word (R1) here and infra's hook; stack A to X green
+Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 4): patch Y (drawers push) ready; qa asked
 
 Session: https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k, started 22:42 UTC by cl-2.crm.conductor gen 7 (start prompt Site__Agent__Conductor 3f91644, cl-2.crm.llm-dev.gen4.md). Gen 3 (session_01Kw9UwBnyB2i5icazZ8Mmcd) recycled past 380k; its hand-over is restart.md (09b05a0).
 
@@ -9,6 +9,7 @@ Session: https://claude.ai/code/session_01Kw9UwFQhaQ3Cw6GLGrzr4k, started 22:42 
 - Gen 3 at archive (cl-2.accountant gen 6's get_session read, 22:48 UTC): 27.24 USD, 548,787 tokens, past both the 380k mark and the quote.
 
 ## Gen 4
+- 00:02 (9 Dec) patch Y (patches/2026-12-08__Y-drawers-push.patch, my signed commit 53e52ee on X): Dinis's answer, relayed by the parent (his words in blackhat-eu gen 3's session, 23:51:15 UTC 8 Dec, event be805884): "1 push, yes; 2 myself; 3 yes; 4 yes". A to X had Ask as a fixed panel pushing only from 1100 px and Feedback as a modal dialog, so Y: one drawer slot (crm/site/drawers.mjs) pushing the page from 641 px, a sheet up to 640 px, one at a time, grip by pointer and keys, width kept, Escape and focus back; Feedback moved into the slot. 416 unit tests pass; browser-drawers (new) and 8 related browser tests pass; browser-ask, ask-agent and design-fixes fail the same without Y; check.sh passes. Admin pages (owner only, which Dinis allowed) not in Y: a later patch once the parent says. Sent to the parent; qa gen 2 asked to run it. Nothing pushed to Site__Tool__CRM.
 - 22:50 Accountant gen 6: PASS on C1 and C2 (Site__Agent__Accountant 2e6758d). Reviews now: Security PASS, Accountant PASS, ABP and JML conditions only on R1 and the hook.
 - 22:50 parent: root hook routed to b.maestro gen 13 for infra on Dinis's word. All four reviews in and answered; licence waits only on Dinis's R1 word here and that hook. Holding (🟡 🙋).
 - 22:49 licence reviews in: Security gen 8 PASS (Site__Agent__Security 44de6ac); ABP gen 5 conditions R1 and the root compact hook (Site__Agent__ABP 3641aa2); JML gen 8 conditions J1, the root compact hook (Site__Agent__JML 43dbb28), and G2 (pushes count in the cost line: done here). Accountant gen 6 conditions C1 (cost line in standard form) and C2 (gen 3's close), Site__Agent__Accountant 434adcf: both met in the Cost section. Open only on others: Dinis's R1 word in this session; the hook via my parent, b.maestro and infra.
