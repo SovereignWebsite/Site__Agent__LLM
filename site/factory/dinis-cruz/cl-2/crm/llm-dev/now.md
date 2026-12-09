@@ -25,6 +25,10 @@ Session: https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo, started 16:05 
 - 16:08 area moved (074e761); reported to the parent; licence round asked of the issuer gen 16.
 - 16:14 R38-6 bed65ad (patches/2026-12-09__R38-6-materials-requests.patch, on R38-5): materials requests on crm.security gen 4's rules (request file, fixed spend line, delivery sidecar checked hard, Cancel own open only, Ask a count only), qa Q23, ux gen 5's two R38-5 additions. crm.mjs +0 (3,252). 508/508; browser-events (+materials), routes, ux, firstvisit, drawers, outbox, drafts pass; Site__Tool__CRM check.sh passes. Sent to the parent and qa gen 3; crm.security gen 4 and ux gen 5 are inactive (messages refused): successors asked of the parent (16:18). qa told Q23 fixed and Q24 met by R38-4d.
 
+- Licence round gen 9 (issuer gen 16): Security PASS (ce0b82b), JML J1 and Accountant C1 fixed in e7f62c4, ABP R1 only (Dinis's yes in this session, or item 10 of b.maestro's showing, Site__Agent__ABP 9ccbfd0). Root compact hook present (80f1f01).
+- Site__Tool__CRM dev moved to 1e6e293 (a key file, .github/ci): the whole stack applies unchanged; 508/508.
+- R38-6a befe09f (patches/2026-12-09__R38-6a-qa-q25-derived-first-sent.patch, on R38-6): qa Q25, a first follow-up sent from a derived event still counts once a record takes those days. crm.mjs +0 (3,252). 509/509; browser-events passes. R38-6 to crm.security gen 5 (session_01Kw9UwEXqR8pLxy5BhcNY7H).
+
 
 ## Gen 8
 - 15:29 key sent to gen 7; gen 7 committed it in 6b4e7fd, signed by its key; checked by clone (signature good against site/keys/retired/cl-2.crm.llm-dev-gen7.json; key file identical to mine). Area moved to gen 8 in this commit.
