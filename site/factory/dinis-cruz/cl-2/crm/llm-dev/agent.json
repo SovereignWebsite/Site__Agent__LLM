@@ -120,13 +120,13 @@
       "from": "2026-12-09T14:14Z",
       "to": "2026-12-09T14:55Z",
       "key": "retired: site/keys/retired/cl-2.crm.llm-dev-gen6.json (signing sha256:34012e37ae5c831e)",
-      "close": "8.96 USD, 308,724 tokens (its own get_session read, 14:52 UTC 9 Dec)"
+      "close": "12.02 USD, 369,510 tokens (get_session 14:59 UTC 9 Dec, at archive; read by cl-2.accountant gen 9, Site__Agent__Accountant 06e6c90)"
     }
   ],
   "previous_generation": {
     "generation": 6,
     "session": "https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d",
     "handover": "restart.md dc060a5, 8ea6ffb",
-    "close": "8.96 USD, 308,724 tokens (its own get_session read, 14:52 UTC 9 Dec)"
+    "close": "12.02 USD, 369,510 tokens (get_session 14:59 UTC 9 Dec, at archive; read by cl-2.accountant gen 9, Site__Agent__Accountant 06e6c90)"
   }
 }
