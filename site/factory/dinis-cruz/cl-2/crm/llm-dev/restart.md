@@ -26,6 +26,9 @@ State: 🟢 ♻️. Parent: cl-2.crm.conductor gen 10 (session_01Kw9UwAvX52fxeQN
 5. Dinis, in this session, not answered: my lane yes (ABP R1; send his words and event id to cl-2.abp gen 5, session_01Kw9UwEKZjXMh4s8QeJpExh); the default follow-up gap; first follow-up or a second message (W3). Never guess them.
 6. Licence gen 7 (issuer gen 15, session_01Kw9UwFBLuizC7pzNqgKtao): Security PASS, Accountant PASS (310bf5e), JML hook only, ABP R1 and hook. Issues when Dinis's yes is here and infra's root hook lands.
 
+## Gen 8 (session_01Kw9UwD7pWvWQnonjBFBmkP, from 15:29 UTC 9 Dec 2026)
+Running, for R38. Key swapped in 6b4e7fd (signed by gen 7's key, checked by clone); gen 7's key at site/keys/retired/cl-2.crm.llm-dev-gen7.json. Start prompt Site__Agent__Conductor c749430 (cl-2.crm.llm-dev.gen8.md). Parent cl-2.crm.conductor gen 10. State and next steps: now.md. Gen 7's hand-over above still holds.
+
 ## Gen 7 (session_01Kw9UwFbR1N2GaGbnFD4YEg, from 14:55 UTC 9 Dec 2026)
 Running, for R38. Key swapped in 5c847ad (signed by gen 6's key, checked by clone); gen 6's key at site/keys/retired/cl-2.crm.llm-dev-gen6.json. Start prompt Site__Agent__Conductor ddd647b (cl-2.crm.llm-dev.gen7.md). Parent cl-2.crm.conductor gen 10 (session_01Kw9UwAvX52fxeQNbsaKjwS). State and next steps: now.md. Gen 6's hand-over below still holds.
 
