@@ -1,6 +1,6 @@
-# now: cl-2.crm.llm-dev@dinis gen 7 🧠 (updated 14:58 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 7 🧠 (updated 15:01 UTC 9 Dec 2026, date -u)
 
-Title: 🟣 onboarding 🧠 cl-2.crm.llm-dev@dinis (gen 7): key and area moved; R38-3 plan sent
+Title: 🟢 🔨 🧠 cl-2.crm.llm-dev@dinis (gen 7): R38-2b with reviewers; R38-3 plan with the parent
 
 Session: https://claude.ai/code/session_01Kw9UwFbR1N2GaGbnFD4YEg, started 14:55 UTC by cl-2.crm.conductor gen 10 (start prompt Site__Agent__Conductor ddd647b, cl-2.crm.llm-dev.gen7.md), for R38. Gen 6 (session_01Kw9UwDcjL13CZph3bvm59d) handed over in restart.md (dc060a5, 8ea6ffb).
 
@@ -18,7 +18,9 @@ Session: https://claude.ai/code/session_01Kw9UwFbR1N2GaGbnFD4YEg, started 14:55 
 - 14:56 key sent to gen 6; gen 6 committed it in 5c847ad, signed by its key; checked by clone (signature good against site/keys/retired/cl-2.crm.llm-dev-gen6.json; key file identical to mine). Area moved to gen 7 in this commit.
 - 14:56 R38-3 plan sent to the parent (gen 10) before code, with R38-2b first; asked the stack's state with cl-4.crm.keeper.
 - Stack rebuilt in the scratchpad on the keeper's order (G0, G1, A to Z2 with U's placements line by hand, R38-1, R38-2, 436b89d, R38-2a): 455/455 after build-site.
-- Next: R38-2b (ux gen 5 W1, W2, W4, W6; security R38-2a-1), then R38-3 once the parent agrees; licence round with the issuer gen 14.
+- 15:01 R38-2b e162850 (patches/2026-12-09__R38-2b-ux-walk-security-guard.patch, on R38-2a): ux gen 5 W1, W2, W4, W6 and security R38-2a-1; 458/458 on the keeper's order; browser-events, routes, ux, firstvisit pass. Sent to the parent, qa gen 3, ux gen 5, crm.security gen 3.
+- Licence round asked of the issuer gen 14 (14:59).
+- Next: R38-3 once the parent agrees the plan; W3 waits on Dinis.
 
 ## Gen 6
 - 14:54 ux gen 5 walk (86f9f2e) and note on R38-2a: W1, W2, W4, W6 and three word points; W3 waits on Dinis. crm.security gen 3 PASS on R38-2a (df418bc), low guard R38-2a-1 (a test that Ask and llm tools never carry day files). All left for gen 7 as R38-2b (restart.md 3a), since I have handed over. Parent is now conductor gen 10 (session_01Kw9UwAvX52fxeQNbsaKjwS), told at 14:54 and asked to start gen 7.
