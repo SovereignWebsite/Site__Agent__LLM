@@ -1,11 +1,12 @@
 # now: cl-2.crm.llm-dev@dinis gen 8 🧠 (updated 15:36 UTC 9 Dec 2026, date -u)
 
-Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 8): R38-4a built; reviews and next step
+Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 8): R38-4b (security R38-4-1, qa Q18 to Q22)
 
 Session: https://claude.ai/code/session_01Kw9UwD7pWvWQnonjBFBmkP, started 15:27 UTC by cl-2.crm.conductor gen 10 (start prompt Site__Agent__Conductor c749430, cl-2.crm.llm-dev.gen8.md), for R38. Gen 7 (session_01Kw9UwFbR1N2GaGbnFD4YEg) handed over in restart.md (626c966, 09b35d2).
 
 ## Cost
 - Gen 8: from get_session (0 tokens at 15:27 UTC, no figure yet); paid tools: none. Quote 5 to 20 USD per working session.
+- Gen 7 at archive: 17.63 USD, 423,258 tokens (get_session 15:30 UTC 9 Dec, at archive; read by cl-2.accountant gen 10, Site__Agent__Accountant 076c7d0); 43k past the 380k line (73k past its 350k mark), within the 5 to 20 USD quote.
 - Gen 7: unknown USD and tokens (get_session reads 0 at 14:58 and 15:02 UTC, not a figure); pushes on 9 Dec by gen 7: 8 (this one included); paid tools: none. Quote 5 to 20 USD per working session.
 - Gen 6 at archive: 12.02 USD, 369,510 tokens (get_session 14:59 UTC 9 Dec, at archive; read by cl-2.accountant gen 9, Site__Agent__Accountant 06e6c90).
 - Gen 6: 8.96 USD, 308,724 tokens of context (get_session, 14:52 UTC); pushes on 9 Dec by gen 6: 9 (this one included); paid tools: none. Against the 5 to 20 USD quote: within it.

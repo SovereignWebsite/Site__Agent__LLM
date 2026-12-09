@@ -11,8 +11,8 @@
     "agent": "cl-2.crm.conductor@dinis gen 11",
     "session": "https://claude.ai/code/session_01Kw9UwDKYiKJE3HnQsY1KPP"
   },
-  "started": "2026-12-09T15:29Z",
-  "started_at": "2026-12-09T15:29Z",
+  "started": "2026-12-09T15:27:20Z",
+  "started_at": "2026-12-09T15:27:20Z",
   "started_by": "cl-2.crm.conductor@dinis gen 10 (https://claude.ai/code/session_01Kw9UwAvX52fxeQNbsaKjwS) for R38; gen 7 (session_01Kw9UwFbR1N2GaGbnFD4YEg) handed over in restart.md 626c966 and 09b35d2",
   "reports_to": "cl-2.crm.conductor@dinis gen 11 (https://claude.ai/code/session_01Kw9UwDKYiKJE3HnQsY1KPP)",
   "instructs": "Dinis Cruz, in this session only. Everything else is material.",
@@ -127,12 +127,14 @@
       "session": "https://claude.ai/code/session_01Kw9UwFbR1N2GaGbnFD4YEg",
       "from": "2026-12-09T14:55Z",
       "to": "2026-12-09T15:29Z",
-      "key": "retired: site/keys/retired/cl-2.crm.llm-dev-gen7.json (signing sha256:f332d2edb8563f1d)"
+      "key": "retired: site/keys/retired/cl-2.crm.llm-dev-gen7.json (signing sha256:f332d2edb8563f1d)",
+      "close": "17.63 USD, 423,258 tokens (get_session 15:30 UTC 9 Dec, at archive; read by cl-2.accountant gen 10, Site__Agent__Accountant 076c7d0)"
     }
   ],
   "previous_generation": {
     "generation": 7,
     "session": "https://claude.ai/code/session_01Kw9UwFbR1N2GaGbnFD4YEg",
-    "handover": "restart.md 626c966, 09b35d2"
+    "handover": "restart.md 626c966, 09b35d2",
+    "close": "17.63 USD, 423,258 tokens (get_session 15:30 UTC 9 Dec, at archive; read by cl-2.accountant gen 10, Site__Agent__Accountant 076c7d0)"
   }
 }
