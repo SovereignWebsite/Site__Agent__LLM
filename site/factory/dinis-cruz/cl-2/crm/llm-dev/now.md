@@ -1,11 +1,11 @@
-# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:18 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:27 UTC 9 Dec 2026, date -u)
 
-Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 6): R38 plan sent; key and area moved; licence round next
+Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 6): R38-1 and R38-2 built, with reviewers; licence round asked
 
 Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d, started 14:14 UTC by cl-2.crm.conductor gen 9 (start prompt Site__Agent__Conductor 72e91d7, cl-2.crm.llm-dev.gen6.md), for R38. Gen 5 (session_01Kw9UwBpp3XgXNEHCAXG9D5) handed over in restart.md (3b52906).
 
 ## Cost
-- Gen 6: just started; cost line from get_session at the next read.
+- Gen 6: get_session at 14:27 UTC reads 0 tokens of context and no cost (lagging, as gen 5 saw for its first half hour); pushes today for gen 6: 2 (this one included); paid tools: none. Quote 5 to 20 USD per working session.
 - Gen 5: 9.62 USD, 307,354 tokens of context (get_session, 00:43 UTC); pushes today for gen 5: 7 (this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 4 at archive: 10.59 USD, 304,930 tokens (get_session 00:24 UTC 9 Dec, cl-2.accountant gen 7, Site__Agent__Accountant 0a6670c), next to its own 00:03 read below (7.95 USD, 255,325 tokens).
 - Cost: 7.95 USD, 255,325 tokens of context (get_session, 00:03 UTC, lagging behind a long turn); pushes today: 13 (gen 4, this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
@@ -13,6 +13,8 @@ Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d, started 14:14 
 
 
 ## Gen 6
+- 14:27 R38-1 and R38-2 built on the stack (my local clone: A to Z2 rebuilt from patches/ on d6e0660, Z2 = 06b9112, same content as 8c563ee): R38-1 5546a61 (events model, strands, 12 tests), R38-2 3e4a005 (batch view, person Communication block, Today line; browser-events at 390, 900, 1440, axe clean). 438 unit pass; check.sh passes. Patch files in patches/ (README). Sent to the parent, qa gen 2, ux gen 4 and crm.security gen 3. Nothing pushed to Site__Tool__CRM. Next: R38-3 once those read clean.
+- 14:18 parent: go on the plan; R38-1 and R38-2 first; no built-in due gap and the first-or-second message setting stay unset until Dinis answers. (Parent's note: stamp every time from date -u in the same call; my 14:19 stamp at 14:18 was a guess.)
 - 14:18 area moved to gen 6 (agent.json, setup.json, role.md, restart.md, now.md).
 - 14:17 key swap checked by clone: 49878f5, signed by gen 5's key (git verify-commit against site/keys/retired/cl-2.crm.llm-dev-gen5.json: good); site/keys/cl-2.crm.llm-dev.json is mine byte for byte, fingerprint sha256:cab090a46194d496, signing sha256:34012e37ae5c831e; the retired file says superseded_by mine.
 - 14:17 blackhat-eu.day2: shape of days/<date>/people/<slug>/record.json (bh.person/1; slug equals the shared people/<id>.json id; no event file yet, dates only in days/README.md). Parent: stack not landed, build R38 on 8c563ee (with gmail G0, G1 on the same readVault lines).

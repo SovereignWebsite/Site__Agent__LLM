@@ -1,0 +1,354 @@
+From 3e4a005c76fec8fb0b579c8dbd5431cf7e983b84 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 14:26:42 +0000
+Subject: [PATCH] crm/site: R38-2 event batch view and one person's
+ Communication block, read only (on R38-1)
+
+cl-2.crm.ux gen 4's S1 and S2 (Site__Agent__UX 8ba86a5):
+- #/events (one event opens straight into its batch view), #/event/<id> with ?show=waiting or not-started, #/event/<id>/<slug>; crm/site/events-view.mjs (HTML only; crm/site/events.mjs re-exports the model in the source tree, the build copies the real one).
+- Batch view: one row per person met, five marks (letter plus words for screen readers, never colour alone), next step and who it waits on; Dinis's waits first; a table from 641 px, cards below; Due says "not set yet" until R38-3.
+- Person page: the five strands folded to one line each, with source and the files proposed; the next step on top.
+- Today: one line per event (met, waiting for you). Ask gets the batch rows on #/event. Section "events" (opt-in from the manifest; not in the default menu), VIEW_EXEMPT until its agent view comes with R38-3.
+Nothing on these pages writes.
+Tests: events.test.mjs (+1, 13); 438 unit pass after build-site; browser-events (new) passes at 390, 900, 1440 with axe clean; routes, ux, firstvisit, drawers, feedback pass; tools/check.sh passes.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs                  |  4 +-
+ crm/model/schemas/crm.vault-1.json |  3 +-
+ crm/site/app.js                    | 20 +++++++-
+ crm/site/events-view.mjs           | 74 +++++++++++++++++++++++++++
+ crm/site/events.mjs                |  3 ++
+ crm/site/style.css                 | 13 +++++
+ crm/tests/browser-events.cjs       | 80 ++++++++++++++++++++++++++++++
+ crm/tests/events.test.mjs          | 14 ++++++
+ 8 files changed, 206 insertions(+), 5 deletions(-)
+ create mode 100644 crm/site/events-view.mjs
+ create mode 100644 crm/site/events.mjs
+ create mode 100644 crm/tests/browser-events.cjs
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 4d9fe01..213daa6 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -255,7 +255,7 @@ export const SECTIONS = [
+   { id: 'follow-ups', title: 'Follow-ups' }, { id: 'contacts', title: 'Contacts' }, { id: 'people', title: 'People' },
+   { id: 'outbox', title: 'Outbox' }, { id: 'import', title: 'Import' }, { id: 'threads', title: 'Unlinked threads' },
+   { id: 'inbox', title: 'Inbox' }, { id: 'calendar', title: 'Calendar' }, { id: 'drive', title: 'Drive' }, { id: 'files', title: 'Files' },
+-  { id: 'decisions', title: 'Decisions' },
++  { id: 'decisions', title: 'Decisions' }, { id: 'events', title: 'Events' },
+ ];
+ export const DEFAULT_SECTIONS = ['today', 'hot', 'board', 'follow-ups', 'contacts', 'people', 'outbox', 'import', 'threads'];
+ const SECTION_TITLE = new Map(SECTIONS.map((x) => [x.id, x.title]));
+@@ -2778,7 +2778,7 @@ export function waitingOn(v, who = {}) {
+ // the pages in VIEW_PAGES; viewMarkdown(view) renders the same rows as Markdown.
+ export const VIEW_PAGES = ['waiting', 'flows', 'today', 'board', 'hot', 'follow-ups', 'contacts', 'people', 'outbox', 'threads', 'tasks', 'decisions'];
+ // Menu sections with no agent view yet, and why (the drift check wants every SECTIONS id in one list or the other).
+-export const VIEW_EXEMPT = { import: 'a form that writes; nothing to read', inbox: 'no model data yet (agent mail is read by emailThreads)', calendar: 'no model data yet', drive: 'no model data yet', files: 'no model data yet' };
++export const VIEW_EXEMPT = { import: 'a form that writes; nothing to read', inbox: 'no model data yet (agent mail is read by emailThreads)', calendar: 'no model data yet', drive: 'no model data yet', files: 'no model data yet', events: 'R38: read by crm/model/events.mjs; Ask gets its rows (events-view.mjs eventAskRecords); an agent view comes with R38-3' };
+ // The agent view leads with what the human page says in one line, and lists what can be done there (cl-1.crm.sherpa's
+ // agent-view walk, via cl-1.conductor.crm, 1 Dec 2026). summary: { line, counts, next: { label, id } | null }, worked out
+ // from the view's own data, so it cannot say anything the page does not. actions: [{ id, label, who, writes, via }]:
+diff --git a/crm/model/schemas/crm.vault-1.json b/crm/model/schemas/crm.vault-1.json
+index b827654..90f8b1f 100644
+--- a/crm/model/schemas/crm.vault-1.json
++++ b/crm/model/schemas/crm.vault-1.json
+@@ -86,7 +86,8 @@
+               "calendar",
+               "drive",
+               "files",
+-              "decisions"
++              "decisions",
++              "events"
+             ]
+           },
+           "title": {
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 914879a..2422ad5 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -33,6 +33,7 @@ import * as TK from './token.mjs'; // the access token: asked once, then kept se
+ import { setHTML, addHTML } from './tt.mjs'; // every HTML write goes through one Trusted Types policy (R2-1)
+ import * as CRUD from './crud.mjs'; // create, edit, delete (a tombstone) and restore on task and initiative pages (slice 2)
+ import qrcode from './vendor/qrcode-generator/2.0.4/qrcode.mjs'; // a shared vault's picture at level L when M is too small (create.mjs) // make a vault, then share it: #/create (org-task0081)
++import * as EV from './events.mjs'; import * as EVV from './events-view.mjs'; // R38: events, the batch view and one person's Communication block, read only
+ import * as FU from './followup.mjs'; // the lead follow-up screens: comments, initiatives, taking a task, Tagged you (org-task0025)
+ 
+ const $ = (s) => document.querySelector(s);
+@@ -591,6 +592,7 @@ function todayPage(query = '') {
+   ${dashboardPanel()}
+   <h2 class="everyone">${mineOnly ? 'Your companies today' : 'Everyone, today'}</h2>
+   <p class="today-count">${d.cards.length ? `${d.cards.length} ${d.cards.length === 1 ? 'company' : 'companies'} need you: ${parts.join(', ')}.` : 'Nothing needs doing today.'}</p>
++  ${V ? EVV.todayLine(V) : ''}
+   ${(() => { const t = openTasks().length, n = openDecisions().length; return t || n ? `<p class="today-items">Also open: ${[t ? `<a href="#/board#tasks">${t} ${t === 1 ? 'task' : 'tasks'}</a>` : '', n ? `<a href="#/decisions">${n} ${n === 1 ? 'decision waiting' : 'decisions waiting'}</a>` : ''].filter(Boolean).join(' and ')}.</p>` : ''; })()}
+   ${switcher}
+   <p class="stages">${d.stages.map((s) => `<a class="stage s-${esc(s.id)}" href="#/board?stage=${esc(s.id)}">${esc(s.name)} <strong>${s.count}</strong></a>`).join(' ')}</p>
+@@ -2014,6 +2016,7 @@ function askView() {
+     const d = dashboard(CV(), NOW, { me: me() });
+     return { title: 'Today', vault, confidential, records: [rec('numbers', d.stats), ...waiting(), ...d.needsYou.map((r) => rec('needs you', r)), ...d.recent.map((e) => rec('what changed', e)), ...d.stale.map((r) => rec('gone quiet', r))] };
+   }
++  if (page === 'event' && id) return { title: 'Event', vault, confidential, records: EVV.eventAskRecords(V, decodeURIComponent(id)) };
+   if (page === 'board') return { title: 'Lead board', vault, confidential, records: filterBoard(leadBoard(CV(), NOW), boardQuery(), NOW).map((r) => rec('lead', { ...r, stage: stageName(r.stage) })) };
+   return { title: page || 'page', vault, confidential, records: [] };
+ }
+@@ -2035,6 +2038,19 @@ const ASK = mountAsk({ getView: askView, agent: { getVault: () => V, getNow: ()
+   onOpen: () => DR.drawerOpened('ask', $('#ask'), () => ASK.close({ focus: true })), onClose: () => DR.drawerClosed('ask') });
+ DR.installDrawerKeys();
+ 
++// R38: #/events lists the vault's events (one opens straight into its batch view); #/event/<id> is the batch view,
++// ?show=waiting or not-started; #/event/<id>/<slug> is one person's Communication block. Read only.
++function eventsRoute() {
++  if (!V) return '<h1>Events</h1><p class="muted">Open a vault first.</p>';
++  const gs = EV.gatherings(V);
++  return gs.length === 1 ? EVV.eventPage(V, gs[0].id) : EVV.eventsPage(V);
++}
++function eventRoute(id, slug, query) {
++  if (!V) return '<h1>Events</h1><p class="muted">Open a vault first.</p>';
++  id = decodeURIComponent(id || '');
++  return slug ? EVV.eventPersonPage(V, id, decodeURIComponent(slug)) : EVV.eventPage(V, id, { filter: new URLSearchParams(query || '').get('show') || '' });
++}
++
+ // One draft, read only: who it is to, the subject and the text, and how it would be sent.
+ function draftPage(person) {
+   const d = V.drafts.find((x) => x.person === person);
+@@ -2080,7 +2096,7 @@ async function agentView(page, query, kind) {
+ const agentViewLinks = (page) => ((VIEW_PAGES.includes(page) || AGENT_ONLY(page)) && !NO_HUMAN_PAGE.includes(page) ? `<p class="agent-view-links muted small">For agents: this page as <a href="#/${page}?view=agent">JSON</a> or <a href="#/${page}?view=md">Markdown</a>.</p>` : '');
+ 
+ // The pages a route can name; anything else is "That page is not here", never a silent Lead board.
+-const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board'];
++const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event'];
+ const knownPage = (page) => KNOWN_PAGES.includes(page || '') || AV.AGENT_PAGES.includes(page) || NO_HUMAN_PAGE.includes(page);
+ const notHerePage = (path) => { const shown = path.length > 40 ? path.slice(0, 39) + '…' : path;
+   return `<h1>That page is not here</h1>
+@@ -2113,7 +2129,7 @@ async function route() {
+   if (page && demoMemberOn()) { const st = dmStore(); if (st && page !== 'me') FV.noteSeen(st, DM_SEEN, 'visited', '#' + path); }
+   else if (page && !(page === 'me' && demoMember(query))) FV.noteSeen(store(), VAULT_ID, 'visited', '#' + path); // for done_when visited (Next for you); never from the demo member's You
+   if (!page || page === 'today' || page === 'welcome') SEEN_VAULT_CREATED = (await ME.vaults().catch(() => [])).some((x) => x.role === 'crm' || x.role === 'personal');
+-  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : knownPage(page) ? board() : notHerePage(path);
++  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : knownPage(page) ? board() : notHerePage(path);
+   setHTML($('#main'), newKeyPanel() + pendingPanel() + body + (knownPage(page) ? agentViewLinks(page || 'today') : ''));
+   if (PENDING && !$('#pending')) ($('#main h1') ? addHTML($('#main h1'), 'afterend', pendingAway()) : addHTML($('#main'), 'afterbegin', pendingAway()));
+   // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
+diff --git a/crm/site/events-view.mjs b/crm/site/events-view.mjs
+new file mode 100644
+index 0000000..b25f0cb
+--- /dev/null
++++ b/crm/site/events-view.mjs
+@@ -0,0 +1,74 @@
++// R38-2: the event batch view (S1) and one person's Communication block (S2), read only (cl-2.crm.ux gen 4's flows,
++// Site__Agent__UX 8ba86a5, section 2). HTML from the vault as read; nothing here reads the page, the network or writes.
++// app.js routes #/events, #/event/<id> and #/event/<id>/<slug> here. By cl-2.crm.llm-dev@dinis gen 6, 9 Dec 2026. Apache-2.0.
++import { gatherings, gatheringPeople, strands, eventBatch, STRANDS, STRAND_STATES } from './events.mjs';
++
++export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
++const day = (d) => { const t = Date.parse(d || ''); return t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''; };
++const dates = (g) => (g.starts === g.ends ? day(g.starts) : `${day(g.starts)} to ${day(g.ends)}`);
++const stateLabel = (id) => STRAND_STATES.find((s) => s.id === id)?.label || id;
++const WHO = { you: 'you', agent: 'an agent', them: 'them' };
++export const FILTERS = [{ id: '', label: 'Everyone' }, { id: 'waiting', label: 'Waiting for me' }, { id: 'not-started', label: 'Not started' }];
++const enc = encodeURIComponent;
++
++// The five marks of one row: a letter and its state, each with its words for a screen reader (never colour alone).
++function marks(s) {
++  return `<span class="strand-marks">${STRANDS.map((k) => { const st = k.id === 'status' ? s.status.state : s[k.id].state;
++    return `<span class="strand-mark st-${esc(st)}" title="${esc(k.label)}: ${esc(stateLabel(st))}"><span aria-hidden="true">${esc(k.label[0])}</span><span class="sr-only">${esc(k.label)}: ${esc(stateLabel(st))}</span></span>`; }).join('')}</span>`;
++}
++
++// #/events: every event in the vault, with its counts. One event opens straight into its batch view (app.js).
++export function eventsPage(v) {
++  const gs = gatherings(v);
++  if (!gs.length) return `<h1>Events</h1><p class="muted">No events in this vault yet. An event agent's day folders (days/&lt;date&gt;/people/) or an event record (crm/gatherings/&lt;id&gt;.json) show here.</p>`;
++  return `<h1>Events</h1><ul class="event-list">${gs.map((g) => { const rows = eventBatch(v, g.id), mine = rows.filter((r) => r.next.who === 'you').length;
++    return `<li><a href="#/event/${enc(g.id)}">${esc(g.name)}</a> <span class="muted">${esc(dates(g))}: ${rows.length} ${rows.length === 1 ? 'person' : 'people'}, ${mine} waiting for you</span></li>`; }).join('')}</ul>`;
++}
++
++// #/event/<id>: S1, one row per person met; Dinis's waits first; filters waiting for me and not started; cards on phones.
++export function eventPage(v, id, { filter = '' } = {}) {
++  const g = gatherings(v).find((x) => x.id === id);
++  if (!g) return `<h1>No such event</h1><p><a href="#/events">All events</a></p>`;
++  filter = FILTERS.some((f) => f.id === filter) ? filter : '';
++  const all = eventBatch(v, id), rows = filter ? eventBatch(v, id, { filter }) : all, mine = all.filter((r) => r.next.who === 'you').length;
++  const derived = g.derived ? `<p class="small muted" id="event-derived">Read from the day folders (${esc(g.starts)} to ${esc(g.ends)}); no event record yet, so the name is the vault's.</p>` : '';
++  const chips = `<p class="filters" role="group" aria-label="Show">${FILTERS.map((f) => `<a href="#/event/${enc(id)}${f.id ? `?show=${f.id}` : ''}"${f.id === filter ? ' class="on" aria-current="true"' : ''}>${esc(f.label)}</a>`).join(' ')}</p>`;
++  const row = (r) => `<tr><td><a href="#/event/${enc(id)}/${enc(r.slug)}">${esc(r.name)}</a></td><td>${esc(r.org)}</td><td>${marks(r.strands)}</td><td>${esc(r.next.step)} <span class="small muted">(${esc(WHO[r.next.who])})</span></td><td class="muted">not set yet</td></tr>`;
++  const card = (r) => `<li class="event-card"><a href="#/event/${enc(id)}/${enc(r.slug)}">${esc(r.name)}</a><span class="small muted"> ${esc(r.org)}</span><br><strong>${esc(r.next.step)}</strong> <span class="small muted">(${esc(WHO[r.next.who])})</span><br>${marks(r.strands)}</li>`;
++  return `<h1>${esc(g.name)}</h1>
++  <p class="lead">${esc(dates(g))}${g.where ? `, ${esc(g.where)}` : ''}: ${all.length} ${all.length === 1 ? 'person' : 'people'}, ${mine} waiting for you. Read only: nothing is sent from here.</p>${derived}
++  ${chips}
++  <p class="small muted">Marks: D debrief, A articles, F follow-up, M materials, S status. Due dates come next.</p>
++  ${rows.length ? `<div class="scroll event-table"><table class="grid"><thead><tr><th>Name</th><th>Company</th><th>Strands</th><th>Next step</th><th>Due</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>
++  <ul class="event-cards">${rows.map(card).join('')}</ul>` : `<p class="muted">Nobody here for this filter.</p>`}`;
++}
++
++// #/event/<id>/<slug>: S2, the Communication block for one person met at the event, strands folded to one line each.
++export function eventPersonPage(v, id, slug) {
++  const g = gatherings(v).find((x) => x.id === id), m = g ? gatheringPeople(v, id).find((x) => x.slug === slug) : null;
++  if (!m) return `<h1>Not found</h1><p><a href="#/event/${enc(id || '')}">Back to the event</a></p>`;
++  const s = strands(v, m), name = String(m.person?.name || m.record?.name || m.slug);
++  const src = (x) => (x.source?.by ? `<span class="small muted"> (from ${esc(x.source.by)}${x.source.at ? `, ${esc(day(x.source.at))}` : ''})</span>` : '');
++  const files = (x) => (x.files?.length ? `<ul class="small">${x.files.map((f) => `<li><code>${esc(f)}</code></li>`).join('')}</ul>` : '');
++  const line = (k) => { const x = s[k.id];
++    return `<details class="strand"><summary><span class="strand-name">${esc(k.label)}</span>: <span class="st-${esc(x.state)}">${esc(stateLabel(x.state))}</span></summary><p>${esc(x.why)}${k.id === 'status' ? ` (waits on ${esc(WHO[x.who])})` : ''}${src(x)}</p>${files(x)}</details>`; };
++  const org = m.person?.org ? `<a href="#/company/${enc(m.person.org)}">${esc((v.orgs || []).find((o) => o.id === m.person.org)?.name || m.person.org)}</a>` : esc(m.record?.org || '');
++  return `<h1>${esc(name)}</h1>
++  <p class="lead">${org}${org ? '. ' : ''}Met at <a href="#/event/${enc(id)}">${esc(g.name)}</a>, ${esc(m.days.map(day).join(', '))}.</p>
++  <p class="next-step"><strong>Next: ${esc(s.status.step)}</strong> <span class="muted">(waits on ${esc(WHO[s.status.who])}; due date not set yet)</span></p>
++  <section aria-labelledby="comm-h"><h2 id="comm-h">Communication</h2>${STRANDS.map(line).join('')}</section>
++  <p class="small muted">Read only. Nothing goes out without your tick; the follow-up stays a draft you send yourself.</p>`;
++}
++
++// Today's one line (R38): each event, how many met and how many wait for Dinis; nothing when the vault has no events.
++export function todayLine(v) {
++  const gs = gatherings(v);
++  if (!gs.length) return '';
++  return `<p class="today-events">Events: ${gs.map((g) => { const rows = eventBatch(v, g.id), mine = rows.filter((r) => r.next.who === 'you').length;
++    return `<a href="#/event/${enc(g.id)}">${esc(g.name)}</a> (${rows.length} met, ${mine} waiting for you)`; }).join('; ')}.</p>`;
++}
++
++// What Ask may be given on these pages: the rows the page shows, nothing else.
++export function eventAskRecords(v, id) {
++  return eventBatch(v, id).map((r) => ({ kind: 'person met', data: { name: r.name, company: r.org, next_step: r.next.step, waits_on: WHO[r.next.who], ...Object.fromEntries(['debrief', 'articles', 'follow-up', 'materials'].map((k) => [k, stateLabel(r.strands[k].state)])) } }));
++}
+diff --git a/crm/site/events.mjs b/crm/site/events.mjs
+new file mode 100644
+index 0000000..747915a
+--- /dev/null
++++ b/crm/site/events.mjs
+@@ -0,0 +1,3 @@
++// In the source tree, events-view.mjs imports ./events.mjs: this re-exports the model's. The site build
++// (crm/scripts/build-site.mjs) copies the real crm/model/events.mjs over this file (R38, cl-2.crm.llm-dev gen 6). Apache-2.0.
++export * from '../model/events.mjs';
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 5ecbb19..8e38fe6 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -715,3 +715,16 @@ fieldset.ticks legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+ /* A field's edge needs 3:1 against the page (WCAG 1.4.11; design's check, 3 Dec 2026): --line is 1.35:1 in light, so the
+    search box takes --muted, which every theme sets for text (4.5:1 or more). */
+ input[type=search] { background: var(--bg); color: var(--fg); border: 1px solid var(--muted); border-radius: 6px; padding: 6px 8px; font: inherit; }
++
++/* R38: the event batch view and the Communication block (cl-2.crm.ux gen 4, S1 and S2). States carry words, not colour alone. */
++.strand-marks { display: inline-flex; gap: 2px; }
++.strand-mark { display: inline-block; min-width: 1.5em; text-align: center; border: 1px solid currentColor; border-radius: 3px; font-size: .8em; line-height: 1.4; }
++.strand-mark.st-none { opacity: .55; border-style: dashed; }
++.strand-mark.st-waiting { font-weight: 700; border-width: 2px; }
++.strand-mark.st-sent, .strand-mark.st-ready { text-decoration: underline; }
++.event-cards { display: none; list-style: none; padding: 0; }
++.event-card { border: 1px solid currentColor; border-radius: 6px; padding: .5em .75em; margin: .5em 0; }
++@media (max-width: 640px) { .event-table { display: none; } .event-cards { display: block; } }
++details.strand { border-bottom: 1px solid rgba(127, 127, 127, .35); padding: .35em 0; }
++details.strand summary { cursor: pointer; }
++.strand-name { font-weight: 600; }
+diff --git a/crm/tests/browser-events.cjs b/crm/tests/browser-events.cjs
+new file mode 100644
+index 0000000..ffc8ed6
+--- /dev/null
++++ b/crm/tests/browser-events.cjs
+@@ -0,0 +1,80 @@
++// Browser check of R38-2 (crm/site/events-view.mjs): the event batch view and one person's Communication block, read only.
++// Serves crm/_build/site on 8771 and adds made-up day folders (days/<date>/people/<slug>/) to the demo bundle as it loads.
++// At 390, 900 and 1440: Today names the event; #/events opens the one event's batch view (table from 641 px, cards below);
++// Dinis's waits come first; the filters keep the right rows; a person's page shows the five strands folded, the next step
++// and who it waits on; nothing on these pages writes; axe finds nothing in #main.
++//   node crm/scripts/build-site.mjs && NODE_PATH=<folder with @axe-core/playwright@4.10.1>/node_modules:<playwright's node_modules> node crm/tests/browser-events.cjs
++// Made-up people only. By cl-2.crm.llm-dev@dinis gen 6, 9 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++let AxeBuilder; try { ({ AxeBuilder } = require('@axe-core/playwright')); } catch { console.log('NOT RUN: @axe-core/playwright@4.10.1 is not on NODE_PATH'); process.exit(2); }
++const fs = require('fs'), path = require('path');
++const { spawn } = require('child_process');
++
++const BUILD = 'crm/_build/site', PORT = 8771, ORIGIN = `http://localhost:${PORT}`;
++if (!fs.existsSync(path.join(BUILD, 'events-view.mjs'))) { console.log(`NOT RUN: no built site with events-view.mjs at ${BUILD} (run node crm/scripts/build-site.mjs first)`); process.exit(2); }
++const server = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: BUILD, stdio: 'ignore' });
++
++const j = (o) => JSON.stringify(o);
++const rec = (slug, day) => j({ schema: 'bh.person/1', id: `person:${slug}`, day, name: `${slug.split('-')[0]} Example`, role: 'not listed', org: 'Example Org', source: { file: 'x' }, status: 'met', added_by: 'made-up-day-agent', added_at: `${day}T12:00:00Z` });
++const DAYS = {
++  'days/2026-12-09/people/ana-a/record.json': rec('ana-a', '2026-12-09'), 'days/2026-12-09/people/ana-a/notes.md': 'n',
++  'days/2026-12-09/people/bo-b/record.json': rec('bo-b', '2026-12-09'), 'days/2026-12-09/people/bo-b/notes.md': 'n', 'days/2026-12-09/people/bo-b/draft.md': 'd',
++  'days/2026-12-08/people/cy-c/record.json': rec('cy-c', '2026-12-08'), 'days/2026-12-08/people/cy-c/notes.md': 'n', 'days/2026-12-08/people/cy-c/draft.md': 'd', 'days/2026-12-08/people/cy-c/article-x.md': 'a',
++};
++
++let bad = 0;
++const check = (tag, what, ok, more = '') => { console.log(tag, what, ok ? 'ok' : `FAIL ${more}`); if (!ok) bad++; };
++const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`);
++
++async function open(browser, width) {
++  const ctx = await browser.newContext({ viewport: { width, height: 800 } });
++  const p = await ctx.newPage();
++  const writes = [];
++  p.on('request', (r) => { if (r.method() !== 'GET') writes.push(`${r.method()} ${r.url()}`); });
++  await p.route('**/demo/twin.json', async (route) => {
++    const res = await route.fetch(), b = await res.json();
++    b.files = { ...b.files, ...DAYS };
++    await route.fulfill({ response: res, body: JSON.stringify(b), headers: { ...res.headers(), 'content-type': 'application/json' } });
++  });
++  return { ctx, p, writes };
++}
++
++(async () => {
++  await new Promise((r) => setTimeout(r, 600));
++  const browser = await chromium.launch();
++  try {
++    for (const width of [390, 900, 1440]) {
++      const tag = `[${width}]`, { ctx, p, writes } = await open(browser, width);
++      await p.goto(`${ORIGIN}/#/today`); await p.waitForSelector('#main h1');
++      const line = await p.locator('.today-events').textContent().catch(() => '');
++      check(tag, 'Today names the event with its counts', /3 met, 2 waiting for you/.test(line || ''), line);
++      await p.goto(`${ORIGIN}/#/events`); await p.waitForSelector('#main h1');
++      check(tag, 'one event opens straight into its batch view', await p.locator('#event-derived').count() === 1);
++      const table = await p.locator('.event-table').isVisible(), cards = await p.locator('.event-cards').isVisible();
++      check(tag, width <= 640 ? 'cards on a phone' : 'a table from 641 px', width <= 640 ? cards && !table : table && !cards);
++      const sel = width <= 640 ? '.event-card > a' : '.event-table tbody td:first-child a';
++      const names = await p.locator(sel).allTextContents();
++      check(tag, 'Dinis\'s waits first, then by name', JSON.stringify(names) === JSON.stringify(['bo Example', 'cy Example', 'ana Example']), JSON.stringify(names));
++      check(tag, 'each mark says its strand and state in words', (await p.locator('.strand-mark .sr-only').first().textContent()) === 'Debrief: ready');
++      check(tag, 'axe: batch view clean', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
++      await p.goto(`${ORIGIN}/#/event/days?show=waiting`); await p.waitForSelector('#main h1');
++      check(tag, 'Waiting for me keeps the two drafts', (await p.locator(sel).allTextContents()).length === 2);
++      check(tag, 'the chosen filter is marked current', (await p.locator('.filters a[aria-current="true"]').textContent()) === 'Waiting for me');
++      await p.goto(`${ORIGIN}/#/event/days?show=not-started`); await p.waitForSelector('#main h1');
++      check(tag, 'Not started keeps the one with nothing made', JSON.stringify(await p.locator(sel).allTextContents()) === JSON.stringify(['ana Example']));
++      await p.goto(`${ORIGIN}/#/event/days/cy-c`); await p.waitForSelector('#main h1');
++      check(tag, 'the person page names them', (await p.locator('#main h1').textContent()) === 'cy Example');
++      check(tag, 'five strands, folded', await p.locator('details.strand').count() === 5 && await p.locator('details.strand[open]').count() === 0);
++      check(tag, 'the next step and who it waits on', /Next: Approve the follow-up/.test(await p.locator('.next-step').textContent()) && /waits on you/.test(await p.locator('.next-step').textContent()));
++      await p.locator('details.strand').nth(1).locator('summary').click();
++      check(tag, 'opening Articles lists the proposal and its source', /article-x\.md/.test(await p.locator('details.strand').nth(1).textContent()) && /made-up-day-agent/.test(await p.locator('details.strand').nth(1).textContent()));
++      check(tag, 'axe: person page clean', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
++      check(tag, 'nothing written from these pages', writes.length === 0, writes.join(', '));
++      const sideways = await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
++      check(tag, 'no sideways scroll', !sideways);
++      await ctx.close();
++    }
++  } finally { await browser.close(); server.kill(); }
++  console.log(bad ? `${bad} FAILED` : 'all passed');
++  process.exit(bad ? 1 : 0);
++})();
+diff --git a/crm/tests/events.test.mjs b/crm/tests/events.test.mjs
+index 03bb1b1..12d26aa 100644
+--- a/crm/tests/events.test.mjs
++++ b/crm/tests/events.test.mjs
+@@ -128,3 +128,17 @@ test('the schema file matches what the model checks', () => {
+   assert.deepEqual(s.required, ['schema', 'id', 'name', 'starts', 'ends', 'added_by', 'added_at']);
+   assert.deepEqual(EV.STRAND_STATES.map((x) => x.label), ['none yet', 'being made', 'waiting for you', 'ready', 'sent']);
+ });
++
++test('the view escapes what the folders hold and links by slug only', async () => {
++  const EVV = await import('../site/events-view.mjs');
++  const f = { ...base(), 'days/2026-12-09/people/ev-e/record.json': rec('ev-e', '2026-12-09', { name: '<img src=x onerror=alert(1)>', org: '"Quoted" & Co' }) };
++  const v = CRM.readVault(f);
++  const html = EVV.eventPage(v, 'days') + EVV.eventPersonPage(v, 'days', 'ev-e') + EVV.todayLine(v);
++  assert.ok(!html.includes('<img'), 'no raw markup from a record');
++  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
++  assert.match(html, /&quot;Quoted&quot; &amp; Co/);
++  assert.match(EVV.eventPage(v, 'days', { filter: 'bogus' }), /aria-current="true">Everyone/, 'an unknown filter shows everyone');
++  assert.match(EVV.eventPage(v, 'nope'), /No such event/);
++  assert.equal(EVV.todayLine(CRM.readVault({ 'manifest.json': j({ schema: 'crm.vault/1', name: 'T' }) })), '');
++  assert.equal(EVV.eventAskRecords(v, 'days').length, 4);
++});
+-- 
+2.43.0
+
