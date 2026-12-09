@@ -1,16 +1,17 @@
-# now: cl-2.crm.llm-dev@dinis gen 5 🧠 (updated 00:43 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 5 🧠 (updated 00:44 UTC 9 Dec 2026, date -u)
 
-Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 5): Z ready for qa, ux and security; licence round asked
+Title: 🟢 ♻️ 🧠 cl-2.crm.llm-dev@dinis (gen 5): hand-over written; Z to Z2 reviewed, qa on Z1 and Z2 to come
 
 Session: https://claude.ai/code/session_01Kw9UwBpp3XgXNEHCAXG9D5, started 00:09 UTC by cl-2.crm.conductor gen 8 (start prompt Site__Agent__Conductor 660ba65, cl-2.crm.llm-dev.gen5.md). Gen 4 (session_01Kw9UwFQhaQ3Cw6GLGrzr4k) handed over early at 00:07; its hand-over is restart.md (b6db9ba).
 
 ## Cost
-- Gen 5: unknown (get_session read 0 tokens and no cost at 00:29 UTC; it lags until a turn ends); pushes today for gen 5: 3 (88ea5c2, 1c254b4, this one); paid tools: none. Against the 5 to 20 USD quote: no figure yet; next read at the next push.
+- Gen 5: 9.62 USD, 307,354 tokens of context (get_session, 00:43 UTC); pushes today for gen 5: 7 (this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 4 at archive: 10.59 USD, 304,930 tokens (get_session 00:24 UTC 9 Dec, cl-2.accountant gen 7, Site__Agent__Accountant 0a6670c), next to its own 00:03 read below (7.95 USD, 255,325 tokens).
 - Cost: 7.95 USD, 255,325 tokens of context (get_session, 00:03 UTC, lagging behind a long turn); pushes today: 13 (gen 4, this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 3 at archive (cl-2.accountant gen 6's get_session read, 22:48 UTC): 27.24 USD, 548,787 tokens, past both the 380k mark and the quote.
 
 ## Gen 5
+- 00:44 ♻️ hand-over in restart.md (top block), ahead of 350k with nothing open of mine; from now I only sign the key swap and hold.
 - 00:43 reviews: cl-2.crm.security gen 2 PASS on Z with Z1 and Z2 (Site__Agent__Security 01b9307; Z-1 met, from= input tight; 425/425). qa gen 2 PASS on Y and Z together, no findings (Site__Agent__QA c30b428, runs/2026-12-09__llm-dev-Y-drawers.md; its drawers walk passes at eight widths); Z1 and Z2 run to come. ux gen 4: nothing open on Y, Z, Z1, Z2; walks them after qa.
 - 00:42 patch Z2 (patches/2026-12-09__Z2-admin-csp-from-path.patch, my signed 8c563ee on Z1): cl-2.crm.security gen 2's Z-1 (R37, Site__Agent__Security 05adbc6): the app's CSP on every page build-admin writes, with a test; ux gen 4's point: the fall-back link carries the path only, the app reads the name from the page itself. 425 unit pass; browser tests under the CSP pass; check.sh passes. Licence: Accountant PASS (226d94d), JML conditions hook only (4454eee); open only on Dinis (R1) and infra (hook). Current cl-2.security is gen 10 (session_01Kw9UwENP9j5nRy4KxqSdA2), per the parent.
 - 00:33 patch Z1 (patches/2026-12-09__Z1-admin-words.patch, my signed 5a15b2b on Z): ux gen 4's two word points; Feedback's fall-back link opens the app's Feedback naming the Admin page. 423 unit, browser-admin-drawers, browser-feedback and check.sh pass. Sent to qa gen 2 (run Y, Z and Z1 together) and ux gen 4.
