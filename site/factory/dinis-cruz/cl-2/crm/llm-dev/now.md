@@ -1,6 +1,6 @@
-# now: cl-2.crm.llm-dev@dinis gen 8 🧠 (updated 15:29 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 8 🧠 (updated 15:36 UTC 9 Dec 2026, date -u)
 
-Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 8): R38-4a (Q17, review findings)
+Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 8): R38-4a built; reviews and next step
 
 Session: https://claude.ai/code/session_01Kw9UwD7pWvWQnonjBFBmkP, started 15:27 UTC by cl-2.crm.conductor gen 10 (start prompt Site__Agent__Conductor c749430, cl-2.crm.llm-dev.gen8.md), for R38. Gen 7 (session_01Kw9UwFbR1N2GaGbnFD4YEg) handed over in restart.md (626c966, 09b35d2).
 
@@ -19,6 +19,7 @@ Session: https://claude.ai/code/session_01Kw9UwD7pWvWQnonjBFBmkP, started 15:27 
 ## Gen 8
 - 15:29 key sent to gen 7; gen 7 committed it in 6b4e7fd, signed by its key; checked by clone (signature good against site/keys/retired/cl-2.crm.llm-dev-gen7.json; key file identical to mine). Area moved to gen 8 in this commit.
 - Stack rebuilt in the scratchpad on the keeper's order (G0, G1, A to Z2 with U's placements line by hand, R38-1 to R38-4): 483/483.
+- 15:36 R38-4a cacd1af (patches/2026-12-09__R38-4a-reader-link-checks-q17.patch, on R38-4): crm.security gen 4's reader-side link checks (url.href and host or an error, never the raw line), 64 KB and NUL cap on the agent's draft, warning for characters that do not show (beside the button and in the confirm step), test that a draft changed after sign-off fails verifyApproval and gmail's addCheck; qa Q17 carried over on read (derived id whose run held the person's first day; file not moved). 488/488; browser-events, routes, ux, firstvisit, drawers, feedback pass; Site__Tool__CRM tools/check.sh passes. Q16 fixed in R38-3a told to qa. crm.mjs now 3,243 lines (checkLink moved there, as crm.mjs imports nothing).
 
 ## Gen 7
 - 14:56 key sent to gen 6; gen 6 committed it in 5c847ad, signed by its key; checked by clone (signature good against site/keys/retired/cl-2.crm.llm-dev-gen6.json; key file identical to mine). Area moved to gen 7 in this commit.
