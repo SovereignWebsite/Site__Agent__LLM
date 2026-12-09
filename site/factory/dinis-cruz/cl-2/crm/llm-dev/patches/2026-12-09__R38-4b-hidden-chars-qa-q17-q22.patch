@@ -1,0 +1,429 @@
+From aea1d4531d93187d373ef806e17f95ac1056ebc7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 15:42:53 +0000
+Subject: [PATCH] crm: R38-4b crm.security R38-4-1 and R38-4-2, qa Q17 (probe
+ 11), Q18 to Q22, ux words (on R38-4a)
+
+- crm.security R38-4-1: characters that do not show (U+200B to U+200F,
+  U+202A to U+202E, U+2060, U+2066 to U+2069, U+FEFF; unzip.mjs's bidi
+  class and the zero width ones) now stop the follow-up, said with how many
+  and on which lines of the agent's draft ("Ask the event agent for a clean
+  one."); the button is off with that reason, shown in full even when
+  another reason is first; never removed here.
+- R38-4-2's words in the warnings: "The draft is too long to use: <path>",
+  "The draft could not be read: <path>"; ux's words in the follow-up for
+  each case.
+- qa Q17 probe 11 and r38-4 probe 6: the carry-over also holds when a person
+  filed a day earlier moves the derived id, and for his ticks as for his due
+  dates (read from the derived id whose run held the person's first day,
+  only while no event of that id holds them; nothing moved or written).
+- qa Q18: the email labels each link with the article's own title: (one
+  plain line, 200 at most, nothing that does not show), else the link alone;
+  never the file name. Q19: one pair of matching quotes around url: or
+  title: is YAML's. Q20: a tick for a file not among their articles and
+  materials is dropped alone, the rest kept, the warnings say which. Q21: no
+  email address or no recorded basis is said before the button. Q22: links
+  to IP literals or one-word hosts are refused.
+- ux gen 5: "(set by Dinis, 9 Dec 2026, before this event had a record)".
+
+crm.mjs +7 (3,250; R38-4a was +13). events.test.mjs (+3 new, 4 rewritten,
+53); 491/491 on the keeper's order after build-site; browser-events,
+routes, ux, firstvisit, drawers, feedback pass.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwD7pWvWQnonjBFBmkP
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs         | 13 ++++--
+ crm/model/events.mjs      | 78 ++++++++++++++++++++------------
+ crm/site/app.js           |  2 +-
+ crm/site/events-view.mjs  |  7 +--
+ crm/tests/events.test.mjs | 94 +++++++++++++++++++++++++++++----------
+ 5 files changed, 136 insertions(+), 58 deletions(-)
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 88672db..7d74a69 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -193,17 +193,24 @@ export function checkLink(raw) {
+   if (u.protocol !== 'https:') return { error: 'its link is not https' };
+   if (u.username || u.password) return { error: 'its link carries a user name or password' };
+   if (!/^[a-z0-9.-]+$/.test(u.hostname) || /(^|\.)xn--/.test(u.hostname)) return { error: 'its link goes to a host that is not plain ASCII' };
++  // qa Q22: a public name, not a number or a one-word name only this network knows (10.0.0.1, localhost).
++  if (/^[0-9.]+$/.test(u.hostname) || !/[a-z0-9-]\.[a-z]{2,}\.?$/.test(u.hostname)) return { error: 'its link goes to a host that is not a public name' };
+   return { url: u.href, host: u.hostname };
+ }
+ export const DRAFT_MAX = 65536;
+ function dayFileText(p, t) {
+   t = typeof t === 'string' ? t : '';
+   if (p.endsWith('.json')) return t;
+-  if (/^days\/[^/]+\/people\/[^/]+\/draft(-[^/]*)?\.md$/.test(p)) return new TextEncoder().encode(t).length > DRAFT_MAX ? '\u0000it is larger than 64 KB' : t.includes('\u0000') ? '\u0000it holds a NUL character' : t;
++  if (/^days\/[^/]+\/people\/[^/]+\/draft(-[^/]*)?\.md$/.test(p)) return new TextEncoder().encode(t).length > DRAFT_MAX ? '\u0000too long' : t.includes('\u0000') ? '\u0000unreadable' : t;
+   if (!/^days\/[^/]+\/people\/[^/]+\/(article|page)-[^/]*\.md$/.test(p)) return '';
+   const head = t.slice(0, 4096), m = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/.exec(head);
+-  const urls = m ? m[1].split(/\r?\n/).filter((l) => /^url\s*:/.test(l)) : [];
+-  return JSON.stringify(urls.length === 1 ? checkLink(urls[0].replace(/^url\s*:\s*/, '').trim()) : { error: urls.length ? 'it has more than one url: line' : 'it has no url: in its front matter' });
++  // qa Q19: one pair of matching quotes around a value is YAML's, not the value's.
++  const lines = m ? m[1].split(/\r?\n/) : [], val = (k) => lines.filter((l) => new RegExp(`^${k}\\s*:`).test(l)).map((l) => l.replace(/^[a-z]+\s*:\s*/, '').trim().replace(/^(["'])(.*)\1$/, '$2'));
++  const urls = val('url'), titles = val('title'), c = urls.length === 1 ? checkLink(urls[0]) : { error: urls.length ? 'it has more than one url: line' : 'it has no url: in its front matter' };
++  // qa Q18: the article's own title labels its link in the email; kept only when plain (one line, 200 at most, nothing
++  // that does not show), else the link goes alone. Never the file name.
++  const title = titles.length === 1 && titles[0].length <= 200 && !/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/.test(titles[0]) ? titles[0] : '';
++  return JSON.stringify(c.error || !title ? c : { ...c, title });
+ }
+ export function readVault(files, { vault_id = null } = {}) {
+   const messages = new Map();
+diff --git a/crm/model/events.mjs b/crm/model/events.mjs
+index d066c94..b7a0976 100644
+--- a/crm/model/events.mjs
++++ b/crm/model/events.mjs
+@@ -3,7 +3,7 @@
+ // (L1), the people met at it, and five strands per person (L2), all read only: every state comes from data, never guessed.
+ // Kept out of crm.mjs to hold its size; runs the same in Node and the browser (build-site copies it next to crm.mjs).
+ // By cl-2.crm.llm-dev@dinis gen 6, 9 Dec 2026. Apache-2.0.
+-import { outbox, isoSeconds, registerPageView, outboxDraftFile, checkLink as readerLink } from './crm.mjs';
++import { outbox, isoSeconds, registerPageView, outboxDraftFile, emailBasis, checkLink as readerLink } from './crm.mjs';
+ import { pathSteps } from './path.mjs';
+ 
+ const DAY = /^\d{4}-\d{2}-\d{2}$/;
+@@ -66,16 +66,20 @@ export function gatheringWarnings(v) {
+     if (why.length) w.push(`An event record ${usable(g) ? 'is incomplete' : 'is not used'} (${why.join('; ')}): ${g.__path}`);
+   }
+   for (const b of dd.badDues) w.push(`A due date is not used (${b.why}): ${b.path}`);
+-  for (const [p, t] of Object.entries(v.day_files || {})) if (typeof t === 'string' && t.startsWith('\u0000')) w.push(`An event agent's draft is not used (${t.slice(1)}): ${p}`);
++  // crm.security R38-4-2's words.
++  for (const [p, t] of Object.entries(v.day_files || {})) if (typeof t === 'string' && t.startsWith('\u0000')) w.push(`${t === '\u0000too long' ? 'The draft is too long to use' : 'The draft could not be read'}: ${p}`);
+   for (const b of dd.badPicks) w.push(`Ticks are not used (${b.why}): ${b.path}`);
+-  for (const [k, { record, path }] of dd.picks) { const [e, slug] = k.split('/'), m = gatheringPeople(v, e).find((x) => x.slug === slug);
+-    const why = !m ? 'they are for someone not met at an event this vault holds' : picksProblem(record, e, slug, itemFiles(m));
+-    if (why) w.push(`Ticks are not used (${why}): ${path}`); }
++  const carriedPicks = new Set(gatherings(v).flatMap((g) => gatheringPeople(v, g.id).filter((m) => !dd.picks.has(`${g.id}/${m.slug}`)).map((m) => carried(v, g, m, dd.picks)?.key).filter(Boolean)));
++  for (const [k, { record, path }] of dd.picks) { if (carriedPicks.has(k)) continue; const [e, slug] = k.split('/'), m = gatheringPeople(v, e).find((x) => x.slug === slug);
++    const kept = m ? keepFound(record, itemFiles(m)) : { record, gone: [] };
++    const why = !m ? 'they are for someone not met at an event this vault holds' : picksProblem(kept.record, e, slug, itemFiles(m));
++    if (why) w.push(`Ticks are not used (${why}): ${path}`);
++    else for (const f of kept.gone) w.push(`A tick is not used (it names a file not among their articles and materials, ${f}); the other ticks are kept: ${path}`); }
+   // crm.security gen 4 (7): a due date for an event the vault does not hold, or for someone not met at it, is said, not used.
+   const gs = gatherings(v);
+-  const carried = new Set(gs.flatMap((g) => gatheringPeople(v, g.id).filter((m) => !dd.dues.has(`${g.id}/${m.slug}`)).map((m) => carriedDue(v, g, m)?.key).filter(Boolean)));
++  const carriedDues = new Set(gs.flatMap((g) => gatheringPeople(v, g.id).filter((m) => !dd.dues.has(`${g.id}/${m.slug}`)).map((m) => carriedDue(v, g, m)?.key).filter(Boolean)));
+   for (const k of dd.dues.keys()) { const [e, slug] = k.split('/'), g = gs.find((x) => x.id === e);
+-    if (carried.has(k)) continue;
++    if (carriedDues.has(k)) continue;
+     if (!g) w.push(`A due date is for an event this vault does not hold: crm/follow-up/${k}.json`);
+     else if (!gatheringPeople(v, e).some((m) => m.slug === slug)) w.push(`A due date is for someone not met at this event: crm/follow-up/${k}.json`); }
+   const fu = v.manifest?.follow_up;
+@@ -249,18 +253,21 @@ export function dueState(date, now = Date.now()) {
+   const n = Math.round((dayMs(date) - dayMs(utcDay(now))) / 864e5);
+   return n < 0 ? { state: 'overdue', days: -n } : n === 0 ? { state: 'today', days: 0 } : n === 1 ? { state: 'tomorrow', days: 1 } : { state: 'later', days: n };
+ }
+-// qa Q17: a due date Dinis set while the event had no record (on the derived event days-<X>) stays his once a record
+-// takes those days: read from the derived id whose run held the person's first day (X on or before it, a day folder on
+-// every day from X to it), only while no event of that id holds the person. The file is not moved or rewritten.
+-export function carriedDue(v, g, m) {
+-  if (!g || !m || g.derived) return null;
+-  const dd = dayData(v), held = new Set(dd.days.map((d) => d.day)), gs = gatherings(v);
++// qa Q17: what Dinis set (a due date, his ticks) under a derived event id stays his when that id moves: a record takes
++// those days, or a person is filed a day earlier so the run's first day moves (qa probes 11, 12). Read from the derived
++// id whose run held the person's first day (days-<X> or _days-<X>, X on or before it, a day folder on every day from X to
++// it), only while no event of that id holds the person. The file is not moved or rewritten; a newer one under the
++// event's own id wins.
++function carried(v, g, m, map) {
++  if (!g || !m) return null;
++  const held = new Set(dayData(v).days.map((d) => d.day)), gs = gatherings(v);
+   for (let x = m.day; held.has(x); x = plusDays(x, -1)) for (const id of [`days-${x}`, `_days-${x}`]) {
+-    const r = dd.dues.get(`${id}/${m.slug}`);
++    const r = id !== g.id && map.get(`${id}/${m.slug}`);
+     if (r && !gs.some((e) => e.id === id && gatheringPeople(v, id).some((p) => p.slug === m.slug))) return { key: `${id}/${m.slug}`, from_event: id, record: r };
+   }
+   return null;
+ }
++export const carriedDue = (v, g, m) => carried(v, g, m, dayData(v).dues);
+ export function dueFor(v, g, m, s, now = Date.now()) {
+   if (!g || !m) return null;
+   const c = dayData(v).dues.get(`${g.id}/${m.slug}`) ? null : carriedDue(v, g, m);
+@@ -346,10 +353,17 @@ export function picksProblem(r, event, person, allowed) {
+   if (!ISO.test(r.at || '')) return 'its time is not an ISO time';
+   return '';
+ }
++// qa Q20: a tick for a file not (or no longer) among their articles and materials is dropped alone; the rest are kept, and the warnings say which.
++function keepFound(r, allowed) {
++  if (!r || typeof r !== 'object' || !Array.isArray(r.items)) return { record: r, gone: [] };
++  const gone = r.items.filter((i) => i && typeof i === 'object' && typeof i.file === 'string' && !allowed.includes(i.file)).map((i) => i.file);
++  return { record: gone.length ? { ...r, items: r.items.filter((i) => !gone.includes(i?.file)) } : r, gone };
++}
+ function validPicks(v, m) {
+-  const e = gatherings(v).find((g) => gatheringPeople(v, g.id).some((x) => x.slug === m.slug && x.day === m.day))?.id;
+-  const k = e && dayData(v).picks.get(`${e}/${m.slug}`);
+-  return k && !picksProblem(k.record, e, m.slug, itemFiles(m)) ? k.record : null;
++  const g = gatherings(v).find((x) => gatheringPeople(v, x.id).some((y) => y.slug === m.slug && y.day === m.day)), e = g?.id;
++  const own = e && dayData(v).picks.get(`${e}/${m.slug}`), c = own ? null : carried(v, g, m, dayData(v).picks);
++  const k = own || c?.record, at = own ? e : c?.from_event, r = k && keepFound(k.record, itemFiles(m)).record;
++  return r && !picksProblem(r, at, m.slug, itemFiles(m)) ? r : null;
+ }
+ // The strand words (ux gen 5): "2 of 5 decided (1 to send, 1 to skip); 3 waiting for you"; "Decided: 2 to send, 3 skipped".
+ function tickState(files, pk) {
+@@ -365,6 +379,7 @@ const NO_LINK = 'No link yet. Ask the newsroom agent for its link.';
+ // The checks live in readVault's reader (crm.mjs checkLink, R38-4a), which keeps only url.href or an error; they run
+ // again here on what it kept.
+ export function checkLink(raw) { const c = readerLink(raw); return c.error ? c : { href: c.url, host: c.host }; }
++const linkTitle = (t) => (typeof t === 'string' && t.length <= 200 && !/[\u0000-\u001f\u007f-\u009f]/.test(t) && !hiddenChars(t) ? t : '');
+ // m: a person met (gatheringPeople); file: "<day>/<name>" from their own list.
+ export function linkFor(v, m, file) {
+   if (!itemFiles(m).includes(file) || !/\.md$/.test(file)) return { error: NO_LINK };
+@@ -373,7 +388,7 @@ export function linkFor(v, m, file) {
+   if (r && typeof r.error === 'string') return { error: /no url/.test(r.error) ? NO_LINK : `${NO_LINK} (${r.error})` };
+   if (!r || typeof r.url !== 'string') return { error: NO_LINK };
+   const c = checkLink(r.url);
+-  return c.error ? { error: `${NO_LINK} (${c.error})` } : c;
++  return c.error ? { error: `${NO_LINK} (${c.error})` } : { ...c, ...(linkTitle(r.title) ? { title: r.title } : {}) };
+ }
+ // The items on one person's page: each found file, its tick, its order and its link.
+ export function pickItems(v, m) {
+@@ -392,18 +407,21 @@ export function picksFile(v, eventId, slug, { items, placement = '', by, at }) {
+   if (why) throw new Error(`These ticks cannot be saved: ${why}.`);
+   return { path, text: JSON.stringify(r, null, 2) + '\n' };
+ }
+-// crm.security gen 4 (R38-4a): characters that do not show but can reorder or hide text (bidi controls U+202A to U+202E
+-// and U+2066 to U+2069, zero width U+200B to U+200D, U+FEFF). Said in a plain warning, never removed silently.
+-export const HIDDEN = /[\u202a-\u202e\u2066-\u2069\u200b-\u200d\ufeff]/g;
++// crm.security gen 4 (R38-4-1): characters that do not show but can reorder or hide text (bidi controls and marks U+200E,
++// U+200F, U+202A to U+202E, U+2066 to U+2069, as crm/site/unzip.mjs; zero width U+200B to U+200D, U+2060, U+FEFF). They
++// stop the follow-up, said with how many and on which lines, until the event agent removes them; never removed here.
++export const HIDDEN = /[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
+ export const hiddenChars = (t) => (String(t || '').match(HIDDEN) || []).length;
++export const hiddenLines = (t) => String(t || '').split('\n').flatMap((l, i) => (l.match(HIDDEN) ? [i + 1] : []));
+ // The agent's draft (draft.md, else the first draft-*.md): its "Subject:" first line and the rest as the body.
+ export function agentDraft(v, m) {
+   const f = m.files.filter((x) => /\/draft\.md$/.test(x)).concat(m.files.filter((x) => /\/draft-[^/]*\.md$/.test(x)).sort())[0];
+   if (!f) return null;
+   const [day, name] = f.split('/'), t = String((v.day_files || {})[`days/${day}/people/${m.slug}/${name}`] || '');
+   if (t.startsWith('\u0000')) return { file: f, refused: t.slice(1), subject: '', body: '' };
++  const n = hiddenChars(t), lines = hiddenLines(t);
+   const s = /^Subject:[ \t]*(.*)\r?\n/.exec(t);
+-  return { file: f, subject: s ? s[1].trim() : '', body: (s ? t.slice(s[0].length) : t).replace(/^\s*\n/, '') };
++  return { file: f, subject: s ? s[1].trim() : '', body: (s ? t.slice(s[0].length) : t).replace(/^\s*\n/, ''), hidden: n, hidden_lines: lines };
+ }
+ // What "Make the follow-up with N links" would write: the agent's text, then each Send item's title and link, in his
+ // order. Problems stop it, in words; nothing is made up (no subject, body or link that is not in the folder).
+@@ -414,14 +432,18 @@ export function assembleFollowUp(v, eventId, slug) {
+   if (!send.length) problems.push('Tick at least one to send, or skip them all.');
+   for (const i of send) if (i.link.error) problems.push(`${i.title}: ${i.link.error}`);
+   if (!d) problems.push('There is no draft from the event agent yet.');
+-  else if (d.refused) problems.push(`The event agent's draft is not used (${d.refused}). Ask the event agent for a shorter one.`);
++  else if (d.refused === 'too long') problems.push('The event agent\'s draft is not used (it is larger than 64 KB). Ask the event agent for a shorter one.');
++  else if (d.refused) problems.push('The event agent\'s draft could not be read. Ask the event agent to save it again.');
++  else if (d.hidden) problems.push(`The draft has ${d.hidden === 1 ? '1 character' : `${d.hidden} characters`} you cannot see, which can change how the text reads (${d.hidden_lines.length === 1 ? 'line' : 'lines'} ${d.hidden_lines.join(', ')} of ${d.file.slice(d.file.indexOf('/') + 1)}). Ask the event agent for a clean one.`);
+   else if (!d.subject) problems.push('The agent\'s draft has no "Subject:" line. Ask the event agent to add one.');
+   if (!m.person) problems.push('They have no shared record (people/<slug>.json) with a company and an email address yet.');
+-  const links = send.filter((i) => !i.link.error).map((i) => ({ title: i.title, href: i.link.href, host: i.link.host }));
+-  const text = d && !d.refused ? `${d.body.replace(/\s+$/, '')}\n\n${links.map((l) => `${l.title}: ${l.href}`).join('\n')}\n` : '';
+-  const hidden = hiddenChars(`${d?.subject || ''}\n${text}`);
+-  return { problems, links, subject: d?.subject || '', text, person: m.person, placement: picksFor(v, m)?.placement || '',
+-    warnings: hidden ? [`The draft has ${hidden === 1 ? 'a character' : `${hidden} characters`} you cannot see, which can change how the text reads. Read it with care before you approve, or ask the event agent for a clean one.`] : [] };
++  // qa Q21: what the write would refuse, said before the button.
++  else if (!(m.person.emails || []).length) problems.push(`${m.person.name || m.slug} has no email address in their shared record yet.`);
++  else if (!emailBasis(m.person)) problems.push(`${m.person.name || m.slug} has no recorded basis for email: record one first (People, on the company's page).`);
++  // qa Q18: each link labelled with the article's own title, or alone; never the file name.
++  const links = send.filter((i) => !i.link.error).map((i) => ({ title: i.title, label: i.link.title || '', href: i.link.href, host: i.link.host }));
++  const text = d && !d.refused ? `${d.body.replace(/\s+$/, '')}\n\n${links.map((l) => (l.label ? `${l.label}: ${l.href}` : l.href)).join('\n')}\n` : '';
++  return { problems, links, subject: d?.subject || '', text, person: m.person, placement: picksFor(v, m)?.placement || '' };
+ }
+ // The new outbox draft (never the agent's draft.md, an existing draft or a signed one): id made by the page, refused if
+ // it exists; approved only through the existing sign-off, which binds these bytes.
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 06a83a8..4b58047 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -1384,7 +1384,7 @@ function wireCrud() {
+   for (const b of document.querySelectorAll('.picks-place [data-place]')) b.addEventListener('click', () => { const box = b.closest('.picks-place'), e = box.dataset.event, slug = box.dataset.slug, form = $('#picks-form');
+     dueAsk(box, b.dataset.place === 'first' ? 'Put the links in this follow-up?' : 'Keep the links for a second message?', () => [EV.picksFile(V, e, slug, { items: picksNow(e, slug)?.items || pickItemsNow(form), placement: b.dataset.place, by: me(), at: nowIso() })], 'Kept for this person; you can change it on their page. Only this file is written.'); });
+   $('#fu-make')?.addEventListener('click', () => { const box = $('.picks-place'), e = box.dataset.event, slug = box.dataset.slug, a = EV.assembleFollowUp(V, e, slug);
+-    const whole = `${(a.warnings || []).map((x) => `<p class="warn hidden-chars">${esc(x)}</p>`).join('')}<p><strong>${esc(a.subject)}</strong></p><pre tabindex="0">${esc(a.text)}</pre><ul>${a.links.map((l) => `<li>${esc(l.title)}: goes to ${esc(l.host)}</li>`).join('')}</ul><p class="small muted">A new draft for you to read and approve as any other; nothing is sent from here.</p>`;
++    const whole = `<p><strong>${esc(a.subject)}</strong></p><pre tabindex="0">${esc(a.text)}</pre><ul>${a.links.map((l) => `<li>${esc(l.label || l.title)}: goes to ${esc(l.host)}</li>`).join('')}</ul><p class="small muted">A new draft for you to read and approve as any other; nothing is sent from here.</p>`;
+     let files; try { if (!me()) return askName(); files = EV.followUpDraftFiles(V, e, slug, { id: newId('fu'), at: nowIso(), by: me() }); } catch (err) { const w = box.querySelector('.warn') || $('#form-error'); if (w) w.textContent = err.message; return; }
+     ask('Make this follow-up draft?', () => files, whole); });
+   $('#due-clear')?.addEventListener('click', (ev) => { const f = ev.target.closest('form');
+diff --git a/crm/site/events-view.mjs b/crm/site/events-view.mjs
+index 0fdadbc..3cf1b60 100644
+--- a/crm/site/events-view.mjs
++++ b/crm/site/events-view.mjs
+@@ -19,7 +19,7 @@ export function dueWords(d) {
+   return `${day(d.date)}${st ? `, ${st}` : ''}`;
+ }
+ const dueHtml = (d) => (d?.counts ? `<span class="due due-${esc(d.state)}">${d.state === 'overdue' ? '<span class="due-mark" aria-hidden="true">!</span> ' : ''}${esc(dueWords(d))}</span>` : '');
+-const dueSource = (d) => (d.from === 'set' ? `set by ${d.by}${d.at ? `, ${day(d.at)}` : ''}${d.carried_from ? ', when this event had no record' : ''}` : `worked out from: met ${day(d.met)} plus ${plural(d.gap.due_after, d.gap.unit === 'working days' ? 'working day' : 'day', d.gap.unit)}`);
++const dueSource = (d) => (d.from === 'set' ? `set by ${d.by}${d.at ? `, ${day(d.at)}` : ''}${d.carried_from ? ', before this event had a record' : ''}` : `worked out from: met ${day(d.met)} plus ${plural(d.gap.due_after, d.gap.unit === 'working days' ? 'working day' : 'day', d.gap.unit)}`);
+ // Error names are for agents (ux gen 5 W1, as patch V): to the console once each, never on the page.
+ const LOGGED = new Set();
+ const logOnce = (msg) => { if (LOGGED.has(msg)) return; LOGGED.add(msg); if (typeof window !== 'undefined') console.warn(msg); };
+@@ -116,8 +116,9 @@ export function picksBlock(v, g, m, s, { canSet = true } = {}) {
+   const why = a.problems?.[0] || '';
+   const make = placement === 'first' ? `<p><button type="button" id="fu-make"${why ? ' disabled aria-describedby="fu-why"' : ''}>Make the follow-up with ${n} ${n === 1 ? 'link' : 'links'}</button>${why ? ` <span class="small warn" id="fu-why">${esc(why)}</span>` : ''}</p>`
+     : placement === 'second' ? '<p class="small muted">The links wait for a second message, made once the follow-up is sent.</p>' : '';
+-  // crm.security gen 4 (R38-4a): characters that do not show are said plainly, beside the button and in the confirm step.
+-  const hidden = placement === 'first' && a.warnings?.length ? `<p class="warn hidden-chars">${esc(a.warnings[0])}</p>` : '';
++  // crm.security R38-4-1: characters that do not show stop the follow-up; said in full beside the button even when
++  // another reason is first.
++  const hid = (a.problems || []).find((p) => /you cannot see/.test(p)), hidden = placement === 'first' && hid && hid !== why ? `<p class="warn hidden-chars">${esc(hid)}</p>` : '';
+   return `<section aria-labelledby="picks-h" class="picks"><h2 id="picks-h">Articles and materials</h2>
+   <form id="picks-form" data-event="${esc(g.id)}" data-slug="${esc(m.slug)}">${items.map(item).join('')}${canSet ? '<p><button type="submit">Save these ticks</button> <span class="warn" role="alert"></span></p>' : ''}</form>
+   ${canSet ? `<div class="picks-place" data-event="${esc(g.id)}" data-slug="${esc(m.slug)}">${ask}${make}${hidden}</div>` : ''}</section>`;
+diff --git a/crm/tests/events.test.mjs b/crm/tests/events.test.mjs
+index 8ea395a..90601fd 100644
+--- a/crm/tests/events.test.mjs
++++ b/crm/tests/events.test.mjs
+@@ -450,7 +450,7 @@ const anaOf = (v) => EV.gatheringPeople(v, EID).find((m) => m.slug === 'ana-a');
+ test('R38-4: readVault keeps the agent draft whole, an article\'s url only, and nothing else of a day file', () => {
+   const v = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/article-big.md': L('https://news.example.com/big', 'x: ' + 'a'.repeat(5000) + '\n') }));
+   assert.equal(v.day_files['days/2026-12-09/people/ana-a/draft.md'], 'Subject: Good to meet you\n\nHello Ana,\nthanks for the talk.\n');
+-  assert.equal(v.day_files['days/2026-12-09/people/ana-a/article-one.md'], '{"url":"https://news.example.com/one","host":"news.example.com"}', 'checked in the reader: url.href and host only (R38-4a)');
++  assert.equal(v.day_files['days/2026-12-09/people/ana-a/article-one.md'], '{"url":"https://news.example.com/one","host":"news.example.com","title":"Made-up"}', 'checked in the reader: url.href, host and a plain title only (R38-4a, Q18)');
+   assert.equal(v.day_files['days/2026-12-09/people/ana-a/notes.md'], '');
+   assert.match(v.day_files['days/2026-12-09/people/ana-a/article-big.md'], /"error"/, 'a front matter over 4 KB is not read');
+   const two = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/article-one.md': L('https://news.example.com/one', 'url: https://evil.example.com/\n') }));
+@@ -489,8 +489,8 @@ test('security R38-4 1: a picks file never yields a due date and a due file neve
+   assert.equal(EV.picksFor(v, anaOf(v)).items.length, 1);
+   assert.ok(!EV.gatheringWarnings(v).length, EV.gatheringWarnings(v).join('\n'));
+   const bad = CRM.readVault(l4({ [PK]: pick([{ file: '2026-12-09/notes.md', choice: 'send', order: 0 }]) }));
+-  assert.ok(EV.gatheringWarnings(bad).includes(`Ticks are not used (an item names a file not found in their folder): ${PK}`));
+-  assert.equal(EV.picksFor(bad, anaOf(bad)), null);
++  assert.ok(EV.gatheringWarnings(bad).includes(`A tick is not used (it names a file not among their articles and materials, 2026-12-09/notes.md); the other ticks are kept: ${PK}`), EV.gatheringWarnings(bad).join('|'));
++  assert.deepEqual(EV.picksFor(bad, anaOf(bad)).items, [], 'the reader\'s own list still decides (qa Q20: only that tick is dropped)');
+ });
+ 
+ test('R38-4: strand words, W3 order and the follow-up text, in his order, from the folder only', () => {
+@@ -507,9 +507,9 @@ test('R38-4: strand words, W3 order and the follow-up text, in his order, from t
+   s = EV.strands(v, anaOf(v));
+   assert.equal(s.articles.why, 'Decided: 2 to send, 0 skipped'); assert.equal(s.materials.why, 'Decided: 0 to send, 1 skipped');
+   const a = EV.assembleFollowUp(v, EID, 'ana-a');
+-  assert.deepEqual(a.problems, ['They have no shared record (people/<slug>.json) with a company and an email address yet.'].filter(() => !a.person));
++  assert.deepEqual(a.problems, ['Ana Example has no recorded basis for email: record one first (People, on the company\'s page).'], 'qa Q21: said before the button');
+   assert.equal(a.subject, 'Good to meet you');
+-  assert.equal(a.text, 'Hello Ana,\nthanks for the talk.\n\narticle-two.md: https://news.example.com/two?x=1\narticle-one.md: https://news.example.com/one\n');
++  assert.equal(a.text, 'Hello Ana,\nthanks for the talk.\n\nMade-up: https://news.example.com/two?x=1\nMade-up: https://news.example.com/one\n', 'qa Q18: labelled with the article\'s title, never its file name');
+   assert.deepEqual(a.links.map((x) => x.host), ['news.example.com', 'news.example.com']);
+ });
+ 
+@@ -532,7 +532,7 @@ test('security R38-4 3: a NEW outbox draft, never an overwrite, not approved unt
+   const out = EV.followUpDraftFiles(v, EID, 'ana-a', { id: 'fu-00000001', at: '2026-12-09T15:40:00Z', by: 'Dinis' });
+   assert.equal(out.length, 1); assert.equal(out[0].path, 'drafts/fu-00000001.json');
+   const d = JSON.parse(out[0].text);
+-  assert.equal(d.created_by, 'Dinis'); assert.equal(d.subject, 'Good to meet you'); assert.match(d.text, /article-one\.md: https:\/\/news\.example\.com\/one\n$/);
++  assert.equal(d.created_by, 'Dinis'); assert.equal(d.subject, 'Good to meet you'); assert.match(d.text, /\nMade-up: https:\/\/news\.example\.com\/one\n$/);
+   assert.ok(!out[0].text.includes('BODY-MARKER-55e1'));
+   const v2 = CRM.readVault({ ...files, [out[0].path]: out[0].text });
+   assert.throws(() => EV.followUpDraftFiles(v2, EID, 'ana-a', { id: 'fu-00000001', at: '2026-12-09T15:41:00Z', by: 'Dinis' }), /already there; nothing is overwritten/);
+@@ -576,7 +576,7 @@ test('security R38-3-1: the confirm step names a file there that is not a due da
+ // R38-4a: crm.security gen 4's reader-side checks (15:20 UTC 9 Dec) and qa gen 3's Q17 (Site__Agent__QA 17e72c1).
+ test('security R38-4a: the reader checks each link and keeps url.href and host, or an error, never the raw line', () => {
+   const at = (u) => CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/article-one.md': L(u) })).day_files['days/2026-12-09/people/ana-a/article-one.md'];
+-  assert.equal(at('https://News.Example.com/a?b=1'), '{"url":"https://news.example.com/a?b=1","host":"news.example.com"}');
++  assert.equal(at('https://News.Example.com/a?b=1'), '{"url":"https://news.example.com/a?b=1","host":"news.example.com","title":"Made-up"}');
+   for (const [u, why] of [['https://u:p@news.example.com/', /user name/], ['http://news.example.com/', /not https/], ['https://xn--80ak6aa92e.example/', /not plain ASCII/], ['https://nеws.example.com/', /other characters/], ['https://news.example.com/' + 'a'.repeat(2050), /too long/]]) {
+     const kept = at(u);
+     assert.match(JSON.parse(kept).error || '', why, u); assert.ok(!kept.includes('u:p') && !kept.includes('xn--') && !kept.includes('nеws') && !kept.includes('a'.repeat(100)), 'the raw line is not kept');
+@@ -585,32 +585,59 @@ test('security R38-4a: the reader checks each link and keeps url.href and host,
+   assert.match(EV.linkFor(v, anaOf(v), '2026-12-09/article-one.md').error, /^No link yet\. Ask the newsroom agent for its link\. \(its link carries a user name or password\)$/);
+ });
+ 
+-test('security R38-4a: an agent draft over 64 KB, or with a NUL, is not used and is said', () => {
+-  for (const [t, why] of [['Subject: Hi\n\n' + 'x'.repeat(65536), /larger than 64 KB/], ['Subject: Hi\n\nA\u0000B\n', /NUL/]]) {
++test('security R38-4-2: an agent draft over 64 KB, or with a NUL, is not used and is said', () => {
++  for (const [t, stop, warn] of [['Subject: Hi\n\n' + 'x'.repeat(65536), "The event agent's draft is not used (it is larger than 64 KB). Ask the event agent for a shorter one.", 'The draft is too long to use'],
++    ['Subject: Hi\n\nA\u0000B\n', "The event agent's draft could not be read. Ask the event agent to save it again.", 'The draft could not be read']]) {
+     const v = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/draft.md': t, [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }], { placement: 'first' }) }));
+-    assert.ok(!JSON.stringify(v.day_files).includes('xxxxxxxx'), 'the text is not kept');
++    assert.ok(!JSON.stringify(v.day_files).includes('xxxxxxxx') && !JSON.stringify(v.day_files).includes('A\\u0000B'), 'the text is not kept');
+     const a = EV.assembleFollowUp(v, EID, 'ana-a');
+-    assert.ok(a.problems.some((p) => /^The event agent's draft is not used \(/.test(p) && why.test(p)), a.problems.join('|'));
++    assert.ok(a.problems.includes(stop), a.problems.join('|'));
+     assert.equal(a.text, '', 'nothing is assembled from it');
+-    assert.ok(EV.gatheringWarnings(v).some((w) => why.test(w) && w.endsWith(': days/2026-12-09/people/ana-a/draft.md')));
++    assert.ok(EV.gatheringWarnings(v).includes(`${warn}: days/2026-12-09/people/ana-a/draft.md`), EV.gatheringWarnings(v).join('|'));
+   }
+   const ok = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/draft.md': 'Subject: Hi\n\n' + 'x'.repeat(65000) }));
+   assert.ok(ok.day_files['days/2026-12-09/people/ana-a/draft.md'].startsWith('Subject: Hi'), 'up to 64 KB is kept whole');
+ });
+ 
+-test('security R38-4a: characters that do not show are warned beside the button and in the confirm step, never removed', async () => {
++test('security R38-4-1: characters that do not show stop the follow-up, said with how many and which lines; a clean draft goes', async () => {
+   const EVV = await import('../site/events-view.mjs');
+-  const files = l4({ 'days/2026-12-09/people/ana-a/draft.md': 'Subject: Good to\u202e meet you\n\nHello\u200b Ana,\ufeff thanks\n', [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }], { placement: 'first' }) });
+-  const v = CRM.readVault(files), a = EV.assembleFollowUp(v, EID, 'ana-a');
+-  assert.deepEqual(a.problems, [], 'a warning, not a stop'); assert.equal(EV.hiddenChars(`${a.subject}\n${a.text}`), 3);
+-  assert.match(a.warnings[0], /^The draft has 3 characters you cannot see, which can change how the text reads\./);
+-  assert.ok(a.text.includes('\u200b'), 'kept as the agent wrote it: Dinis decides');
+-  assert.match(EVV.picksBlock(v, EV.gatherings(v).find((g) => g.id === EID), anaOf(v), {}), /class="warn hidden-chars">The draft has 3 characters/);
+-  for (const c of ['\u202a', '\u202d', '\u2066', '\u2069', '\u200c', '\u200d']) assert.equal(EV.hiddenChars(`a${c}b`), 1, c.codePointAt(0).toString(16));
++  const basis = { 'people/ana-a.json': j({ schema: 'crm.person/1', id: 'ana-a', name: 'Ana Example', org: 'acme', emails: ['ana@acme.example'], email_basis: { text: 'met at a made-up event, asked for the links', by: 'Dinis', at: '2026-12-09T12:00:00Z' }, added_at: '2026-12-09T10:00:00Z' }) };
++  const ticks = { [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }], { placement: 'first' }) };
++  const v = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/draft.md': 'Subject: Good to‮ meet you\n\nHello​ Ana,﻿ thanks\n', ...ticks, ...basis }));
++  const a = EV.assembleFollowUp(v, EID, 'ana-a');
++  assert.deepEqual(a.problems, ['The draft has 3 characters you cannot see, which can change how the text reads (lines 1, 3 of draft.md). Ask the event agent for a clean one.']);
++  assert.throws(() => EV.followUpDraftFiles(v, EID, 'ana-a', { id: 'fu-00000001', at: '2026-12-09T15:40:00Z', by: 'Dinis' }), /cannot see/, 'no draft is made');
++  assert.match(EVV.picksBlock(v, EV.gatherings(v).find((g) => g.id === EID), anaOf(v), {}), /id="fu-make" disabled[^>]*>Make the follow-up with 1 link<\/button> <span class="small warn" id="fu-why">The draft has 3 characters you cannot see/);
++  const one = EV.assembleFollowUp(CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/draft.md': 'Subject: Hi\n\nHello⁦ Ana\n', ...ticks, ...basis })), EID, 'ana-a');
++  assert.deepEqual(one.problems, ['The draft has 1 character you cannot see, which can change how the text reads (line 3 of draft.md). Ask the event agent for a clean one.']);
++  for (const c of ['‎', '‏', '‪', '‭', '⁠', '⁦', '⁩', '‌', '‍']) assert.equal(EV.hiddenChars(`a${c}b`), 1, c.codePointAt(0).toString(16));
+   assert.equal(EV.hiddenChars('plain text, é and — included'), 0);
+-  assert.deepEqual(EV.assembleFollowUp(CRM.readVault(l4({ [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }], { placement: 'first' }) })), EID, 'ana-a').warnings, []);
+-  const app = readFileSync(new URL('../site/app.js', import.meta.url), 'utf8');
+-  assert.match(app, /\(a\.warnings \|\| \[\]\)\.map\(\(x\) => `<p class="warn hidden-chars">\$\{esc\(x\)\}<\/p>`\)/, 'the confirm step shows it, escaped');
++  const clean = CRM.readVault(l4({ ...ticks, ...basis }));
++  assert.deepEqual(EV.assembleFollowUp(clean, EID, 'ana-a').problems, [], 'a clean draft goes');
++  assert.equal(EV.followUpDraftFiles(clean, EID, 'ana-a', { id: 'fu-00000001', at: '2026-12-09T15:40:00Z', by: 'Dinis' }).length, 1);
++  // A title with such a character is not used: the link goes alone.
++  const t = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/article-one.md': L('https://news.example.com/one').replace('title: Made-up', 'title: Made‮up'), ...ticks, ...basis }));
++  assert.match(EV.assembleFollowUp(t, EID, 'ana-a').text, /\n\nhttps:\/\/news\.example\.com\/one\n$/);
++});
++
++test('qa Q18, Q19, Q22: titles label links, quotes are YAML\'s, private and one-word hosts are refused', () => {
++  const at = (fm) => JSON.parse(CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/article-one.md': `---\n${fm}---\nx\n` })).day_files['days/2026-12-09/people/ana-a/article-one.md']);
++  assert.deepEqual(at('title: "Why it matters"\nurl: "https://news.example.com/q"\n'), { url: 'https://news.example.com/q', host: 'news.example.com', title: 'Why it matters' });
++  assert.deepEqual(at("url: 'https://news.example.com/q'\n"), { url: 'https://news.example.com/q', host: 'news.example.com' }, 'no title: the link alone');
++  assert.deepEqual(at('url: "https://news.example.com/q\'\n'), { error: 'its link is not a web address' }, 'quotes that do not match are kept, and refused');
++  assert.equal(at('title: ' + 'a'.repeat(201) + '\nurl: https://news.example.com/q\n').title, undefined, 'a title over 200 is not used');
++  for (const u of ['https://10.0.0.1/x', 'https://localhost/x', 'https://127.0.0.1/', 'https://intranet/x', 'https://192.168.1.1/x']) assert.match(EV.checkLink(u).error || '', /not a public name/, u);
++  assert.equal(EV.checkLink('https://news.example.com./x').host, 'news.example.com.');
++});
++
++test('qa Q20 and Q21: a tick for a gone file is dropped alone; a person with no email or basis stops the button', () => {
++  const files = l4({ [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }, { file: '2026-12-09/article-gone.md', choice: 'send', order: 1 }], { placement: 'first' }) });
++  const v = CRM.readVault(files);
++  assert.deepEqual(EV.picksFor(v, anaOf(v)).items.map((i) => i.file), ['2026-12-09/article-one.md'], 'the other Send is kept');
++  assert.ok(EV.gatheringWarnings(v).includes(`A tick is not used (it names a file not among their articles and materials, 2026-12-09/article-gone.md); the other ticks are kept: ${PK}`));
++  const noMail = CRM.readVault({ ...files, 'people/ana-a.json': j({ schema: 'crm.person/1', id: 'ana-a', name: 'Ana Example', org: 'acme', added_at: '2026-12-09T10:00:00Z' }) });
++  assert.ok(EV.assembleFollowUp(noMail, EID, 'ana-a').problems.includes('Ana Example has no email address in their shared record yet.'));
++  assert.ok(EV.assembleFollowUp(v, EID, 'ana-a').problems.includes('Ana Example has no recorded basis for email: record one first (People, on the company\'s page).'));
+ });
+ 
+ test('security R38-4a: a follow-up draft changed after his sign-off fails the sign-off check', async () => {
+@@ -657,3 +684,24 @@ test('qa Q17: a due date set while the event had no record is carried over when
+   const gap = CRM.readVault({ ...base(), ...due('days-2026-12-05', 'ana-a', '2026-12-12'), 'days/2026-12-05/people/dd-d/record.json': rec('dd-d', '2026-12-05'), ...bh('2026-12-08', '2026-12-10') });
+   assert.equal(EV.dueFor(gap, EV.gatherings(gap).find((x) => x.id === 'bh-eu'), EV.gatheringPeople(gap, 'bh-eu').find((x) => x.slug === 'ana-a'), null, NOW), null);
+ });
++
++test('qa Q17 probes 11, 12 and r38-4 probe 6: a person filed a day earlier moves the derived id; due date and ticks stay', () => {
++  const only9 = () => { const b = base(); for (const k of Object.keys(b)) if (k.startsWith('days/2026-12-08/')) delete b[k]; return b; };
++  const due = { 'crm/follow-up/days-2026-12-09/ana-a.json': j({ v: 1, event: 'days-2026-12-09', person: 'ana-a', due: '2026-12-12', by: 'Dinis', at: '2026-12-09T15:00:00Z' }) };
++  const ticks = { 'crm/follow-up/days-2026-12-09/ana-a.picks.json': j({ v: 1, event: 'days-2026-12-09', person: 'ana-a', items: [{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }], by: 'Dinis', at: '2026-12-09T15:30:00Z' }),
++    'days/2026-12-09/people/ana-a/article-one.md': L('https://news.example.com/one') };
++  const before = CRM.readVault({ ...only9(), ...due, ...ticks });
++  assert.deepEqual(EV.gatherings(before).map((g) => g.id), ['days-2026-12-09']);
++  const v = CRM.readVault({ ...base(), ...due, ...ticks }); // cy-c filed on 8 Dec: the run now starts on the 8th
++  const g = EV.gatherings(v).find((x) => x.id === 'days-2026-12-08'), m = EV.gatheringPeople(v, 'days-2026-12-08').find((x) => x.slug === 'ana-a');
++  assert.ok(g && !EV.gatherings(v).some((x) => x.id === 'days-2026-12-09'), 'the derived id moved');
++  const d = EV.dueFor(v, g, m, null, NOW);
++  assert.deepEqual([d.date, d.carried_from], ['2026-12-12', 'days-2026-12-09']);
++  assert.equal(EV.picksFor(v, m).items[0].choice, 'send', 'his ticks stay');
++  assert.deepEqual(EV.gatheringWarnings(v).filter((w) => w.includes('crm/follow-up/')), [], 'neither is called orphaned');
++  // And once a record takes the days.
++  const r = CRM.readVault({ ...base(), ...due, ...ticks, 'crm/gatherings/bh-eu.json': j({ schema: 'crm.gathering/1', id: 'bh-eu', name: 'Made-up Con', starts: '2026-12-08', ends: '2026-12-10', added_by: 'Dinis', added_at: '2026-12-09T16:00:00Z' }) });
++  const rm = EV.gatheringPeople(r, 'bh-eu').find((x) => x.slug === 'ana-a');
++  assert.equal(EV.picksFor(r, rm).items.length, 1);
++  assert.equal(EV.dueFor(r, EV.gatherings(r).find((x) => x.id === 'bh-eu'), rm, null, NOW).date, '2026-12-12');
++});
+-- 
+2.43.0
+
