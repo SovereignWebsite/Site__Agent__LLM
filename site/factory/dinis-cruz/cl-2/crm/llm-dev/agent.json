@@ -43,7 +43,7 @@
     "cl-2.crm.sherpa (session_01Kw9UwDyG6gV854eeFQXjtS)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen5.md (660ba65)",
-  "state": "🟢 ♻️ hand-over written; Z to Z2 reviewed (security PASS, qa PASS on Y and Z, ux agreed); only signing the swap and holding",
+  "state": "🟢 💤 hand-over written; every review of Y to Z2 passes (qa b19f5c4, security 01b9307, ux); idle until gen 6",
   "plan": "plan.md",
   "waiting_on": [
     {
@@ -69,7 +69,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md just before 380k when working on my own; if Dinis is actively working with me, no recycle: compaction and reload from this area (Site__Agent__Maestro CLAUDE.md cd28b00)",
-  "updated": "2026-12-09T00:44Z",
+  "updated": "2026-12-09T00:51Z",
   "previous_generations": [
     {
       "generation": 1,
