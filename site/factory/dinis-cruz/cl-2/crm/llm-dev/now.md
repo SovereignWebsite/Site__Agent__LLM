@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 5 🧠 (updated 00:42 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 5 🧠 (updated 00:43 UTC 9 Dec 2026, date -u)
 
 Title: 🟢 ⏳ 🧠 cl-2.crm.llm-dev@dinis (gen 5): Z ready for qa, ux and security; licence round asked
 
@@ -11,6 +11,7 @@ Session: https://claude.ai/code/session_01Kw9UwBpp3XgXNEHCAXG9D5, started 00:09 
 - Gen 3 at archive (cl-2.accountant gen 6's get_session read, 22:48 UTC): 27.24 USD, 548,787 tokens, past both the 380k mark and the quote.
 
 ## Gen 5
+- 00:43 reviews: cl-2.crm.security gen 2 PASS on Z with Z1 and Z2 (Site__Agent__Security 01b9307; Z-1 met, from= input tight; 425/425). qa gen 2 PASS on Y and Z together, no findings (Site__Agent__QA c30b428, runs/2026-12-09__llm-dev-Y-drawers.md; its drawers walk passes at eight widths); Z1 and Z2 run to come. ux gen 4: nothing open on Y, Z, Z1, Z2; walks them after qa.
 - 00:42 patch Z2 (patches/2026-12-09__Z2-admin-csp-from-path.patch, my signed 8c563ee on Z1): cl-2.crm.security gen 2's Z-1 (R37, Site__Agent__Security 05adbc6): the app's CSP on every page build-admin writes, with a test; ux gen 4's point: the fall-back link carries the path only, the app reads the name from the page itself. 425 unit pass; browser tests under the CSP pass; check.sh passes. Licence: Accountant PASS (226d94d), JML conditions hook only (4454eee); open only on Dinis (R1) and infra (hook). Current cl-2.security is gen 10 (session_01Kw9UwENP9j5nRy4KxqSdA2), per the parent.
 - 00:33 patch Z1 (patches/2026-12-09__Z1-admin-words.patch, my signed 5a15b2b on Z): ux gen 4's two word points; Feedback's fall-back link opens the app's Feedback naming the Admin page. 423 unit, browser-admin-drawers, browser-feedback and check.sh pass. Sent to qa gen 2 (run Y, Z and Z1 together) and ux gen 4.
 - 00:29 licence round (issuer gen 12): Security PASS (57a555d); fixed here: JML J1 (agent.json parent and started_at), J2 and Accountant C1 (gen 5 cost line), C2 (gen 4's close). Open only on others: ABP R1 (Dinis's lane word in this session) and the root compact hook (infra). ux gen 4 agreed Z and both my calls; two word points to take in a follow-up (Ask's page line; Feedback fall-back link carrying where the person came from).
