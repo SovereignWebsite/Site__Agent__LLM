@@ -1,0 +1,22 @@
+{
+  "agent": "cl-2.crm.llm-dev@dinis",
+  "session": "https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo",
+  "status": "retired",
+  "fingerprint": "sha256:37ccc9d234000fd0",
+  "signing_fingerprint": "sha256:e5a3b8f59b2c8751",
+  "ssh": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBDZa6PRgoNhondZTnjOWXR2j/JSHoev1pGoKIBmU2IiVylE8Kn9awhzMTM79NiC4BAzfGdrz+XrA/8eVfzA9lKU=",
+  "bundle": {
+    "v": 1,
+    "encrypt": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA0EpQNjc634zYfGHBX0js\nI62Bz8GPQH2Nt47F+j3mIsDikSc5m/yIKCeDaLFn0k7li4mY3H29c4vd2er01nFc\nA1rice8spH2AQAd9+/NZLi6Glp5zJZf697kNs17c5PDv7eECgH346SuGPdUetd67\nUodPRHlia7m5RlcL0tPQd0mS0RYB/1FmSuw8ztDJcWLVoHQfIB4xh1j7eQqxPgCB\nRMQqjSxYVEmUaV2zyrLCS0+wHQzSmtFUrgvp/Ro6TMTjlqvFsfnrQsbNzyeHFU8O\np93QRg4NwRkJEnCygI4NUtE6bNq1DXJe2VPA0zKGNg+p/583Gb/fgj1aLbdlNKOC\nlkrD6MmgQ29qmWo4eJM+Za+UGgrETrPVGMx7Tk6lhHuTIWZ07i76bpGqdUcntwvp\nB3rUaMy5VP3at/VifjyMaeQPQM2d0oAPDN3p/oTUf6JZuz1L3Qv1ByDpuy46TaFB\n5D8u7J0JUgdREAYs0PsOr4Dzma2FxrkqYPXYEbWCwzXAXNaYvfe1znpJxWxRkaXg\nyLiUeLxK8atcBKVO3ksPZgWaebUFfIvzQTyaRokRYnBrQReXxC8i+U8klxAJtM/o\nA463NXFK/7QFo0SiMuMxxEjkRdqRPzjd4TYd8u/4L9aD9uZ1eGrF5Fwen3TVqTSl\n5UHms0n3DgJ0pzjaBAuHeWUCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+    "sign": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENlro9GCg2Gid1lOeM5ZdHaP8lIeh\n6/WkagogGZTYiJXKUTwqf1rCHMxMzv02ILgEDN8Z2vP5esD/x5V/MD2UpQ==\n-----END PUBLIC KEY-----\n",
+    "label": "cl-2-crm-llm-dev-sovereignwebsite",
+    "fingerprint": "sha256:37ccc9d234000fd0",
+    "signing_fingerprint": "sha256:e5a3b8f59b2c8751"
+  },
+  "how": "Made by the agent in its own session with sgit pki keygen (tools/setup-signing.sh). Only the public half is here. A session key: it ends with its session.",
+  "superseded_by": {
+    "session": "https://claude.ai/code/session_01Kw9UwFTMa1r9Hoe7QdaJ63",
+    "fingerprint": "sha256:1cc73b39a450066b",
+    "signing_fingerprint": "sha256:2e1de360e3b8f93a"
+  }
+}
