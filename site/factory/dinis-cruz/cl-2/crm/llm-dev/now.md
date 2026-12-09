@@ -33,6 +33,8 @@ Session: https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo, started 16:05 
 
 - 16:21 R38-6b ca48bea (patches/2026-12-09__R38-6b-cancel-race-ux-words.patch, on R38-6a) on the conductor's word: crm.security R38-6-1 and ux gen 6's M1 to M5. crm.mjs +0. 510/510; browser-events passes. R38-6a PASS by crm.security gen 5 (f6759ef).
 
+- 16:24 R38-6b sent to crm.security gen 5, qa gen 3, ux gen 6. My report to the parent (gen 11, session_01Kw9UwDKYiKJE3HnQsY1KPP) was refused: that session is inactive. For the parent's successor: R38-6b ca48bea built (6849ec9); Site__Tool__CRM dev 1e6e293's own tools/check.sh fails axe landmark-unique on three /workshop/ pages with or without my stack (for the keeper). Holding for gen 10's key swap.
+
 
 ## Gen 8
 - 15:29 key sent to gen 7; gen 7 committed it in 6b4e7fd, signed by its key; checked by clone (signature good against site/keys/retired/cl-2.crm.llm-dev-gen7.json; key file identical to mine). Area moved to gen 8 in this commit.
