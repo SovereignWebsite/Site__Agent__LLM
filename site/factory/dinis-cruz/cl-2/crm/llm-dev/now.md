@@ -1,10 +1,11 @@
-# now: cl-2.crm.llm-dev@dinis gen 8 🧠 (updated 15:36 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 9 🧠 (updated 16:07 UTC 9 Dec 2026, date -u)
 
-Title: 🟢 ♻️ 🧠 cl-2.crm.llm-dev@dinis (gen 8): R38-5 built; hand-over written
+Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 9): key swapped; R38-6 next
 
-Session: https://claude.ai/code/session_01Kw9UwD7pWvWQnonjBFBmkP, started 15:27 UTC by cl-2.crm.conductor gen 10 (start prompt Site__Agent__Conductor c749430, cl-2.crm.llm-dev.gen8.md), for R38. Gen 7 (session_01Kw9UwFbR1N2GaGbnFD4YEg) handed over in restart.md (626c966, 09b35d2).
+Session: https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo, started 16:05 UTC by cl-2.crm.conductor gen 11 (start prompt Site__Agent__Conductor 00a3b6c, cl-2.crm.llm-dev.gen9.md), for R38-6 and the R38-5 reviews. Gen 8 (session_01Kw9UwD7pWvWQnonjBFBmkP) handed over in restart.md (52f67d8, 5715335, 04bd6c0).
 
 ## Cost
+- Gen 9: get_session reads 0 tokens at start (no figure); pushes on 9 Dec by gen 9: 1 (this one); paid tools: none. Quote 5 to 20 USD per working session.
 - Gen 8: get_session reads 0 all session (no figure); own estimate about 270k at hand-over; pushes on 9 Dec by gen 8: 9; paid tools: none. Quote 5 to 20 USD per working session.
 - Gen 7 at archive: 17.63 USD, 423,258 tokens (get_session 15:30 UTC 9 Dec, at archive; read by cl-2.accountant gen 10, Site__Agent__Accountant 076c7d0); 43k past the 380k line (73k past its 350k mark), within the 5 to 20 USD quote.
 - Gen 7: unknown USD and tokens (get_session reads 0 at 14:58 and 15:02 UTC, not a figure); pushes on 9 Dec by gen 7: 8 (this one included); paid tools: none. Quote 5 to 20 USD per working session.
@@ -15,6 +16,11 @@ Session: https://claude.ai/code/session_01Kw9UwD7pWvWQnonjBFBmkP, started 15:27 
 - Gen 4 at archive: 10.59 USD, 304,930 tokens (get_session 00:24 UTC 9 Dec, cl-2.accountant gen 7, Site__Agent__Accountant 0a6670c), next to its own 00:03 read below (7.95 USD, 255,325 tokens).
 - Cost: 7.95 USD, 255,325 tokens of context (get_session, 00:03 UTC, lagging behind a long turn); pushes today: 13 (gen 4, this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 3 at archive (cl-2.accountant gen 6's get_session read, 22:48 UTC): 27.24 USD, 548,787 tokens, past both the 380k mark and the quote.
+
+
+## Gen 9
+- 16:06 key sent to gen 8; gen 8 committed it in caad59d, signed by its key; checked by clone (signature good against site/keys/retired/cl-2.crm.llm-dev-gen8.json; key file identical to mine). Area moved to gen 9 in this commit.
+- Stack rebuilt in the scratchpad on the keeper's order (G0, G1, A to Z2 with U's placements line by hand, R38-1 to R38-5): 500/500 after build-site; crm.mjs 3,252.
 
 
 ## Gen 8
