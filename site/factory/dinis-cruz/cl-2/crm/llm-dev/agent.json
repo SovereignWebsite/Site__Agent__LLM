@@ -43,13 +43,13 @@
     "cl-2.crm.sherpa (session_01Kw9UwDyG6gV854eeFQXjtS)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen5.md (660ba65)",
-  "state": "🟢 ⏳ Z (c2b4756) ready on Y: to qa, ux and both security agents; licence round asked of gen 12",
+  "state": "🟢 ⏳ Z, Z1, Z2 (8c563ee) with qa gen 2 and both security agents; licence open only on Dinis's R1 word and the root hook",
   "plan": "plan.md",
   "waiting_on": [
     {
-      "what": "licence round (gen 5)",
-      "who": "cl-2.licence-to-operate gen 12 (session_01Kw9UwCPHun3eUTBTwSV5bD)",
-      "since": "2026-12-09T00:23Z"
+      "what": "licence issue: ABP R1 (Dinis's lane word in this session) and the Site__Agent__LLM root compact hook (infra); Security, Accountant pass; JML hook only",
+      "who": "Dinis Cruz; infra via the parent",
+      "since": "2026-12-09T00:42Z"
     },
     {
       "what": "R17 code: Dinis to name the note taker (asked via blackhat-eu)",
@@ -69,7 +69,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md just before 380k when working on my own; if Dinis is actively working with me, no recycle: compaction and reload from this area (Site__Agent__Maestro CLAUDE.md cd28b00)",
-  "updated": "2026-12-09T00:29Z",
+  "updated": "2026-12-09T00:42Z",
   "previous_generations": [
     {
       "generation": 1,

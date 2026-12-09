@@ -1,0 +1,218 @@
+From 8c563ee97a001762669622a9e52f0cb4b6590ef8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 00:42:15 +0000
+Subject: [PATCH] crm/admin: the app's CSP on every page build-admin writes;
+ the app names an Admin page from its path only (on Z1)
+
+- cl-2.crm.security gen 2, Z-1 (R37, 9 Dec 2026 00:29 UTC): Admin pages share the
+  CRM's origin with the vault keys and, with Z, load code that signs with this
+  browser's key. Every page build-admin writes (page() and the team's publicPage())
+  carries the app's CSP meta, the same string as crm/site/index.html (crm/admin/csp.mjs).
+  The pages have no inline script or style; their scripts write no HTML.
+- cl-2.crm.ux gen 4 (00:34 UTC): a name in the address could make Sent with it claim
+  any text. The fall-back link carries from= (the path) only; the app reads the name
+  from that page's own crm-page meta (feedback.mjs adminPage), only for a path under
+  /admin/ or /workshop/ with no ".." segment; otherwise the route is named as usual.
+
+Tests: admin-drawers.test.mjs (+2: every built page carries the CSP and the admin
+ones the app's exact string; adminPage refuses other paths, "..", missing pages and
+pages without a name); 425 unit pass. Under the CSP: browser-admin-drawers (with
+crafted links), browser-drawers, browser-feedback, browser-workshop pass; 56 built
+pages loaded with both drawers opened on two, no CSP or Trusted Types error;
+browser-ask-public times out as before. tools/check.sh passes.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBpp3XgXNEHCAXG9D5
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/admin/csp.mjs                   |  5 +++++
+ crm/admin/pages.mjs                 |  2 ++
+ crm/admin/people.mjs                |  2 ++
+ crm/site/admin-drawers.js           |  4 ++--
+ crm/site/app.js                     |  9 +++++----
+ crm/site/feedback-drawer.js         |  1 +
+ crm/site/feedback.mjs               | 12 ++++++++++++
+ crm/tests/admin-drawers.test.mjs    | 26 ++++++++++++++++++++++++++
+ crm/tests/browser-admin-drawers.cjs |  7 ++++++-
+ 9 files changed, 61 insertions(+), 7 deletions(-)
+ create mode 100644 crm/admin/csp.mjs
+
+diff --git a/crm/admin/csp.mjs b/crm/admin/csp.mjs
+new file mode 100644
+index 0000000..fc28853
+--- /dev/null
++++ b/crm/admin/csp.mjs
+@@ -0,0 +1,5 @@
++// The app's Content Security Policy, carried by every page build-admin writes (cl-2.crm.security gen 2, R37 / Z-1,
++// 9 Dec 2026: Admin pages share the CRM's origin with the vault keys, and with patch Z they load code that signs with
++// this browser's key). The same string as crm/site/index.html; crm/tests/admin-drawers.test.mjs checks they match.
++export const APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://dev.send.sgraph.ai; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types crm-html";
++export const cspMeta = () => `<meta http-equiv="Content-Security-Policy" content="${APP_CSP}">`;
+diff --git a/crm/admin/pages.mjs b/crm/admin/pages.mjs
+index 547e4bb..41d7213 100644
+--- a/crm/admin/pages.mjs
++++ b/crm/admin/pages.mjs
+@@ -3,6 +3,7 @@
+ // Every page opens with one line saying what to do next (Dinis's lesson, 1 Dec 2026: Angelo was stuck).
+ // By cl-1.crm.admin-dev@SovereignWebsite.dinis, 1 Dec 2026. Apache-2.0.
+ 
++import { cspMeta } from './csp.mjs'; // the app's CSP on every page (security R37)
+ import { ARTICLES, DESIGN_ARTICLES_CSS } from './articles.mjs';
+ import { teamModel, waitWho, waitWhat, ago, TEAM_CSS } from './team.mjs';
+ import { views } from './views.mjs';
+@@ -45,6 +46,7 @@ export function page({ path, title, description, mark, h1, next, body, wide = fa
+ <html lang="en-GB">
+ <head>
+ <meta charset="utf-8">
++${cspMeta()}
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>${esc(t)}</title>
+ <meta name="description" content="${esc(description)}">
+diff --git a/crm/admin/people.mjs b/crm/admin/people.mjs
+index 214f119..2ea3936 100644
+--- a/crm/admin/people.mjs
++++ b/crm/admin/people.mjs
+@@ -5,6 +5,7 @@
+ // build time from the published key file key_ref names (the pki.sgit.ai/qr/key/v1 object the CRM reads), or a link to
+ // the register record when key_ref points there. Text is escaped everywhere; a contact value is a link only when it is
+ // an https:// address. By cl-1.crm.admin-dev@SovereignWebsite.dinis, 2 Dec 2026. Apache-2.0.
++import { cspMeta } from './csp.mjs'; // the app's CSP on every page (security R37)
+ 
+ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+@@ -179,6 +180,7 @@ export function publicPage({ path, title, description, h1, lead = '', body }) {
+ <html lang="en-GB">
+ <head>
+ <meta charset="utf-8">
++${cspMeta()}
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>${esc(t)}</title>
+ <meta name="description" content="${esc(description)}">
+diff --git a/crm/site/admin-drawers.js b/crm/site/admin-drawers.js
+index c730b60..ed49e9e 100644
+--- a/crm/site/admin-drawers.js
++++ b/crm/site/admin-drawers.js
+@@ -20,8 +20,8 @@ export function pageOf(doc = globalThis.document, loc = globalThis.location) {
+   return { name, path: loc.pathname };
+ }
+ export const pageLabel = (p) => `${p.name} (${p.path})`;
+-// The app's Feedback, opened and told which Admin page the person came from (app.js reads from= and fromname=).
+-export const appLink = (p) => `/app/#/today?feedback=open&from=${encodeURIComponent(p.path)}&fromname=${encodeURIComponent(p.name)}`;
++// The app's Feedback, opened and told which Admin page the person came from (app.js reads from=, the path only).
++export const appLink = (p) => `/app/#/today?feedback=open&from=${encodeURIComponent(p.path)}`; // the app reads the page's name from the page itself
+ 
+ // What Ask reads: the page's agent view (index.json) when there is one, else the text of <main>; titled with the page's name.
+ export function viewOf(json, doc, page) {
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 974ce5f..914879a 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -2124,13 +2124,14 @@ async function route() {
+   if (STALE_NOTE) { addHTML($('#main'), 'afterbegin', `<p class="warn" id="stale-note" role="alert">${esc(STALE_NOTE)}</p>`); STALE_NOTE = ''; } // once, after a write stopped (R17 S4): above his kept change
+   if (TOKEN_NOTE) { addHTML($('#main h1'), 'afterend', `<p class="small muted" id="token-kept" role="status">${esc(TOKEN_NOTE)}</p>`); TOKEN_NOTE = ''; } // once, after a typed token is kept
+   // Admin's Experiments "Ask to promote" (R13 E4) comes here with ?feedback=open and its words already in the draft.
+-  // An Admin page whose Feedback could not load sends the person here with from= (its path) and fromname= (its name),
+-  // so "Sent with it" names that page (patch Z1, ux gen 4).
++  // An Admin page whose Feedback could not load sends the person here with from= (its path, nothing else), so "Sent
++  // with it" names that page (patch Z1, ux gen 4). The name is read from the page itself (its crm-page meta), never from
++  // the address; an unknown path is left out and the route is named as usual.
+   const fq = new URLSearchParams(query || '');
+   if (fq.get('feedback') === 'open') {
+-    const from = /^\/(admin|workshop)\/[A-Za-z0-9._/-]{0,80}$/.test(fq.get('from') || '') ? { name: fq.get('fromname') || '', path: fq.get('from') } : null;
++    const fromPath = fq.get('from') || '';
+     history.replaceState(null, '', location.hash.replace(/([?&])(feedback|from|fromname)=[^&]*/g, '$1').replace(/[?&]+$/, '').replace(/\?&+/, '?').replace(/&&+/g, '&'));
+-    openFeedback(null, from);
++    FBD.adminPage(fromPath).then((from) => openFeedback(null, from));
+   }
+   $('#main').classList.toggle('has-nfy', !!$('#main > .next-for-you'));
+   document.body.classList.toggle('setup', page === 'me' && MODE === 'demo');
+diff --git a/crm/site/feedback-drawer.js b/crm/site/feedback-drawer.js
+index 7064173..a04207e 100644
+--- a/crm/site/feedback-drawer.js
++++ b/crm/site/feedback-drawer.js
+@@ -50,6 +50,7 @@ async function fbAdd(files) {
+   }
+ }
+ 
++export { adminPage } from './feedback.mjs'; // an Admin page named by its own path (patch Z2)
+ export const isOpen = () => DR.openName() === 'feedback';
+ export const close = () => $('#fb-dialog')?.close();
+ 
+diff --git a/crm/site/feedback.mjs b/crm/site/feedback.mjs
+index d895a6f..abaa8ce 100644
+--- a/crm/site/feedback.mjs
++++ b/crm/site/feedback.mjs
+@@ -33,6 +33,18 @@ export function pageName(page) {
+   const path = String(page?.path || '').replace(/[^/A-Za-z0-9._-]/g, '').slice(0, 80);
+   return name && path ? `${name} (${path})` : path || name || null;
+ }
++// An Admin page named by its own path (from= on the app's ?feedback=open): only a path under /admin/ or /workshop/, and
++// only when the page is on this site and names itself (<meta name="crm-page">); otherwise null. Read with a regular
++// expression, not parsed as HTML (Trusted Types).
++export const ADMIN_PATH = /^\/(admin|workshop)\/(?:[A-Za-z0-9][A-Za-z0-9._-]*\/){0,4}$/; // no ".." segment
++export async function adminPage(path, get = (u) => fetch(u, { credentials: 'omit', cache: 'no-cache' })) {
++  if (!ADMIN_PATH.test(String(path || ''))) return null;
++  try {
++    const r = await get(new URL(path, globalThis.location?.origin || 'http://localhost')); if (!r.ok) return null;
++    const m = /<meta name="crm-page" content="([^"<>]{1,60})">/.exec(await r.text());
++    return m ? { name: m[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'"), path } : null;
++  } catch { return null; }
++}
+ export function sentWith({ hash, page = null, version = 'unknown', width = 0, height = 0, dark = false, profile = '', at = new Date().toISOString() }) {
+   return { route: (page && pageName(page)) || safeRoute(hash), version: String(version).slice(0, 60), screen: `${Math.round(width)}x${Math.round(height)}`, theme: dark ? 'dark' : 'light', profile: String(profile).replace(/[^a-z]/g, '').slice(0, 20), at: String(at).replace(/\.\d+Z$/, 'Z') };
+ }
+diff --git a/crm/tests/admin-drawers.test.mjs b/crm/tests/admin-drawers.test.mjs
+index 4a0495e..157f0c1 100644
+--- a/crm/tests/admin-drawers.test.mjs
++++ b/crm/tests/admin-drawers.test.mjs
+@@ -57,3 +57,29 @@ test('Feedback has one send code: the app imports it from feedback-drawer.js and
+   const fd = readFileSync(new URL('../site/feedback-drawer.js', import.meta.url), 'utf8');
+   assert.match(fd, /export async function fbTransport/); assert.match(fd, /new URL\('feedback\/recipients\.json', HERE\)/);
+ });
++test('every page build-admin writes carries the app\'s CSP, the same string as the app\'s (security R37, Z-1)', async () => {
++  const { APP_CSP } = await import('../admin/csp.mjs');
++  const app = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
++  assert.ok(app.includes(`content="${APP_CSP}"`), 'APP_CSP differs from crm/site/index.html');
++  const { execFileSync } = await import('node:child_process');
++  const { mkdtempSync, readdirSync, statSync, rmSync } = await import('node:fs');
++  const { join } = await import('node:path'); const { tmpdir } = await import('node:os');
++  const out = mkdtempSync(join(tmpdir(), 'crm-csp-'));
++  try {
++    execFileSync('node', [new URL('../scripts/build-admin.mjs', import.meta.url).pathname, '--offline', '--out', out], { stdio: 'ignore' });
++    const html = []; const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (f.endsWith('.html')) html.push(p); } }; walk(out);
++    assert.ok(html.length > 20, `only ${html.length} pages`);
++    const missing = html.filter((p) => !readFileSync(p, 'utf8').includes('http-equiv="Content-Security-Policy"'));
++    assert.deepEqual(missing.map((p) => p.slice(out.length)), []);
++    const admin = html.filter((p) => /\/admin\//.test(p)).map((p) => readFileSync(p, 'utf8'));
++    assert.ok(admin.length && admin.every((h) => h.includes(`content="${APP_CSP}"`)));
++  } finally { rmSync(out, { recursive: true, force: true }); }
++});
++test('the app names an Admin page only from its path and the page\'s own name; anything else names nothing', async () => {
++  const FBD = FB_;
++  const page = (body, ok = true) => async () => ({ ok, text: async () => body });
++  assert.deepEqual(await FBD.adminPage('/admin/requests/', page('<meta name="crm-page" content="Admin, Requests">')), { name: 'Admin, Requests', path: '/admin/requests/' });
++  for (const p of ['https://x.example/admin/', '/app/', '/admin/../app/', '//x.example/admin/', '/admin/requests/?a=1']) assert.equal(await FBD.adminPage(p, page('<meta name="crm-page" content="X">')), null, p);
++  assert.equal(await FBD.adminPage('/admin/none/', page('', false)), null);
++  assert.equal(await FBD.adminPage('/admin/x/', page('<p>no name</p>')), null);
++});
+diff --git a/crm/tests/browser-admin-drawers.cjs b/crm/tests/browser-admin-drawers.cjs
+index ad517c4..f92014b 100644
+--- a/crm/tests/browser-admin-drawers.cjs
++++ b/crm/tests/browser-admin-drawers.cjs
+@@ -106,7 +106,12 @@ const mode = (p) => p.evaluate(() => (document.body.classList.contains('drawer-s
+       await p2.goto(ORIGIN + href); await p2.waitForSelector('#fb-dialog');
+       const w = await p2.textContent('#fb-with');
+       check('[1440]', `the app's Feedback, opened from that link, names ${LABEL}`, w.startsWith(`Page ${LABEL} · `), w);
+-      check('[1440]', 'the link\'s from= and fromname= leave the address', !/from=|fromname=|feedback=/.test(await p2.evaluate(() => location.hash)), await p2.evaluate(() => location.hash));
++      check('[1440]', 'the link\'s from= leaves the address', !/from=|feedback=/.test(await p2.evaluate(() => location.hash)), await p2.evaluate(() => location.hash));
++      // A crafted link: a name in the address is ignored, an unknown path names nothing, a path off /admin/ is refused.
++      for (const [q, ok] of [['from=/admin/requests/&fromname=Pay%20here', (w) => w.startsWith(`Page ${LABEL} · `)], ['from=/admin/nothing-here/', (w) => w.startsWith('Page #/today · ')], ['from=https://example.com/admin/', (w) => w.startsWith('Page #/today · ')]]) {
++        const p3 = await c2.newPage(); await p3.goto(`${ORIGIN}/app/#/today?feedback=open&${q}`); await p3.waitForSelector('#fb-dialog');
++        const w3 = await p3.textContent('#fb-with'); check('[1440]', `crafted link ${q}: Sent with it as expected`, ok(w3), w3); await p3.close();
++      }
+       await c2.close(); }
+   } finally { await browser.close(); server.kill(); fs.rmSync(root, { recursive: true, force: true }); }
+   console.log(bad ? `${bad} FAILED` : 'all passed');
+-- 
+2.43.0
+
