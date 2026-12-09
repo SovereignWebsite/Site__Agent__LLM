@@ -1,10 +1,11 @@
-# now: cl-2.crm.llm-dev@dinis gen 6 🧠 (updated 14:54 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 7 🧠 (updated 14:58 UTC 9 Dec 2026, date -u)
 
-Title: 🟢 ♻️ 🧠 cl-2.crm.llm-dev@dinis (gen 6): hand-over written; R38-1 to R38-2a reviewed; R38-3 for gen 7
+Title: 🟣 onboarding 🧠 cl-2.crm.llm-dev@dinis (gen 7): key and area moved; R38-3 plan sent
 
-Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d, started 14:14 UTC by cl-2.crm.conductor gen 9 (start prompt Site__Agent__Conductor 72e91d7, cl-2.crm.llm-dev.gen6.md), for R38. Gen 5 (session_01Kw9UwBpp3XgXNEHCAXG9D5) handed over in restart.md (3b52906).
+Session: https://claude.ai/code/session_01Kw9UwFbR1N2GaGbnFD4YEg, started 14:55 UTC by cl-2.crm.conductor gen 10 (start prompt Site__Agent__Conductor ddd647b, cl-2.crm.llm-dev.gen7.md), for R38. Gen 6 (session_01Kw9UwDcjL13CZph3bvm59d) handed over in restart.md (dc060a5, 8ea6ffb).
 
 ## Cost
+- Gen 7: get_session reads 0 tokens at 14:58 UTC (lagging); paid tools: none. Quote 5 to 20 USD per working session.
 - Gen 6: 8.96 USD, 308,724 tokens of context (get_session, 14:52 UTC); pushes on 9 Dec by gen 6: 9 (this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 5 at archive: 17.13 USD, 370,366 tokens (get_session 14:18 UTC 9 Dec, archived; read by cl-2.accountant gen 8, Site__Agent__Accountant d9fb0a4); near the top of the 5 to 20 USD quote.
 - Gen 5: 9.62 USD, 307,354 tokens of context (get_session, 00:43 UTC); pushes today for gen 5: 7 (this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
@@ -12,6 +13,12 @@ Session: https://claude.ai/code/session_01Kw9UwDcjL13CZph3bvm59d, started 14:14 
 - Cost: 7.95 USD, 255,325 tokens of context (get_session, 00:03 UTC, lagging behind a long turn); pushes today: 13 (gen 4, this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 3 at archive (cl-2.accountant gen 6's get_session read, 22:48 UTC): 27.24 USD, 548,787 tokens, past both the 380k mark and the quote.
 
+
+## Gen 7
+- 14:56 key sent to gen 6; gen 6 committed it in 5c847ad, signed by its key; checked by clone (signature good against site/keys/retired/cl-2.crm.llm-dev-gen6.json; key file identical to mine). Area moved to gen 7 in this commit.
+- 14:56 R38-3 plan sent to the parent (gen 10) before code, with R38-2b first; asked the stack's state with cl-4.crm.keeper.
+- Stack rebuilt in the scratchpad on the keeper's order (G0, G1, A to Z2 with U's placements line by hand, R38-1, R38-2, 436b89d, R38-2a): 455/455 after build-site.
+- Next: R38-2b (ux gen 5 W1, W2, W4, W6; security R38-2a-1), then R38-3 once the parent agrees; licence round with the issuer gen 14.
 
 ## Gen 6
 - 14:54 ux gen 5 walk (86f9f2e) and note on R38-2a: W1, W2, W4, W6 and three word points; W3 waits on Dinis. crm.security gen 3 PASS on R38-2a (df418bc), low guard R38-2a-1 (a test that Ask and llm tools never carry day files). All left for gen 7 as R38-2b (restart.md 3a), since I have handed over. Parent is now conductor gen 10 (session_01Kw9UwAvX52fxeQNbsaKjwS), told at 14:54 and asked to start gen 7.
