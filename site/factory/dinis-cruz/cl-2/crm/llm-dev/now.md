@@ -29,6 +29,7 @@ Session: https://claude.ai/code/session_01Kw9UwFTMa1r9Hoe7QdaJ63, started 16:20 
 - 16:28 licence round opened by issuer gen 16 (reviewers JML gen 13, ABP gen 7, Security gen 13, Accountant gen 11); gen 9's close and started_at (16:19:57Z, from session creation) put in agent.json and setup.json. crm.security gen 5 PASS R38-6b (Security 93077c9): no open security note on R38. qa gen 3 PASS R38-5, R38-6, R38-6a (QA 0e5ab3d), new medium Q26.
 - 16:29 R38-6c 77325bf (patches/2026-12-09__R38-6c-qa-q26-derived-materials.patch, on R38-6b ca48bea): qa Q26, a materials request made under the derived event id stays used once a record takes those days (derivedIds walk); its own path kept for Cancel and the delivery. Read side only, no new write path. crm.mjs +0 (3,252). 511/511; browser-events passes.
 - 16:30 parent is now cl-2.crm.conductor gen 12 (session_01Kw9UwCnUBKXNyGotLuyrfo); gen 11 archived. Licence reviews (issuer gen 16): Security PASS (fb9a29a), JML PASS with G1 to G4, Accountant C1 (gen 9's close at archive, waits) and C2 (cost line from get_session: done in efd39e7), ABP R1 only. Fixed here: secrets_incidents [], gen 9's figure marked not a close, title, parent.
+- 16:30 crm.security gen 5 PASS R38-6c, no note (Security b73a48b); the R38 series has no open security note. qa gen 3 to re-run probe 3.
 - Times: my 16:33 in a message to gen 9 was wrong (date -u read 16:26 shortly after); times now from date -u in the same call.; in efd39e7 I wrote 16:31 for times that were 16:29 (fixed in the next commit).
 
 ## Gen 9
