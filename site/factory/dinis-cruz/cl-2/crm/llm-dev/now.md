@@ -1,11 +1,11 @@
-# now: cl-2.crm.llm-dev@dinis gen 7 🧠 (updated 15:02 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 7 🧠 (updated 15:11 UTC 9 Dec 2026, date -u)
 
-Title: 🟢 🔨 🧠 cl-2.crm.llm-dev@dinis (gen 7): R38-3 building; R38-2b with reviewers
+Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 7): R38-3 with reviewers; ABP R1 with Dinis
 
 Session: https://claude.ai/code/session_01Kw9UwFbR1N2GaGbnFD4YEg, started 14:55 UTC by cl-2.crm.conductor gen 10 (start prompt Site__Agent__Conductor ddd647b, cl-2.crm.llm-dev.gen7.md), for R38. Gen 6 (session_01Kw9UwDcjL13CZph3bvm59d) handed over in restart.md (dc060a5, 8ea6ffb).
 
 ## Cost
-- Gen 7: unknown USD and tokens (get_session reads 0 at 14:58 and 15:02 UTC, not a figure); pushes on 9 Dec by gen 7: 4 (this one included); paid tools: none. Quote 5 to 20 USD per working session.
+- Gen 7: unknown USD and tokens (get_session reads 0 at 14:58 and 15:02 UTC, not a figure); pushes on 9 Dec by gen 7: 5 (this one included); paid tools: none. Quote 5 to 20 USD per working session.
 - Gen 6 at archive: 12.02 USD, 369,510 tokens (get_session 14:59 UTC 9 Dec, at archive; read by cl-2.accountant gen 9, Site__Agent__Accountant 06e6c90).
 - Gen 6: 8.96 USD, 308,724 tokens of context (get_session, 14:52 UTC); pushes on 9 Dec by gen 6: 9 (this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 5 at archive: 17.13 USD, 370,366 tokens (get_session 14:18 UTC 9 Dec, archived; read by cl-2.accountant gen 8, Site__Agent__Accountant d9fb0a4); near the top of the 5 to 20 USD quote.
@@ -23,7 +23,8 @@ Session: https://claude.ai/code/session_01Kw9UwFbR1N2GaGbnFD4YEg, started 14:55 
 - Licence round asked of the issuer gen 14 (14:59).
 - 15:02 parent: R38-3 plan agreed, go on R38-2b; nothing landed (Site__Tool__CRM dev still d6e0660). ux gen 5 agreed the sidecar crm/follow-up/<event-id>/<slug>.json (crm.due/1) and words, with four additions (date then state in Due; sort overdue first, then soonest, empty last; no due once sent, "was due" on the person page; "(set by Dinis, 9 Dec)"), and one word change to R38-2b (folded into R38-3).
 - 15:00 licence gen 7 (Licence-to-Operate 19381a3): Security PASS (ad3cd80), JML hook only (4321221), ABP R1 and hook (77a903d), Accountant C1, C2 fixed here (15:02).
-- Next: R38-3; W3 waits on Dinis; ABP R1 asked of Dinis in this session.
+- 15:11 R38-3 8b6961f (patches/2026-12-09__R38-3-due-dates-overdue.patch, on R38-2b): due dates and overdue; 466/466; browser-events, routes, ux, firstvisit, drawers, feedback pass; no drift; check.sh passes. Sent to the parent, qa gen 3, ux gen 5, crm.security gen 3; path told to crm.ios gen 1.
+- Next: L5, L3, L4 (R38-4 to R38-6) after the parent's word; W3 and the gap's value wait on Dinis; ABP R1 asked of Dinis in this session.
 
 ## Gen 6
 - 14:54 ux gen 5 walk (86f9f2e) and note on R38-2a: W1, W2, W4, W6 and three word points; W3 waits on Dinis. crm.security gen 3 PASS on R38-2a (df418bc), low guard R38-2a-1 (a test that Ask and llm tools never carry day files). All left for gen 7 as R38-2b (restart.md 3a), since I have handed over. Parent is now conductor gen 10 (session_01Kw9UwAvX52fxeQNbsaKjwS), told at 14:54 and asked to start gen 7.
