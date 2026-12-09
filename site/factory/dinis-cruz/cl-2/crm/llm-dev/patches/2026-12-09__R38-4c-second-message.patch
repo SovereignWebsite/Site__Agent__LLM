@@ -1,0 +1,323 @@
+From 5877357e6889ee038f2e9a510abe5f98d340a4c7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 15:49:07 +0000
+Subject: [PATCH] crm: R38-4c the second message, with crm.security's five
+ rules, and R38-4a-1 (on R38-4b)
+
+Conductor gen 11 agreed the plan (15:43 UTC 9 Dec); crm.security gen 4's
+rules (15:44 UTC):
+1. Gates from real state only: the first follow-up is sent when an outbox
+   draft for this person (not fu2-) has a sign-off and a sent record; never
+   from a day folder. "second" only from Dinis's valid crm.picks/1
+   placement. A day file claiming sent, a bad picks file or a placement of
+   "first" keep the button off.
+2. The address comes from the person's record (outboxDraftFile); a To:,
+   Cc:, Bcc: or Reply-To: line in the agent's file stops it, with the line
+   (for the first follow-up's draft too).
+3. draft-second.md is read with draft.md's rules (64 KB, NUL, hidden
+   characters with lines, a Subject: line, escaped preview, hosts, titles);
+   never taken as the first follow-up's draft; kept off Ask, the agent view
+   and the tools (leak test). Missing: "Second message: waiting for the
+   event agent's text" (ux gen 5).
+4. One open second message per person: id fu2-<page id>, refused if it
+   exists or while another fu2 draft for them is not sent; a first
+   follow-up may not take an fu2- id; nothing existing or signed is edited;
+   approved only through the existing sign-off (gmail addCheck refuses it
+   unsigned).
+5. Links: only his Send ticks, from the reader's checked href.
+Person page: "Make the second message with N links" once the first is
+sent, off with its reason; confirm "Make this second message?".
+
+crm.security R38-4a-1: the Outbox says, where sign-off happens, how many
+characters that do not show an email has and on which lines, shows them as
+[U+202E] marks in "Show the email" and the sign-off confirm (the draft is
+never changed).
+
+crm.mjs +0 (3,250). events.test.mjs (+5, 58); 496/496 on the keeper's
+order after build-site; browser-events, routes, ux, firstvisit, drawers,
+feedback, outbox, drafts pass.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwD7pWvWQnonjBFBmkP
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/events.mjs      | 42 ++++++++++++-----
+ crm/site/app.js           | 15 ++++---
+ crm/site/events-view.mjs  | 12 ++++-
+ crm/tests/events.test.mjs | 95 +++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 145 insertions(+), 19 deletions(-)
+
+diff --git a/crm/model/events.mjs b/crm/model/events.mjs
+index b7a0976..cd70129 100644
+--- a/crm/model/events.mjs
++++ b/crm/model/events.mjs
+@@ -152,7 +152,8 @@ export const STRAND_STATES = [
+ const base = (f) => f.slice(f.lastIndexOf('/') + 1);
+ const isArticle = (f) => /^article-[^/]*\.md$/.test(base(f));
+ const isMaterial = (f) => /\.(svg|png|jpg|jpeg|pdf|pptx|html)$/i.test(base(f)) || /^(deck|page|infographic)-[^/]*\.md$/.test(base(f));
+-const isDraft = (f) => /^draft(-[^/]*)?\.md$/.test(base(f));
++// draft-second.md is the event agent's second text (R38-4c): never the first follow-up's draft.
++const isDraft = (f) => /^draft(-[^/]*)?\.md$/.test(base(f)) && base(f) !== 'draft-second.md';
+ const stamp = (r) => ({ by: String(r?.added_by || ''), at: String(r?.added_at || '') });
+ 
+ // One person's strands at one event. Read only: nothing here is ticked or written. Until articles and materials are
+@@ -412,29 +413,46 @@ export function picksFile(v, eventId, slug, { items, placement = '', by, at }) {
+ // stop the follow-up, said with how many and on which lines, until the event agent removes them; never removed here.
+ export const HIDDEN = /[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
+ export const hiddenChars = (t) => (String(t || '').match(HIDDEN) || []).length;
++export const markHidden = (t) => String(t || '').replace(HIDDEN, (c) => `[U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`);
+ export const hiddenLines = (t) => String(t || '').split('\n').flatMap((l, i) => (l.match(HIDDEN) ? [i + 1] : []));
+ // The agent's draft (draft.md, else the first draft-*.md): its "Subject:" first line and the rest as the body.
+-export function agentDraft(v, m) {
+-  const f = m.files.filter((x) => /\/draft\.md$/.test(x)).concat(m.files.filter((x) => /\/draft-[^/]*\.md$/.test(x)).sort())[0];
++export function agentDraft(v, m, { second = false } = {}) {
++  const f = second ? m.files.find((x) => base(x) === 'draft-second.md')
++    : m.files.filter((x) => /\/draft\.md$/.test(x)).concat(m.files.filter((x) => isDraft(x) && /\/draft-[^/]*\.md$/.test(x)).sort())[0];
+   if (!f) return null;
+   const [day, name] = f.split('/'), t = String((v.day_files || {})[`days/${day}/people/${m.slug}/${name}`] || '');
+   if (t.startsWith('\u0000')) return { file: f, refused: t.slice(1), subject: '', body: '' };
+   const n = hiddenChars(t), lines = hiddenLines(t);
++  // crm.security (second message, 2): the address comes from the person's record, never from the agent's file.
++  const heads = t.split('\n').flatMap((l, i) => (/^\s*(to|cc|bcc|reply-to)\s*:/i.test(l) ? [i + 1] : []));
+   const s = /^Subject:[ \t]*(.*)\r?\n/.exec(t);
+-  return { file: f, subject: s ? s[1].trim() : '', body: (s ? t.slice(s[0].length) : t).replace(/^\s*\n/, ''), hidden: n, hidden_lines: lines };
++  return { file: f, subject: s ? s[1].trim() : '', body: (s ? t.slice(s[0].length) : t).replace(/^\s*\n/, ''), hidden: n, hidden_lines: lines, address_lines: heads };
+ }
+-// What "Make the follow-up with N links" would write: the agent's text, then each Send item's title and link, in his
+-// order. Problems stop it, in words; nothing is made up (no subject, body or link that is not in the folder).
+-export function assembleFollowUp(v, eventId, slug) {
++// R38-4c, the second message (conductor gen 11's word 15:43 UTC; crm.security gen 4's five rules 15:44 UTC 9 Dec). Its
++// gates come from real state only: the first follow-up sent is an approved outbox draft for this person with its sent
++// record (never anything in a day folder); "second" is Dinis's valid crm.picks/1 placement.
++const isSecond = (d) => /^fu2-/.test(String(d?.id || ''));
++export const firstSent = (v, m) => (m?.person ? outbox(v).filter((r) => r.draft.crm?.person === m.person.id && !isSecond(r.draft) && r.state === 'sent' && r.approved?.draft_id === r.draft.id)
++  .sort((a, b) => String(b.sent.sent_at || '').localeCompare(String(a.sent.sent_at || '')))[0] || null : null);
++export const openSecond = (v, m) => (m?.person ? outbox(v).find((r) => r.draft.crm?.person === m.person.id && isSecond(r.draft) && r.state !== 'sent') || null : null);
++export const WAIT_SECOND = 'Second message: waiting for the event agent\'s text';
++export function assembleFollowUp(v, eventId, slug, { second = false } = {}) {
+   const m = gatheringPeople(v, eventId).find((x) => x.slug === slug);
+   if (!m) return { problems: ['This person was not met at this event.'] };
+-  const items = pickItems(v, m), send = items.filter((i) => i.choice === 'send'), d = agentDraft(v, m), problems = [];
++  const items = pickItems(v, m), send = items.filter((i) => i.choice === 'send'), d = agentDraft(v, m, { second }), problems = [];
++  if (second) {
++    if (picksFor(v, m)?.placement !== 'second') problems.push('The links are not kept for a second message.');
++    if (!firstSent(v, m)) problems.push('The first follow-up is not sent yet.');
++    if (openSecond(v, m)) problems.push('A second message for them is already in the outbox. Approve and send it, or remove it, first.');
++    if (!d) problems.push(WAIT_SECOND);
++  }
+   if (!send.length) problems.push('Tick at least one to send, or skip them all.');
+   for (const i of send) if (i.link.error) problems.push(`${i.title}: ${i.link.error}`);
+-  if (!d) problems.push('There is no draft from the event agent yet.');
++  if (!d) { if (!second) problems.push('There is no draft from the event agent yet.'); }
+   else if (d.refused === 'too long') problems.push('The event agent\'s draft is not used (it is larger than 64 KB). Ask the event agent for a shorter one.');
+   else if (d.refused) problems.push('The event agent\'s draft could not be read. Ask the event agent to save it again.');
+   else if (d.hidden) problems.push(`The draft has ${d.hidden === 1 ? '1 character' : `${d.hidden} characters`} you cannot see, which can change how the text reads (${d.hidden_lines.length === 1 ? 'line' : 'lines'} ${d.hidden_lines.join(', ')} of ${d.file.slice(d.file.indexOf('/') + 1)}). Ask the event agent for a clean one.`);
++  else if (d.address_lines.length) problems.push(`The event agent's draft names an address (${d.address_lines.length === 1 ? 'line' : 'lines'} ${d.address_lines.join(', ')} of ${d.file.slice(d.file.indexOf('/') + 1)}); the address comes from their record. Ask the event agent to remove it.`);
+   else if (!d.subject) problems.push('The agent\'s draft has no "Subject:" line. Ask the event agent to add one.');
+   if (!m.person) problems.push('They have no shared record (people/<slug>.json) with a company and an email address yet.');
+   // qa Q21: what the write would refuse, said before the button.
+@@ -447,10 +465,10 @@ export function assembleFollowUp(v, eventId, slug) {
+ }
+ // The new outbox draft (never the agent's draft.md, an existing draft or a signed one): id made by the page, refused if
+ // it exists; approved only through the existing sign-off, which binds these bytes.
+-export function followUpDraftFiles(v, eventId, slug, { id, at, by }) {
+-  const a = assembleFollowUp(v, eventId, slug);
++export function followUpDraftFiles(v, eventId, slug, { id, at, by, second = false }) {
++  const a = assembleFollowUp(v, eventId, slug, { second });
+   if (a.problems.length) throw new Error(a.problems[0]);
+-  if (!/^[a-z0-9][a-z0-9-]{0,80}$/.test(String(id || ''))) throw new Error('The new draft needs an id made by the page.');
++  if (!/^[a-z0-9][a-z0-9-]{0,80}$/.test(String(id || '')) || isSecond({ id }) !== second) throw new Error('The new draft needs an id made by the page.');
+   if ((v.outbox || []).some((d) => d.id === id) || (v.drafts || []).some((d) => d?.id === id)) throw new Error('A draft with this id is already there; nothing is overwritten.');
+   return outboxDraftFile(v, { id, org: a.person.org, person: a.person.id, subject: a.subject, text: a.text, created_at: at, created_by: by });
+ }
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 4b58047..b034f86 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -452,6 +452,11 @@ function followUpsPage() {
+ // The CRM's own gate comes first: no recorded basis for emailing the person, no sign-off (cl-8.decisions, 4 Dec 2026).
+ const refusals = (d) => [...draftBasisProblems(V, d), ...gmailProblems(messageOf(gmailMeta(d), d.text), { sentToday: 0 })];
+ let BATCH_ID = null;
++// crm.security R38-4a-1: characters that do not show, at sign-off, where the approval happens: how many, on which lines,
++// and shown in the email as [U+202E] marks (the preview only; the draft is never changed).
++const hiddenText = (d) => `Subject: ${d.subject}\n\n${d.text}`;
++const hiddenWords = (d) => { const n = EV.hiddenChars(hiddenText(d)), l = EV.hiddenLines(hiddenText(d)); return n ? `This email has ${n === 1 ? '1 character' : `${n} characters`} you cannot see, which can change how the text reads (${l.length === 1 ? 'line' : 'lines'} ${l.join(', ')}). They show as [U+…] marks under Show the email. Sign off only if you mean them.` : ''; };
++const hiddenNote = (d) => (hiddenWords(d) ? `<tr class="sub"><td colspan="5"><p class="warn small hidden-chars">${esc(hiddenWords(d))}</p></td></tr>` : '');
+ function outboxPage() {
+   const rows = outbox(V), who = (pid) => V.people.find((p) => p.id === pid)?.name || pid, org = (id) => V.orgs.find((o) => o.id === id)?.name || id;
+   const label = { draft: 'Not signed off', approved: 'Signed off', sent: 'Sent' };
+@@ -463,7 +468,7 @@ function outboxPage() {
+   <tbody>${rows.map((r) => `<tr><td>${esc(who(r.draft.crm?.person))}</td><td><a href="#/company/${esc(r.draft.crm?.org)}">${esc(org(r.draft.crm?.org))}</a></td><td>${esc(r.draft.subject)}</td>
+     <td><span class="badge d-${r.state}" data-apcheck="${esc(r.draft.id)}">${label[r.state]}${r.sent?.simulation ? ' (simulated)' : ''}</span>${r.state === 'sent' || !refusals(r.draft).length ? '' : `<p class="warn small" data-refused="${esc(r.draft.id)}">Not ready to sign off: ${esc(refusals(r.draft).join('; '))}.</p>`}</td>
+     <td>${r.state === 'sent' || refusals(r.draft).length ? '' : `<button type="button" class="small" data-approve="${esc(r.draft.id)}">${r.state === 'approved' ? 'Sign off again' : 'Sign off'}</button>`}</td></tr>
+-    <tr class="sub"><td colspan="5"><details><summary>Show the email</summary><pre>${esc('To: ' + r.draft.to.join(', ') + '\nSubject: ' + r.draft.subject + '\n\n' + r.draft.text)}</pre></details></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No emails yet.</td></tr>'}</tbody></table></div>
++    ${hiddenNote(r.draft)}<tr class="sub"><td colspan="5"><details><summary>Show the email</summary><pre>${esc(EV.markHidden('To: ' + r.draft.to.join(', ') + '\nSubject: ' + r.draft.subject + '\n\n' + r.draft.text))}</pre></details></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No emails yet.</td></tr>'}</tbody></table></div>
+   <p id="ob-status" class="muted" role="status"></p>`;
+ }
+ // The basis for emailing a person (cl-8.decisions, 4 Dec 2026): shown on the People list, recorded or withdrawn here, and
+@@ -1383,10 +1388,10 @@ function wireCrud() {
+     const sib = up ? fs.previousElementSibling : fs.nextElementSibling; if (sib?.matches('fieldset.pick')) { up ? sib.before(fs) : sib.after(fs); b.focus(); } });
+   for (const b of document.querySelectorAll('.picks-place [data-place]')) b.addEventListener('click', () => { const box = b.closest('.picks-place'), e = box.dataset.event, slug = box.dataset.slug, form = $('#picks-form');
+     dueAsk(box, b.dataset.place === 'first' ? 'Put the links in this follow-up?' : 'Keep the links for a second message?', () => [EV.picksFile(V, e, slug, { items: picksNow(e, slug)?.items || pickItemsNow(form), placement: b.dataset.place, by: me(), at: nowIso() })], 'Kept for this person; you can change it on their page. Only this file is written.'); });
+-  $('#fu-make')?.addEventListener('click', () => { const box = $('.picks-place'), e = box.dataset.event, slug = box.dataset.slug, a = EV.assembleFollowUp(V, e, slug);
++  for (const [sel, second] of [['#fu-make', false], ['#fu2-make', true]]) $(sel)?.addEventListener('click', () => { const box = $('.picks-place'), e = box.dataset.event, slug = box.dataset.slug, a = EV.assembleFollowUp(V, e, slug, { second });
+     const whole = `<p><strong>${esc(a.subject)}</strong></p><pre tabindex="0">${esc(a.text)}</pre><ul>${a.links.map((l) => `<li>${esc(l.label || l.title)}: goes to ${esc(l.host)}</li>`).join('')}</ul><p class="small muted">A new draft for you to read and approve as any other; nothing is sent from here.</p>`;
+-    let files; try { if (!me()) return askName(); files = EV.followUpDraftFiles(V, e, slug, { id: newId('fu'), at: nowIso(), by: me() }); } catch (err) { const w = box.querySelector('.warn') || $('#form-error'); if (w) w.textContent = err.message; return; }
+-    ask('Make this follow-up draft?', () => files, whole); });
++    let files; try { if (!me()) return askName(); files = EV.followUpDraftFiles(V, e, slug, { id: newId(second ? 'fu2' : 'fu'), at: nowIso(), by: me(), second }); } catch (err) { const w = box.querySelector('.warn') || $('#form-error'); if (w) w.textContent = err.message; return; }
++    ask(second ? 'Make this second message?' : 'Make this follow-up draft?', () => files, whole); });
+   $('#due-clear')?.addEventListener('click', (ev) => { const f = ev.target.closest('form');
+     dueAsk(f, 'Clear this due date?', () => [EV.clearDueFile(V, f.dataset.event, f.dataset.slug)], 'Your due date is removed; the vault keeps it in its history. The follow-up gap applies again, if the vault has one.'); });
+   for (const b of document.querySelectorAll('[data-restore]')) b.addEventListener('click', () => prep(b.closest('main') || null, `Restore this ${b.dataset.restore}?`, () => restoreRecordFiles(V, b.dataset.restore, b.dataset.id, w()), 'restore'));
+@@ -1724,7 +1729,7 @@ function wireActions() {
+   $('#write-email')?.addEventListener('submit', (ev) => { ev.preventDefault(); if (!me()) return askName(); const org = ev.target.dataset.org, person = $('#e-person').value, warn = nudgeWarning(V, { org, person, direction: 'out' });
+     ask(warn ? 'Reached before: write this email anyway?' : 'Write this email to the Outbox?', () => { const files = outboxDraftFile(V, { id: newId('d'), org, person, subject: $('#e-subject').value, text: $('#e-text').value, created_at: nowIso(), created_by: me() }); return warn ? { files, note: warn } : files; }); });
+   for (const b of document.querySelectorAll('[data-approve]')) b.addEventListener('click', async () => { const st = $('#ob-status'); const d = V.outbox.find((x) => x.id === b.dataset.approve);
+-    try { st.className = 'muted'; st.textContent = 'Signing…'; BATCH_ID = BATCH_ID || ME.newBatchId(); const a = await ME.approveDraft(d, BATCH_ID); ask(`Sign off "${d.subject}" for batch ${BATCH_ID}?`, () => ({ files: [approvalFile(a)], note: `Signed by your key ${a.key_fingerprint} over the draft's exact content (sha256 ${a.draft_sha256.slice(0, 16)}…). The Gmail tool sends it only in this batch, and only if your key is pinned there.` })); }
++    try { st.className = 'muted'; st.textContent = 'Signing…'; BATCH_ID = BATCH_ID || ME.newBatchId(); const a = await ME.approveDraft(d, BATCH_ID); ask(`Sign off "${EV.markHidden(d.subject)}" for batch ${BATCH_ID}?`, () => ({ files: [approvalFile(a)], note: `${hiddenWords(d) ? hiddenWords(d) + ' ' : ''}Signed by your key ${a.key_fingerprint} over the draft's exact content (sha256 ${a.draft_sha256.slice(0, 16)}…). The Gmail tool sends it only in this batch, and only if your key is pinned there.` })); }
+     catch (e) { st.className = 'warn'; st.textContent = 'Not signed: ' + e.message; } });
+   for (const el of document.querySelectorAll('[data-apcheck]')) { const r = outbox(V).find((x) => x.draft.id === el.dataset.apcheck); if (r?.state === 'approved') ME.checkApproval(r.draft, r.approved).then((c) => { if (!c.hashOk) { el.textContent = 'Changed after sign-off'; el.className = 'badge d-approved key-bad'; } else if (c.ok && c.mine) { el.textContent = 'Signed off by you ✓'; el.className = 'badge d-approved key-ok'; } else { el.textContent = 'Signed off (another key)'; el.className = 'badge d-approved key-other'; } }); }
+   // Each .grid cell carries its column's heading as data-label: on a phone the table stacks and the label prints first.
+diff --git a/crm/site/events-view.mjs b/crm/site/events-view.mjs
+index 3cf1b60..e7f7928 100644
+--- a/crm/site/events-view.mjs
++++ b/crm/site/events-view.mjs
+@@ -1,7 +1,7 @@
+ // R38-2: the event batch view (S1) and one person's Communication block (S2), read only (cl-2.crm.ux gen 4's flows,
+ // Site__Agent__UX 8ba86a5, section 2). HTML from the vault as read; nothing here reads the page, the network or writes.
+ // app.js routes #/events, #/event/<id> and #/event/<id>/<slug> here. By cl-2.crm.llm-dev@dinis gen 6, 9 Dec 2026. Apache-2.0.
+-import { gatherings, gatheringPeople, gatheringWarnings, dayData, strands, eventBatch, dueFor, pickItems, picksFor, assembleFollowUp, STRANDS, STRAND_STATES } from './events.mjs';
++import { gatherings, gatheringPeople, gatheringWarnings, dayData, strands, eventBatch, dueFor, pickItems, picksFor, assembleFollowUp, firstSent, WAIT_SECOND, STRANDS, STRAND_STATES } from './events.mjs';
+ 
+ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+ const day = (d) => { const t = Date.parse(d || ''); return t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''; };
+@@ -115,7 +115,8 @@ export function picksBlock(v, g, m, s, { canSet = true } = {}) {
+     <p class="small muted">Asked once for this person; change it here.</p>`;
+   const why = a.problems?.[0] || '';
+   const make = placement === 'first' ? `<p><button type="button" id="fu-make"${why ? ' disabled aria-describedby="fu-why"' : ''}>Make the follow-up with ${n} ${n === 1 ? 'link' : 'links'}</button>${why ? ` <span class="small warn" id="fu-why">${esc(why)}</span>` : ''}</p>`
+-    : placement === 'second' ? '<p class="small muted">The links wait for a second message, made once the follow-up is sent.</p>' : '';
++    : placement === 'second' && !firstSent(v, m) ? '<p class="small muted">The links wait for a second message, made once the follow-up is sent.</p>'
++    : placement === 'second' ? secondButton(assembleFollowUp(v, g.id, m.slug, { second: true }), n) : '';
+   // crm.security R38-4-1: characters that do not show stop the follow-up; said in full beside the button even when
+   // another reason is first.
+   const hid = (a.problems || []).find((p) => /you cannot see/.test(p)), hidden = placement === 'first' && hid && hid !== why ? `<p class="warn hidden-chars">${esc(hid)}</p>` : '';
+@@ -124,6 +125,13 @@ export function picksBlock(v, g, m, s, { canSet = true } = {}) {
+   ${canSet ? `<div class="picks-place" data-event="${esc(g.id)}" data-slug="${esc(m.slug)}">${ask}${make}${hidden}</div>` : ''}</section>`;
+ }
+ 
++// R38-4c: once the first follow-up is sent, "Make the second message with N links", off with its reason (ux gen 5: while
++// the agent's text is missing, "Second message: waiting for the event agent's text").
++function secondButton(a, n) {
++  const why = a.problems?.[0] || '';
++  return `<p><button type="button" id="fu2-make"${why ? ' disabled aria-describedby="fu2-why"' : ''}>Make the second message with ${n} ${n === 1 ? 'link' : 'links'}</button>${why ? ` <span class="small warn" id="fu2-why">${esc(why)}</span>` : ''}</p>`;
++}
++
+ // Today's one line (R38): each event, how many met and how many wait for Dinis; nothing when the vault has no events.
+ export function todayLine(v, { now = Date.now() } = {}) {
+   const gs = gatherings(v);
+diff --git a/crm/tests/events.test.mjs b/crm/tests/events.test.mjs
+index 90601fd..1950477 100644
+--- a/crm/tests/events.test.mjs
++++ b/crm/tests/events.test.mjs
+@@ -705,3 +705,98 @@ test('qa Q17 probes 11, 12 and r38-4 probe 6: a person filed a day earlier moves
+   assert.equal(EV.picksFor(r, rm).items.length, 1);
+   assert.equal(EV.dueFor(r, EV.gatherings(r).find((x) => x.id === 'bh-eu'), rm, null, NOW).date, '2026-12-12');
+ });
++
++// R38-4c: the second message (conductor gen 11, 15:43 UTC; crm.security gen 4's five rules, 15:44 UTC 9 Dec).
++const S2 = 'days/2026-12-09/people/ana-a/draft-second.md';
++const sec = (more = {}, { sent = true, placement = 'second' } = {}) => {
++  const f = l4({ [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }, { file: '2026-12-09/article-two.md', choice: 'skip', order: 1 }, { file: '2026-12-09/deck-x.svg', choice: 'skip', order: 2 }], { placement }),
++    'people/ana-a.json': j({ schema: 'crm.person/1', id: 'ana-a', name: 'Ana Example', org: 'acme', emails: ['ana@acme.example'], email_basis: { text: 'met at a made-up event, asked for the links', by: 'Dinis', at: '2026-12-09T12:00:00Z' }, added_at: '2026-12-09T10:00:00Z' }),
++    [S2]: 'Subject: The links I promised\n\nHello again Ana,\nhere they are.\n' });
++  return { ...f, 'drafts/fu-00000001.json': j({ v: 1, id: 'fu-00000001', crm: { org: 'acme', person: 'ana-a' }, to: ['ana@acme.example'], subject: 'Good to meet you', text: 'Hello Ana', created_at: '2026-12-09T15:40:00Z', created_by: 'Dinis' }),
++    'drafts/fu-00000001.approved.json': j({ draft_id: 'fu-00000001', signed_at: '2026-12-09T15:45:00Z', draft_sha256: 'a'.repeat(64) }),
++    ...(sent ? { 'sent/fu-00000001.json': j({ draft_id: 'fu-00000001', sent_at: '2026-12-09T15:50:00Z' }) } : {}), ...more };
++};
++const mk2 = (v, id = 'fu2-00000001') => EV.followUpDraftFiles(v, EID, 'ana-a', { id, at: '2026-12-09T16:00:00Z', by: 'Dinis', second: true });
++
++test('R38-4c: the second message is made from draft-second.md and his Send ticks, as a NEW outbox draft', async () => {
++  const EVV = await import('../site/events-view.mjs');
++  const v = CRM.readVault(sec());
++  const a = EV.assembleFollowUp(v, EID, 'ana-a', { second: true });
++  assert.deepEqual(a.problems, []);
++  assert.equal(a.subject, 'The links I promised');
++  assert.equal(a.text, 'Hello again Ana,\nhere they are.\n\nMade-up: https://news.example.com/one\n', 'only Send ticks (security 5)');
++  const out = mk2(v);
++  assert.equal(out[0].path, 'drafts/fu2-00000001.json');
++  const d = JSON.parse(out[0].text);
++  assert.deepEqual(d.to, ['ana@acme.example'], 'to: from the person record (security 2)');
++  assert.equal(CRM.outbox(CRM.readVault({ ...sec(), [out[0].path]: out[0].text })).find((r) => r.draft.id === 'fu2-00000001').state, 'draft', 'not approved until his sign-off');
++  assert.match(EVV.picksBlock(v, EV.gatherings(v).find((g) => g.id === EID), anaOf(v), {}), /<button type="button" id="fu2-make">Make the second message with 1 link<\/button>/);
++  // draft-second.md is never the first follow-up's draft, nor "a draft in the folder".
++  const onlySecond = { ...l4(), [S2]: 'Subject: x\n\ny\n' }; delete onlySecond['days/2026-12-09/people/ana-a/draft.md'];
++  const vs = CRM.readVault(onlySecond);
++  assert.ok(EV.assembleFollowUp(vs, EID, 'ana-a').problems.includes('There is no draft from the event agent yet.'));
++  assert.equal(EV.strands(vs, anaOf(vs))['follow-up'].state, 'none');
++  const app = readFileSync(new URL('../site/app.js', import.meta.url), 'utf8');
++  assert.match(app, /\['#fu2-make', true\]/); assert.match(app, /newId\(second \? 'fu2' : 'fu'\)/);
++});
++
++test('security R38-4c 1: the gates come from real state, never from a day folder; a bad picks file does not open it', async () => {
++  const EVV = await import('../site/events-view.mjs');
++  const unsent = CRM.readVault(sec({ 'days/2026-12-09/people/ana-a/sent.json': j({ sent: true }), 'days/2026-12-09/people/ana-a/record.json': rec('ana-a', '2026-12-09', { status: 'sent', sent_at: '2026-12-09T15:50:00Z' }) }, { sent: false }));
++  assert.ok(EV.assembleFollowUp(unsent, EID, 'ana-a', { second: true }).problems.includes('The first follow-up is not sent yet.'));
++  assert.throws(() => mk2(unsent), /not sent yet/);
++  assert.match(EVV.picksBlock(unsent, EV.gatherings(unsent).find((g) => g.id === EID), anaOf(unsent), {}), /The links wait for a second message, made once the follow-up is sent/);
++  const unapproved = sec(); delete unapproved['drafts/fu-00000001.approved.json'];
++  assert.ok(EV.assembleFollowUp(CRM.readVault(unapproved), EID, 'ana-a', { second: true }).problems.includes('The first follow-up is not sent yet.'), 'a sent marker without a sign-off is not "sent"');
++  const badPicks = CRM.readVault(sec({ [PK]: j({ v: 1, event: EID, person: 'ana-a', placement: 'second', items: [{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }], by: 'Dinis', at: 'yesterday' }) }));
++  assert.ok(EV.assembleFollowUp(badPicks, EID, 'ana-a', { second: true }).problems.includes('The links are not kept for a second message.'));
++  const first = CRM.readVault(sec({}, { placement: 'first' }));
++  assert.ok(EV.assembleFollowUp(first, EID, 'ana-a', { second: true }).problems.includes('The links are not kept for a second message.'));
++});
++
++test('security R38-4c 2 and 3: no address from the agent\'s file; the same reader rules as draft.md; nothing leaks', async () => {
++  for (const h of ['To: someone@else.example', 'cc: x@else.example', 'BCC: y@else.example', 'Reply-To: z@else.example']) {
++    const v = CRM.readVault(sec({ [S2]: `Subject: Links\n${h}\n\nHello\n` }));
++    assert.ok(EV.assembleFollowUp(v, EID, 'ana-a', { second: true }).problems.includes("The event agent's draft names an address (line 2 of draft-second.md); the address comes from their record. Ask the event agent to remove it."), h);
++    assert.throws(() => mk2(v), /names an address/);
++  }
++  const first = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/draft.md': 'Subject: Hi\n\nHello\nTo: x@else.example\n' }));
++  assert.ok(EV.assembleFollowUp(first, EID, 'ana-a').problems.some((p) => /names an address \(line 4 of draft\.md\)/.test(p)), 'the first follow-up too');
++  for (const [t, stop] of [['Subject: Hi\n\n' + 'x'.repeat(65536), /larger than 64 KB/], ['Subject: Hi\n\nA\u0000B\n', /could not be read/], ['Subject: Hi\n\nA‮B\n', /1 character you cannot see.*line 3 of draft-second\.md/], ['Hello, no subject\n', /no "Subject:" line/]])
++    assert.ok(EV.assembleFollowUp(CRM.readVault(sec({ [S2]: t })), EID, 'ana-a', { second: true }).problems.some((p) => stop.test(p)), String(stop));
++  const missing = sec(); delete missing[S2];
++  assert.deepEqual(EV.assembleFollowUp(CRM.readVault(missing), EID, 'ana-a', { second: true }).problems, ["Second message: waiting for the event agent's text"]);
++  // The leak guard: draft-second.md's text stays off Ask, the agent view and the tools.
++  const EVV = await import('../site/events-view.mjs'); const { makeReadTools } = await import('../llm/tools.mjs');
++  const v = CRM.readVault(sec({ [S2]: 'Subject: x\n\nSECOND-MARKER-7c0d\n' }));
++  const outs = [EVV.eventAskRecords(v, EID), CRM.pageView(v, 'events', { now: NOW }), EV.gatheringWarnings(v)];
++  for (const t of makeReadTools({ v, crm: CRM, now: NOW })) outs.push(await t.run({ stage: '', name_or_id: 'Acme Example', open_only: false, id: 'x', name: 'Ana', days: 30 }));
++  for (const o of outs) assert.ok(!JSON.stringify(o).includes('SECOND-MARKER-7c0d'));
++});
++
++test('security R38-4c 4: one open second message per person, fu2- ids only, never an overwrite; signed only by his sign-off', async () => {
++  const files = sec(), out = mk2(CRM.readVault(files));
++  const v2 = CRM.readVault({ ...files, [out[0].path]: out[0].text });
++  assert.ok(EV.assembleFollowUp(v2, EID, 'ana-a', { second: true }).problems.includes('A second message for them is already in the outbox. Approve and send it, or remove it, first.'));
++  assert.throws(() => mk2(v2, 'fu2-00000002'), /already in the outbox/);
++  assert.throws(() => mk2(CRM.readVault(files), 'fu-00000009'), /id made by the page/, 'a second message needs an fu2- id');
++  assert.throws(() => EV.followUpDraftFiles(CRM.readVault(l4()), EID, 'ana-a', { id: 'fu2-00000003', at: '2026-12-09T16:00:00Z', by: 'Dinis' }), /./, 'and a first one may not take one');
++  const sentToo = CRM.readVault({ ...files, [out[0].path]: out[0].text, 'drafts/fu2-00000001.approved.json': j({ draft_id: 'fu2-00000001', signed_at: '2026-12-09T16:05:00Z', draft_sha256: 'a'.repeat(64) }), 'sent/fu2-00000001.json': j({ draft_id: 'fu2-00000001', sent_at: '2026-12-09T16:10:00Z' }) });
++  assert.equal(EV.openSecond(sentToo, anaOf(sentToo)), null, 'a sent one no longer blocks');
++  assert.equal(EV.firstSent(sentToo, anaOf(sentToo)).draft.id, 'fu-00000001', 'a second message is never taken for the first');
++  const { existsSync, mkdtempSync } = await import('node:fs');
++  if (existsSync(new URL('../scripts/build-gmail.mjs', import.meta.url))) {
++    const { buildGmail } = await import('../scripts/build-gmail.mjs'); const { join } = await import('node:path'); const { tmpdir } = await import('node:os');
++    const OUT = buildGmail(mkdtempSync(join(tmpdir(), 'gmail-r38c-'))); const ADD = await import(join(OUT, 'add.mjs')), G = await import(join(OUT, 'crm.mjs'));
++    assert.ok((await ADD.addCheck(G.readVault({ ...files, [out[0].path]: out[0].text }), 'fu2-00000001', [])).problems.includes('it is not signed off'));
++  }
++});
++
++test('security R38-4a-1: at sign-off, characters that do not show are said with their lines and shown as marks, never changed', () => {
++  assert.equal(EV.markHidden('a‮b​c﻿'), 'a[U+202E]b[U+200B]c[U+FEFF]');
++  assert.deepEqual(EV.hiddenLines('Subject: x\n\nok\nA⁦B'), [4]);
++  const app = readFileSync(new URL('../site/app.js', import.meta.url), 'utf8');
++  assert.match(app, /\$\{hiddenNote\(r\.draft\)\}<tr class="sub">/); assert.match(app, /<pre>\$\{esc\(EV\.markHidden\('To: '/);
++  assert.match(app, /note: `\$\{hiddenWords\(d\) \? hiddenWords\(d\) \+ ' ' : ''\}Signed by your key/);
++  assert.match(app, /They show as \[U\+…\] marks under Show the email\. Sign off only if you mean them\./);
++});
+-- 
+2.43.0
+
