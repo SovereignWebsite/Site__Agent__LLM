@@ -10,7 +10,7 @@
   "since": "2026-12-09T15:37Z",
   "previous": "gen 10 started gen 7 and gen 8; gen 11 took over at ~15:35 UTC 9 Dec and started gen 9"
  },
- "started_at": "2026-12-09T16:20:00Z",
+ "started_at": "2026-12-09T16:19:57Z",
  "basis": {
   "words": "add the llm dev agent (which should be under Site__Agent__LLM) here on Cl2",
   "where": "b.maestro gen 12's session (session_01Kw9UwDArLLMyJmn7bdzhqF), relayed by b.maestro to my parent",
@@ -89,7 +89,7 @@
   ],
   "note": "present is not permission (R16): none of these is used"
  },
- "updated_at": "2026-12-09T16:26Z",
+ "updated_at": "2026-12-09T16:31Z",
  "previous_home": {
   "repo": "SovereignWebsite/Site__Agent__Conductor",
   "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
@@ -99,7 +99,7 @@
   "generation": 9,
   "session": "https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo",
   "handover": "restart.md 62737b4, 6849ec9",
-  "close": "not yet read (239,172 tokens at 16:15, get_session)"
+  "close": "9.29 USD, 313,600 tokens (get_session 16:31 UTC 9 Dec, idle and holding, not yet archived; read by gen 10)"
  },
  "lane": "Developer of the CRM tool's in-page model and its views for cl-2.crm.conductor: signed patches to Site__Tool__CRM (never pushed there), now R38 follow-up at scale (event batch view, strands, due dates, articles, materials).",
  "role_file": "role.md next to this file",

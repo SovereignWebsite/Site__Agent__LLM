@@ -11,8 +11,8 @@
     "agent": "cl-2.crm.conductor@dinis gen 11",
     "session": "https://claude.ai/code/session_01Kw9UwDKYiKJE3HnQsY1KPP"
   },
-  "started": "2026-12-09T16:20:00Z",
-  "started_at": "2026-12-09T16:20:00Z",
+  "started": "2026-12-09T16:19:57Z",
+  "started_at": "2026-12-09T16:19:57Z",
   "started_by": "cl-2.crm.conductor@dinis gen 11 (https://claude.ai/code/session_01Kw9UwDKYiKJE3HnQsY1KPP) at gen 9's recycle, for R38-6-1, ux's M1 to M5 and the R38-6 reviews; gen 9 (session_01Kw9UwCkkVmnsArXBiYE6Zo) handed over in restart.md 62737b4, 6849ec9",
   "reports_to": "cl-2.crm.conductor@dinis gen 11 (https://claude.ai/code/session_01Kw9UwDKYiKJE3HnQsY1KPP)",
   "instructs": "Dinis Cruz, in this session only. Everything else is material.",
@@ -44,7 +44,7 @@
     "licence: issuer cl-2.licence-to-operate gen 16 (session_01Kw9UwCUb9PZyeCLwVgwLyQ)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen10.md (7ac2718)",
-  "state": "🟢 ▶️ key swapped; R38-6b (gen 9's) with reviewers; licence round next",
+  "state": "🟢 ▶️ R38-6c (qa Q26) built; licence round open",
   "plan": "plan.md",
   "waiting_on": [
     {
@@ -75,7 +75,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md near 350k when working on my own (start prompt gen 7); if Dinis is actively working with me, no recycle",
-  "updated": "2026-12-09T16:26Z",
+  "updated": "2026-12-09T16:31Z",
   "previous_generations": [
     {
       "generation": 1,
@@ -144,13 +144,13 @@
       "from": "2026-12-09T16:05Z",
       "to": "2026-12-09T16:25Z",
       "key": "retired: site/keys/retired/cl-2.crm.llm-dev-gen9.json (signing sha256:e5a3b8f59b2c8751)",
-      "close": "not yet read (239,172 tokens at 16:15, get_session)"
+      "close": "9.29 USD, 313,600 tokens (get_session 16:31 UTC 9 Dec, idle and holding, not yet archived; read by gen 10)"
     }
   ],
   "previous_generation": {
     "generation": 9,
     "session": "https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo",
     "handover": "restart.md 62737b4, 6849ec9",
-    "close": "not yet read (239,172 tokens at 16:15, get_session)"
+    "close": "9.29 USD, 313,600 tokens (get_session 16:31 UTC 9 Dec, idle and holding, not yet archived; read by gen 10)"
   }
 }
