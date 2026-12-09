@@ -1,0 +1,272 @@
+From 0882c1e554fcfc605b9b6e3d114cd0f390d56e1f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 16:01:40 +0000
+Subject: [PATCH] crm: R38-5 articles to contacts (L3, ux S3), with
+ crm.security's rules (on R38-4d)
+
+Conductor gen 11's word (15:53 UTC 9 Dec): front matter, no invented
+article record; no bulk "skip for everyone". crm.security gen 4's rules
+(15:53 UTC).
+- Reader: an article's why: (the one-line reason it is for this person)
+  kept under exactly title:'s rules (one plain line, 200 at most, no
+  control or hidden characters, one pair of YAML quotes); escaped on every
+  page. Nothing else of the file.
+- Person page: each article shows "Why: ..." or "No reason given yet."
+- New page #/event/<id>/_articles ('_' is never a person's slug), linked
+  from the event page "Articles at this event (N)": each article once,
+  identified by its checked link, with its host, who it is for, why and
+  each person's tick; articles with no usable link listed by person.
+- A Send or Skip there writes that one person's ticks file (crm.picks/1)
+  through the confirm step, which shows the whole resulting file: only that
+  article's item changes or is added; every other item, their order and
+  the first-or-second placement are kept (articleTickFile; the carried-over
+  ticks are the starting point when there is no own file). The usual
+  freshen and no-silent-overwrite path applies to the write.
+
+crm.mjs +2 (3,252). events.test.mjs (+3, 62); 500/500 on the keeper's
+order after build-site; browser-events (+articles page: rows, no-link
+list, axe, tick to the confirm step) at 390, 900, 1440; routes, ux,
+firstvisit, drawers, outbox pass.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwD7pWvWQnonjBFBmkP
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs            |  8 +++--
+ crm/model/events.mjs         | 25 +++++++++++++++-
+ crm/site/app.js              |  5 ++++
+ crm/site/events-view.mjs     | 22 ++++++++++++--
+ crm/tests/browser-events.cjs |  9 ++++++
+ crm/tests/events.test.mjs    | 57 ++++++++++++++++++++++++++++++++++++
+ 6 files changed, 119 insertions(+), 7 deletions(-)
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 59a8c6a..b023ac1 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -206,11 +206,13 @@ function dayFileText(p, t) {
+   const head = t.slice(0, 4096), m = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/.exec(head);
+   // qa Q19: one pair of matching quotes around a value is YAML's, not the value's.
+   const lines = m ? m[1].split(/\r?\n/) : [], val = (k) => lines.filter((l) => new RegExp(`^${k}\\s*:`).test(l)).map((l) => l.replace(/^[a-z]+\s*:\s*/, '').trim().replace(/^(["'])(.*)\1$/, '$2'));
+-  const urls = val('url'), titles = val('title'), c = urls.length === 1 ? checkLink(urls[0]) : { error: urls.length ? 'it has more than one url: line' : 'it has no url: in its front matter' };
++  const urls = val('url'), titles = val('title'), whys = val('why'), c = urls.length === 1 ? checkLink(urls[0]) : { error: urls.length ? 'it has more than one url: line' : 'it has no url: in its front matter' };
+   // qa Q18: the article's own title labels its link in the email; kept only when plain (one line, 200 at most, nothing
+   // that does not show), else the link goes alone. Never the file name.
+-  const title = titles.length === 1 && titles[0].length <= 200 && !/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/.test(titles[0]) ? titles[0] : '';
+-  return JSON.stringify(c.error || !title ? c : { ...c, title });
++  // R38-5: why: (the one-line reason this article is for this person), under exactly title:'s rules (crm.security gen 4).
++  const plain = (a) => (a.length === 1 && a[0].length <= 200 && !/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/.test(a[0]) ? a[0] : '');
++  const title = plain(titles), why = plain(whys);
++  return JSON.stringify(c.error ? c : { ...c, ...(title ? { title } : {}), ...(why ? { why } : {}) });
+ }
+ export function readVault(files, { vault_id = null } = {}) {
+   const messages = new Map();
+diff --git a/crm/model/events.mjs b/crm/model/events.mjs
+index d58c41b..fad5dc1 100644
+--- a/crm/model/events.mjs
++++ b/crm/model/events.mjs
+@@ -389,7 +389,7 @@ export function linkFor(v, m, file) {
+   if (r && typeof r.error === 'string') return { error: /no url/.test(r.error) ? NO_LINK : `${NO_LINK} (${r.error})` };
+   if (!r || typeof r.url !== 'string') return { error: NO_LINK };
+   const c = checkLink(r.url);
+-  return c.error ? { error: `${NO_LINK} (${c.error})` } : { ...c, ...(linkTitle(r.title) ? { title: r.title } : {}) };
++  return c.error ? { error: `${NO_LINK} (${c.error})` } : { ...c, ...(linkTitle(r.title) ? { title: r.title } : {}), ...(linkTitle(r.why) ? { why: r.why } : {}) };
+ }
+ // The items on one person's page: each found file, its tick, its order and its link.
+ export function pickItems(v, m) {
+@@ -399,6 +399,29 @@ export function pickItems(v, m) {
+     .sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.file.localeCompare(b.file));
+ }
+ export const picksFor = (v, m) => validPicks(v, m);
++// R38-5 (L3, ux S3): the articles at one event, each once (identified by its checked link), with who it is for, why and
++// each person's tick. Articles with no usable link are listed by person, since they cannot be told apart.
++export function eventArticles(v, eventId) {
++  const by = new Map(), unlinked = [];
++  for (const m of gatheringPeople(v, eventId)) for (const i of pickItems(v, m).filter((x) => x.kind === 'article')) {
++    const who = { slug: m.slug, name: String(m.person?.name || m.record?.name || m.slug), file: i.file, why: i.link.why || '', choice: i.choice };
++    if (i.link.error) { unlinked.push({ ...who, title: i.title, error: i.link.error }); continue; }
++    const a = by.get(i.link.href) || { href: i.link.href, host: i.link.host, title: i.link.title || '', files: new Set(), people: [] };
++    a.title ||= i.link.title || ''; a.files.add(i.title); a.people.push(who); by.set(i.link.href, a);
++  }
++  const articles = [...by.values()].map((a) => ({ ...a, name: a.title || [...a.files][0], files: [...a.files] })).sort((x, y) => y.people.length - x.people.length || x.name.localeCompare(y.name));
++  return { articles, unlinked };
++}
++// One tick from the articles page (crm.security gen 4, R38-5): the person's ticks file as it stands (their own, or the
++// one carried over), with only this file's item changed or added; every other item and the placement kept.
++export function articleTickFile(v, eventId, slug, file, choice, { by, at }) {
++  const m = gatheringPeople(v, eventId).find((x) => x.slug === slug);
++  if (!m) throw new Error('This person was not met at this event.');
++  if (!['send', 'skip'].includes(choice)) throw new Error('Choose Send or Skip.');
++  const pk = validPicks(v, m), items = (pk?.items || []).map((i) => ({ ...i })), had = items.find((i) => i.file === file);
++  if (had) had.choice = choice; else items.push({ file, choice, order: items.reduce((n, i) => Math.max(n, i.order + 1), 0) });
++  return picksFile(v, eventId, slug, { items, placement: pk?.placement || '', by, at });
++}
+ // Dinis's ticks: one sidecar, checked as it is read. items: [{ file, choice, order }]; placement: 'first' | 'second' | ''.
+ export function picksFile(v, eventId, slug, { items, placement = '', by, at }) {
+   const path = duePath(eventId, slug).replace(/\.json$/, '.picks.json'), m = gatheringPeople(v, eventId).find((x) => x.slug === slug);
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 64c181c..0d36696 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -1375,6 +1375,10 @@ function wireCrud() {
+   for (const b of document.querySelectorAll('[data-delete]')) b.addEventListener('click', () => prep(b.closest('details'), `Delete this ${b.dataset.delete}?`, () => deleteRecordFiles(V, b.dataset.delete, b.dataset.id, w()), 'delete'));
+   // R38-3: Dinis's own due date for one person at one event (crm/follow-up/<event-id>/<slug>.json); Clear deletes it.
+   const dueAsk = (f, title, make, line) => { let files; try { if (!me()) return askName(); files = make(); } catch (e) { const el = f.querySelector('.warn'); if (el) el.textContent = e.message; return; } ask(title, () => files, `<p>${esc(line)}</p>`); };
++  // R38-5: a tick on the articles page; the confirm step shows the whole resulting ticks file (crm.security gen 4).
++  for (const b of document.querySelectorAll('.article-row [data-tick]')) b.addEventListener('click', () => { const li = b.closest('li'), e = safeDecode((location.hash.split('/')[2] || '').split('?')[0]);
++    let files; try { if (!me()) return askName(); files = [EV.articleTickFile(V, e, li.dataset.slug, li.dataset.file, b.dataset.tick, { by: me(), at: nowIso() })]; } catch (err) { $('#art-error').textContent = err.message; return; }
++    ask(b.dataset.tick === 'send' ? 'Send this article to them?' : 'Skip this article for them?', () => files, `<p>Only their ticks file changes; every other tick and the first-or-second choice stay as they are.</p><pre tabindex="0">${esc(files[0].text)}</pre>`); });
+   $('#due-form')?.addEventListener('submit', (ev) => { ev.preventDefault(); const f = ev.target, due = $('#due-date').value;
+     const was = EV.dueSet(V, f.dataset.event, f.dataset.slug), bad = EV.dueBad(V, f.dataset.event, f.dataset.slug); // security gen 4 (2), R38-3-1: say what it replaces
+     dueAsk(f, 'Set this due date?', () => [EV.dueFile(V, f.dataset.event, f.dataset.slug, { due, by: me(), at: nowIso() })], `Due date ${due}, set by ${me()}.${was ? ` It replaces ${was.due}, set by ${was.by} at ${was.at}.` : ''}${bad ? ` It replaces a file there that is not a due date (${bad.why}).` : ''} Only this file is written.`); });
+@@ -2077,6 +2081,7 @@ function eventRoute(id, slug, query) {
+   if (!V) return '<h1>Events</h1><p class="muted">Open a vault first.</p>';
+   id = safeDecode(id);
+   const q = new URLSearchParams(query || '');
++  if (slug === '_articles') return EVV.eventArticlesPage(V, id, { canSet: canEdit() }); // R38-5: '_' is never a person's slug
+   return slug ? EVV.eventPersonPage(V, id, safeDecode(slug), { now: NOW, canSet: canEdit() }) : EVV.eventPage(V, id, { filter: q.get('show') || '', sort: q.get('sort') || '', now: NOW });
+ }
+ 
+diff --git a/crm/site/events-view.mjs b/crm/site/events-view.mjs
+index 4a71420..81fe5a7 100644
+--- a/crm/site/events-view.mjs
++++ b/crm/site/events-view.mjs
+@@ -1,7 +1,7 @@
+ // R38-2: the event batch view (S1) and one person's Communication block (S2), read only (cl-2.crm.ux gen 4's flows,
+ // Site__Agent__UX 8ba86a5, section 2). HTML from the vault as read; nothing here reads the page, the network or writes.
+ // app.js routes #/events, #/event/<id> and #/event/<id>/<slug> here. By cl-2.crm.llm-dev@dinis gen 6, 9 Dec 2026. Apache-2.0.
+-import { gatherings, gatheringPeople, gatheringWarnings, dayData, strands, eventBatch, dueFor, pickItems, picksFor, assembleFollowUp, firstSent, WAIT_SECOND, STRANDS, STRAND_STATES } from './events.mjs';
++import { gatherings, gatheringPeople, gatheringWarnings, dayData, strands, eventBatch, dueFor, pickItems, picksFor, assembleFollowUp, firstSent, eventArticles, WAIT_SECOND, STRANDS, STRAND_STATES } from './events.mjs';
+ 
+ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+ const day = (d) => { const t = Date.parse(d || ''); return t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''; };
+@@ -59,8 +59,9 @@ export function eventPage(v, id, { filter = '', sort = '', now = Date.now() } =
+   <p class="filters" role="group" aria-label="Sort by">Sort by: ${SORTS.map((f) => `<a href="${q(filter, f.id)}"${f.id === sort ? ' class="on" aria-current="true"' : ''}>${esc(f.label)}</a>`).join(' ')}</p>`;
+   const row = (r) => `<tr><td><a href="#/event/${enc(id)}/${enc(r.slug)}">${esc(r.name)}</a></td><td>${esc(r.org)}</td><td>${marks(r.strands)}</td><td>${esc(r.next.step)} <span class="small muted">(${esc(WHO[r.next.who])})</span></td><td>${dueHtml(r.due)}</td></tr>`;
+   const card = (r) => `<li class="event-card"><a href="#/event/${enc(id)}/${enc(r.slug)}">${esc(r.name)}</a><span class="small muted"> ${esc(r.org)}</span><br><strong>${esc(r.next.step)}</strong> <span class="small muted">(${esc(WHO[r.next.who])})</span>${r.due?.counts ? `<br>Due ${dueHtml(r.due)}` : ''}<br>${marks(r.strands)}</li>`;
++  const arts = eventArticles(v, id), nArts = arts.articles.length + arts.unlinked.length;
+   return `<h1>${esc(g.name)}</h1>
+-  <p class="lead">${esc(dates(g))}${g.where ? `, ${esc(g.where)}` : ''}: ${all.length} ${all.length === 1 ? 'person' : 'people'}, ${mine} waiting for you${late ? `, ${late} overdue` : ''}. Nothing is sent from here.</p>${derived}${warningsHtml(v)}
++  <p class="lead">${esc(dates(g))}${g.where ? `, ${esc(g.where)}` : ''}: ${all.length} ${all.length === 1 ? 'person' : 'people'}, ${mine} waiting for you${late ? `, ${late} overdue` : ''}. Nothing is sent from here.</p>${derived}${nArts ? `<p><a href="#/event/${enc(id)}/_articles">Articles at this event (${arts.articles.length})</a></p>` : ''}${warningsHtml(v)}
+   ${chips}
+   <p class="small muted">Marks: D debrief, A articles, F follow-up, M materials, S status. Due: the date the follow-up should go by; "!" marks one overdue.</p>
+   ${rows.length ? `<div class="scroll event-table"><table class="grid"><thead><tr><th>Name</th><th>Company</th><th>Strands</th><th>Next step</th><th>Due</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>
+@@ -107,7 +108,7 @@ export function picksBlock(v, g, m, s, { canSet = true } = {}) {
+   const pk = picksFor(v, m), placement = pk?.placement || '', a = assembleFollowUp(v, g.id, m.slug);
+   const sends = items.filter((i) => i.choice === 'send'), id = (i) => `pick-${items.indexOf(i)}`;
+   const item = (i) => { const k = sends.indexOf(i), t = esc(i.title);
+-    const link = i.link.error ? `<p class="small warn">${esc(i.link.error)}</p>` : `<p class="small muted">goes to: ${esc(i.link.host)}</p>`;
++    const link = (i.link.error ? `<p class="small warn">${esc(i.link.error)}</p>` : `<p class="small muted">goes to: ${esc(i.link.host)}</p>`) + (i.kind === 'article' ? `<p class="small why">${i.link.why ? `Why: ${esc(i.link.why)}` : 'No reason given yet.'}</p>` : '');
+     const moves = canSet && i.choice === 'send' ? `${k > 0 ? ` <button type="button" class="quiet" data-move="up" aria-label="Move ${t} up">Move up</button>` : ''}${k >= 0 && k < sends.length - 1 ? ` <button type="button" class="quiet" data-move="down" aria-label="Move ${t} down">Move down</button>` : ''}` : '';
+     return `<fieldset class="pick" data-file="${esc(i.file)}" role="radiogroup" aria-label="${t}"><legend>${t}</legend>${['send', 'skip'].map((c) => `<label><input type="radio" name="${id(i)}" value="${c}"${i.choice === c ? ' checked' : ''}${canSet ? '' : ' disabled'}> ${c === 'send' ? 'Send' : 'Skip'}</label>`).join(' ')}${moves}${link}</fieldset>`; };
+   const n = sends.length, ask = `<p>Put these links in this follow-up, or keep them for a second message?</p>
+@@ -132,6 +133,21 @@ function secondButton(a, n) {
+   return `<p><button type="button" id="fu2-make"${why ? ' disabled aria-describedby="fu2-why"' : ''}>Make the second message with ${n} ${n === 1 ? 'link' : 'links'}</button>${why ? ` <span class="small warn" id="fu2-why">${esc(why)}</span>` : ''}</p>`;
+ }
+ 
++// R38-5 (ux S3): "Articles at this event": each article once, who it is for and why, and each person's tick. A press
++// writes that one person's ticks file through the confirm step (only that article's item changes).
++export function eventArticlesPage(v, id, { canSet = true } = {}) {
++  const g = gatherings(v).find((x) => x.id === id);
++  if (!g) return `<h1>No such event</h1><p><a href="#/events">All events</a></p>`;
++  const { articles, unlinked } = eventArticles(v, id), CH = { send: 'Send', skip: 'Skip', '': 'not decided' };
++  const person = (a, p) => `<li data-slug="${esc(p.slug)}" data-file="${esc(p.file)}"><a href="#/event/${enc(id)}/${enc(p.slug)}">${esc(p.name)}</a>: ${p.why ? `${esc(p.why)}` : '<span class="muted">No reason given yet.</span>'} <span class="small">(${esc(CH[p.choice] || CH[''])})</span>${canSet ? ` ${['send', 'skip'].filter((c) => c !== p.choice).map((c) => `<button type="button" class="quiet small" data-tick="${c}" aria-label="${c === 'send' ? 'Send' : 'Skip'} ${esc(a)} for ${esc(p.name)}">${c === 'send' ? 'Send' : 'Skip'}</button>`).join(' ')}` : ''}</li>`;
++  const art = (a) => `<section class="article-row" aria-labelledby="art-${esc(String(articles.indexOf(a)))}"><h2 id="art-${esc(String(articles.indexOf(a)))}">${esc(a.name)}</h2><p class="small muted">goes to: ${esc(a.host)}; for ${a.people.length} ${a.people.length === 1 ? 'person' : 'people'}</p><ul>${a.people.map((p) => person(a.name, p)).join('')}</ul></section>`;
++  return `<h1>Articles at ${esc(g.name)}</h1>
++  <p class="lead">Each article once, who it is for and why. Send or Skip here is the same tick as on their page; nothing is sent from here.</p>
++  <p><a href="#/event/${enc(id)}">Back to the event</a></p><span class="warn" id="art-error" role="alert"></span>
++  ${articles.length ? articles.map(art).join('') : '<p class="muted">No articles with a link at this event yet.</p>'}
++  ${unlinked.length ? `<section aria-labelledby="art-nolink"><h2 id="art-nolink">Articles with no link yet</h2><ul>${unlinked.map((p) => `<li><a href="#/event/${enc(id)}/${enc(p.slug)}">${esc(p.name)}</a>: ${esc(p.title)}. <span class="small warn">${esc(p.error)}</span></li>`).join('')}</ul></section>` : ''}`;
++}
++
+ // Today's one line (R38): each event, how many met and how many wait for Dinis; nothing when the vault has no events.
+ export function todayLine(v, { now = Date.now() } = {}) {
+   const gs = gatherings(v);
+diff --git a/crm/tests/browser-events.cjs b/crm/tests/browser-events.cjs
+index b4f2d0c..66c9b07 100644
+--- a/crm/tests/browser-events.cjs
++++ b/crm/tests/browser-events.cjs
+@@ -100,6 +100,15 @@ async function open(browser, width) {
+       await p.click('#picks-form button[type="submit"]'); await p.waitForSelector('#pending');
+       const tk = await p.locator('#pending').textContent();
+       check(tag, 'Save asks first, naming the ticks file', /crm\/follow-up\/days-2026-12-08\/dee-d\.picks\.json/.test(tk) && /1 to send, 1 to skip/.test(tk), tk.slice(0, 200));
++      // R38-5: the articles at the event, each once, with who it is for; a tick asks first and shows the whole file.
++      await p.goto(`${ORIGIN}/#/event/days-2026-12-08`); await p.waitForSelector('#main h1');
++      await p.click('a[href="#/event/days-2026-12-08/_articles"]'); await p.waitForSelector('.article-row');
++      check(tag, 'articles page: one row per linked article, who and where', /^Articles at /.test(await p.locator('#main h1').textContent()) && /goes to: news\.example\.com; for 1 person/.test(await p.locator('.article-row').first().textContent()));
++      check(tag, 'articles page: one with no link is listed by person', /Articles with no link yet/.test(await p.locator('#main').textContent()));
++      check(tag, 'axe: articles page clean', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
++      await p.locator('.article-row [data-tick="send"]').first().click(); await p.waitForSelector('#pending');
++      const at = await p.locator('#pending').textContent();
++      check(tag, 'articles page: a tick asks first and shows the whole ticks file', /crm\/follow-up\/days-2026-12-08\/dee-d\.picks\.json/.test(at) && /"choice": "send"/.test(at) && /every other tick/.test(at), at.slice(0, 200));
+       check(tag, 'nothing sent over the network', writes.length === 0, writes.join(', '));
+       const sideways = await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+       check(tag, 'no sideways scroll', !sideways);
+diff --git a/crm/tests/events.test.mjs b/crm/tests/events.test.mjs
+index 71593ca..edd9db6 100644
+--- a/crm/tests/events.test.mjs
++++ b/crm/tests/events.test.mjs
+@@ -820,3 +820,60 @@ test('security R38-4c-1: a follow-up sent after another event does not open the
+   const d = JSON.parse(mk2(CRM.readVault(here))[0].text);
+   assert.deepEqual(d.crm, { org: 'acme', person: 'ana-a', event: EID });
+ });
++
++// R38-5 (L3, ux S3): articles to contacts (conductor gen 11, 15:53 UTC; crm.security gen 4's rules, 15:53 UTC 9 Dec).
++const AW = (url, title, why) => `---\ntitle: ${title}\nurl: ${url}\n${why == null ? '' : `why: ${why}\n`}---\nBODY-MARKER-55e1 never leaves the reader\n`;
++const r5 = (more = {}) => l4({
++  'days/2026-12-09/people/ana-a/article-one.md': AW('https://news.example.com/one', 'Agents in a cell', 'She asked about agent teams'),
++  'days/2026-12-09/people/bo-b/article-one-copy.md': AW('https://News.Example.com/one', 'Agents in a cell', 'His talk on triage'),
++  'days/2026-12-09/people/bo-b/article-three.md': AW('https://news.example.com/three', 'Keys per contact', null), ...more });
++
++test('R38-5: why: is kept under title:\'s rules and shown under the article on their page', async () => {
++  const at = (why) => JSON.parse(CRM.readVault(r5({ 'days/2026-12-09/people/ana-a/article-one.md': AW('https://news.example.com/one', 'T', why) })).day_files['days/2026-12-09/people/ana-a/article-one.md']).why;
++  assert.equal(at('"She asked"'), 'She asked', 'quotes are YAML\'s');
++  for (const bad of ['a'.repeat(201), 'hidden‮here', 'tab\there']) assert.equal(at(bad), undefined, JSON.stringify(bad));
++  const EVV = await import('../site/events-view.mjs');
++  const v = CRM.readVault(r5()), html = EVV.picksBlock(v, EV.gatherings(v).find((g) => g.id === EID), anaOf(v), {});
++  assert.match(html, /<p class="small why">Why: She asked about agent teams<\/p>/);
++  const bo = EV.gatheringPeople(v, EID).find((m) => m.slug === 'bo-b');
++  assert.match(EVV.picksBlock(v, EV.gatherings(v).find((g) => g.id === EID), bo, {}), /<p class="small why">No reason given yet\.<\/p>/);
++  const esc = CRM.readVault(r5({ 'days/2026-12-09/people/ana-a/article-one.md': AW('https://news.example.com/one', 'T', '<img src=x onerror=alert(1)>') }));
++  assert.ok(!EVV.picksBlock(esc, EV.gatherings(esc).find((g) => g.id === EID), anaOf(esc), {}).includes('<img'), 'escaped');
++});
++
++test('R38-5: each article once at an event, by its checked link, with who it is for and why', async () => {
++  const v = CRM.readVault(r5({ [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }]) }));
++  const { articles, unlinked } = EV.eventArticles(v, EID);
++  assert.deepEqual(articles.map((a) => [a.name, a.href, a.people.map((p) => [p.slug, p.why, p.choice])]), [
++    ['Agents in a cell', 'https://news.example.com/one', [['ana-a', 'She asked about agent teams', 'send'], ['bo-b', 'His talk on triage', '']]],
++    ['Keys per contact', 'https://news.example.com/three', [['bo-b', '', '']]],
++    ['Made-up', 'https://news.example.com/two?x=1', [['ana-a', '', '']]]], 'most people first, then by name');
++  assert.deepEqual(unlinked.map((p) => [p.slug, p.title]), [['cy-c', 'article-topic.md']], 'no usable link: listed by person');
++  const EVV = await import('../site/events-view.mjs');
++  const page = EVV.eventArticlesPage(v, EID);
++  assert.match(page, /<h1>Articles at /); assert.match(page, /Agents in a cell<\/h2><p class="small muted">goes to: news\.example\.com; for 2 people/);
++  assert.match(page, /aria-label="Skip Agents in a cell for Ana Example">Skip<\/button>/); assert.ok(!/aria-label="Send Agents in a cell for Ana Example"/.test(page), 'only the other choice is offered');
++  assert.ok(!EVV.eventArticlesPage(v, EID, { canSet: false }).includes('data-tick'), 'read only without write access');
++  assert.match(EVV.eventPage(v, EID, { now: NOW }), /href="#\/event\/days-2026-12-08\/_articles">Articles at this event \(3\)<\/a>/);
++  for (const o of [page, EV.eventArticles(v, EID), CRM.pageView(v, 'events', { now: NOW })]) assert.ok(!JSON.stringify(o).includes('BODY-MARKER-55e1'), 'no article body (leak guard)');
++});
++
++test('security R38-5: a tick from the articles page changes only that item; two articles ticked on two pages leave both', () => {
++  let files = r5({ 'people/ana-a.json': j({ schema: 'crm.person/1', id: 'ana-a', name: 'Ana Example', org: 'acme', emails: ['ana@acme.example'], added_at: '2026-12-09T10:00:00Z' }),
++    [PK]: pick([{ file: '2026-12-09/deck-x.svg', choice: 'skip', order: 4 }], { placement: 'second' }) });
++  const one = EV.articleTickFile(CRM.readVault(files), EID, 'ana-a', '2026-12-09/article-one.md', 'send', { by: 'Dinis', at: '2026-12-09T16:00:00Z' });
++  assert.equal(one.path, PK);
++  files = { ...files, [one.path]: one.text };
++  // The person page ticks another article; the articles page then changes only its own item.
++  const two = EV.articleTickFile(CRM.readVault(files), EID, 'ana-a', '2026-12-09/article-two.md', 'skip', { by: 'Dinis', at: '2026-12-09T16:01:00Z' });
++  const r = JSON.parse(two.text);
++  assert.deepEqual(r.items, [{ file: '2026-12-09/deck-x.svg', choice: 'skip', order: 4 }, { file: '2026-12-09/article-one.md', choice: 'send', order: 5 }, { file: '2026-12-09/article-two.md', choice: 'skip', order: 6 }]);
++  assert.equal(r.placement, 'second', 'the first-or-second choice is kept');
++  const three = JSON.parse(EV.articleTickFile(CRM.readVault({ ...files, [two.path]: two.text }), EID, 'ana-a', '2026-12-09/article-one.md', 'skip', { by: 'Dinis', at: '2026-12-09T16:02:00Z' }).text);
++  assert.deepEqual(three.items.map((i) => [i.file, i.choice, i.order]), [['2026-12-09/deck-x.svg', 'skip', 4], ['2026-12-09/article-one.md', 'skip', 5], ['2026-12-09/article-two.md', 'skip', 6]], 'changed in place, order kept');
++  assert.throws(() => EV.articleTickFile(CRM.readVault(files), EID, 'ana-a', '2026-12-09/notes.md', 'send', { by: 'Dinis', at: '2026-12-09T16:00:00Z' }), /cannot be saved/, 'only files in the reader\'s list');
++  assert.throws(() => EV.articleTickFile(CRM.readVault(files), EID, 'zz-z', '2026-12-09/article-one.md', 'send', { by: 'Dinis', at: '2026-12-09T16:00:00Z' }), /not met/);
++  const app = readFileSync(new URL('../site/app.js', import.meta.url), 'utf8');
++  assert.match(app, /if \(slug === '_articles'\) return EVV\.eventArticlesPage/);
++  assert.match(app, /every other tick and the first-or-second choice stay as they are\.<\/p><pre tabindex="0">\$\{esc\(files\[0\]\.text\)\}<\/pre>/, 'the whole resulting file in the confirm step');
++});
+-- 
+2.43.0
+

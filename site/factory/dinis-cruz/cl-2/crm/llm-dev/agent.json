@@ -44,7 +44,7 @@
     "licence: issuer cl-2.licence-to-operate gen 16 (session_01Kw9UwCUb9PZyeCLwVgwLyQ); jml gen 13 (session_01Kw9UwFha5g9y2pwdozf51x)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen8.md (c749430)",
-  "state": "🟢 ⏳ R38-4a built (cacd1af); reviews, and the event agent's second text name, awaited",
+  "state": "🟢 ♻️ R38-5 built (0882c1e); hand-over in restart.md; R38-6 for gen 9",
   "plan": "plan.md",
   "waiting_on": [
     {
