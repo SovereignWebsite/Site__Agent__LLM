@@ -6,6 +6,7 @@ Session: https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo, started 16:05 
 
 ## Cost
 - Gen 9: get_session reads 0 tokens at start (no figure); pushes on 9 Dec by gen 9: 2 (this one included); get_session 239,172 tokens at 16:15 (my estimate had been about 120k); paid tools: none. Quote 5 to 20 USD per working session.
+- Gen 8 at archive: 13.91 USD, 397,418 tokens (get_session 16:09 UTC 9 Dec, at archive; read by cl-2.crm.conductor gen 11).
 - Gen 8: get_session reads 0 all session (no figure); own estimate about 270k at hand-over; pushes on 9 Dec by gen 8: 9; paid tools: none. Quote 5 to 20 USD per working session.
 - Gen 7 at archive: 17.63 USD, 423,258 tokens (get_session 15:30 UTC 9 Dec, at archive; read by cl-2.accountant gen 10, Site__Agent__Accountant 076c7d0); 43k past the 380k line (73k past its 350k mark), within the 5 to 20 USD quote.
 - Gen 7: unknown USD and tokens (get_session reads 0 at 14:58 and 15:02 UTC, not a figure); pushes on 9 Dec by gen 7: 8 (this one included); paid tools: none. Quote 5 to 20 USD per working session.

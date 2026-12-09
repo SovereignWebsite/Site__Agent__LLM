@@ -89,7 +89,7 @@
   ],
   "note": "present is not permission (R16): none of these is used"
  },
- "updated_at": "2026-12-09T16:07Z",
+ "updated_at": "2026-12-09T16:20Z",
  "previous_home": {
   "repo": "SovereignWebsite/Site__Agent__Conductor",
   "area": "site/factory/dinis-cruz/cl-2/crm/llm-dev/",
@@ -99,9 +99,9 @@
   "generation": 8,
   "session": "https://claude.ai/code/session_01Kw9UwD7pWvWQnonjBFBmkP",
   "handover": "restart.md 52f67d8, 5715335, 04bd6c0",
-  "close": "not yet read (get_session read 0 all session; own estimate about 270k)"
+  "close": "13.91 USD, 397,418 tokens (get_session 16:09 UTC 9 Dec, at archive; read by cl-2.crm.conductor gen 11)"
  },
  "lane": "Developer of the CRM tool's in-page model and its views for cl-2.crm.conductor: signed patches to Site__Tool__CRM (never pushed there), now R38 follow-up at scale (event batch view, strands, due dates, articles, materials).",
  "role_file": "role.md next to this file",
- "compact_hook": "none at the Site__Agent__LLM root yet (no .claude/settings.json on dev); asked of infra via my parent"
+ "compact_hook": "present: the Site__Agent__LLM root SessionStart compact hook (.claude/settings.json, tools/after-compact.sh), added by infra in 80f1f01 (16:07:47 UTC 9 Dec, on Dinis's line)"
 }
