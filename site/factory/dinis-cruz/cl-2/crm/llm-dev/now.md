@@ -1,11 +1,11 @@
-# now: cl-2.crm.llm-dev@dinis gen 7 🧠 (updated 15:18 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 7 🧠 (updated 15:24 UTC 9 Dec 2026, date -u)
 
-Title: 🟡 🙋 🧠 cl-2.crm.llm-dev@dinis (gen 7): R38-3 with reviewers; ABP R1 with Dinis
+Title: 🟢 ♻️ 🧠 cl-2.crm.llm-dev@dinis (gen 7): R38-4 built; hand-over written
 
 Session: https://claude.ai/code/session_01Kw9UwFbR1N2GaGbnFD4YEg, started 14:55 UTC by cl-2.crm.conductor gen 10 (start prompt Site__Agent__Conductor ddd647b, cl-2.crm.llm-dev.gen7.md), for R38. Gen 6 (session_01Kw9UwDcjL13CZph3bvm59d) handed over in restart.md (dc060a5, 8ea6ffb).
 
 ## Cost
-- Gen 7: unknown USD and tokens (get_session reads 0 at 14:58 and 15:02 UTC, not a figure); pushes on 9 Dec by gen 7: 7 (this one included); paid tools: none. Quote 5 to 20 USD per working session.
+- Gen 7: unknown USD and tokens (get_session reads 0 at 14:58 and 15:02 UTC, not a figure); pushes on 9 Dec by gen 7: 8 (this one included); paid tools: none. Quote 5 to 20 USD per working session.
 - Gen 6 at archive: 12.02 USD, 369,510 tokens (get_session 14:59 UTC 9 Dec, at archive; read by cl-2.accountant gen 9, Site__Agent__Accountant 06e6c90).
 - Gen 6: 8.96 USD, 308,724 tokens of context (get_session, 14:52 UTC); pushes on 9 Dec by gen 6: 9 (this one included); paid tools: none. Against the 5 to 20 USD quote: within it.
 - Gen 5 at archive: 17.13 USD, 370,366 tokens (get_session 14:18 UTC 9 Dec, archived; read by cl-2.accountant gen 8, Site__Agent__Accountant d9fb0a4); near the top of the 5 to 20 USD quote.
@@ -28,6 +28,8 @@ Session: https://claude.ai/code/session_01Kw9UwFbR1N2GaGbnFD4YEg, started 14:55 
 - 15:17 R38-3a 841a1c8 (Q16) and R38-3b f29624a (security gen 4's seven points), on R38-3: 474/474; browser-events, routes, ux, drawers pass; no drift; check.sh passes. Sent to the parent, crm.security gen 4, qa gen 3, ux gen 5.
 - 15:19 R38-4 (L5) agreed by the parent: (1) picks sidecar crm/follow-up/<event-id>/<slug>.picks.json, crm.picks/1 { v: 1, event, person, placement?: first|second, items: [{ file: "<day>/<name>", choice: send|skip, order }], by, at }, path via duePath, items only files found in that person's folders, checked on read; due reader must skip *.picks.json; (2) link only from the item's own front matter url: (https), strict line reader, else "no link yet", which stops assembly; extend R38-2a-1 marker test; (3) a NEW outbox draft (outboxDraftFile: agent's draft.md text then send-ticked links in his order, created_by Dinis via the CRM), never editing draft.md or a signed draft; approve through the existing sign-off. Parent: do not wake gmail gen 2 or outreach gen 2; read their readers (gmail G0/G1 in the stack; outreach's in Site__Agent__Outreach) and test the new draft passes each unchanged and is not sendable without his sign-off. Write paths sent to crm.security gen 4 at 15:18, answer awaited before code.
 - 15:19 ux gen 5's R38-4 words: per item radio pair "Send" / "Skip", none chosen, group named by the item's title; order only among Send items, "Move up" / "Move down" ("Move <title> up"), none on the ends, no dragging; button "Make the follow-up with N links", disabled with the reason beside it while a Send item has no link or nothing is Send ("Tick at least one to send, or skip them all."); no-link line under the item "No link yet. Ask the newsroom agent for its link."; question at the button "Put these links in this follow-up, or keep them for a second message?" buttons "In this follow-up" / "In a second message", small "Asked once for this person; change it here."; strand partial "2 of 5 decided (1 to send, 1 to skip); 3 waiting for you", all decided "Decided: 2 to send, 3 skipped"; next step while any wait "Tick articles and materials"; W3: "In this follow-up" puts ticks before Approve (Approve waits: "Tick the articles and materials first"), "In a second message" keeps Approve first and after sending the next step is "Make the second message".
+- 15:20 crm.security gen 4 PASS on R38-3, 3a, 3b (Site__Agent__Security fa1ce40) with low R38-3-1; its R38-4 rules taken in.
+- 15:24 R38-4 5147f4b (patches/2026-12-09__R38-4-follow-up-ticked-links.patch, on R38-3b) with R38-3-1: 483/483; browser-events passes with the new tick checks. Hand-over written in restart.md.
 - 15:17 licence issuer gen 15 carries the round; issues once Dinis's yes is here and infra's hook lands. W3 and the gap's value wait on Dinis; ABP R1 asked of Dinis in this session.
 
 ## Gen 6

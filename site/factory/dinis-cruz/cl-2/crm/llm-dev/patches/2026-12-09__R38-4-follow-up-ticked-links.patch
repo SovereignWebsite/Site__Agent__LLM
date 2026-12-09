@@ -1,0 +1,565 @@
+From 5147f4bb62c0903b9a19ab6fd9aa8aa2dcdd92d4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 15:23:54 +0000
+Subject: [PATCH] crm: R38-4 the follow-up with Dinis's ticked links (L5), and
+ security R38-3-1 (on R38-3b)
+
+Conductor gen 10 agreed the plan (9 Dec 15:19 UTC); ux gen 5's words (15:19); cl-2.crm.security gen 4's rules (15:20). Nothing is sent: the new draft is approved through the existing sign-off.
+- readVault keeps, of a day folder, the event agent's draft (draft.md, draft-*.md) whole and of an article or page only its front matter url (first leading --- block, 4 KB, exactly one url: line), as {url} or {error}; everything else name only.
+- Ticks: crm/follow-up/<event-id>/<slug>.picks.json, crm.picks/1 { v: 1, event, person, placement?, items: [{ file, choice: send|skip, order }], by, at }; item files only from the reader's own list; no duplicates, at most 50, orders whole 0 to 999 and unique; checked on read (warning, never a throw); the due reader never reads a picks file and the other way round.
+- Links only from the item's own url: https, no user or password, ASCII host and not punycode, no spaces or control characters, 2048 at most, re-serialised by URL; each shown with where it goes; none: "No link yet. Ask the newsroom agent for its link."
+- Strands: "2 of 5 decided (1 to send, 1 to skip); 3 waiting for you", "Decided: 2 to send, 3 skipped". W3: "In this follow-up" puts the ticks before Approve ("Tick the articles and materials first"); otherwise Approve stays first and, after sending, "Make the second message".
+- Person page: Send or Skip per item (group named by its title), Move up and Move down among Send items, Save these ticks; the question "Put these links in this follow-up, or keep them for a second message?" (In this follow-up, In a second message; asked once for this person), kept in the ticks file, no built-in answer; "Make the follow-up with N links", disabled with its reason.
+- The follow-up: a NEW outbox draft (outboxDraftFile; the agent's subject and text, then each Send item's title and link in his order; created_by him), id made by the page, refused if it exists; never edits draft.md, an existing or a signed draft; the confirm step shows the whole text and each link's host. Not approved until his sign-off (outbox state draft; gmail's addCheck says 'it is not signed off'); a re-assembly is a new draft, so no sign-off carries over.
+- Second message: its making waits for a second text from the event agent (not invented); the page says the links wait for it.
+- R38-3-1: the due confirm step names a file there that is not a due date before replacing it.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwFbR1N2GaGbnFD4YEg
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs            |  15 +++-
+ crm/model/events.mjs         | 142 +++++++++++++++++++++++++++++++++--
+ crm/site/app.js              |  18 ++++-
+ crm/site/events-view.mjs     |  26 ++++++-
+ crm/site/style.css           |   2 +
+ crm/tests/browser-events.cjs |  17 ++++-
+ crm/tests/events.test.mjs    | 138 ++++++++++++++++++++++++++++++++++
+ 7 files changed, 343 insertions(+), 15 deletions(-)
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index cac40ae..540a850 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -179,6 +179,19 @@ export function sendFiles(v, { from, to, subject, text, in_reply_to = '', kind =
+ // Read a vault (paths to text, or to parsed objects) into records.
+ // vault_id: the id of the vault these files came from, when the page knows it (the open vault's own id; cl-1.conductor.crm
+ // with cl-1.crm.ontologist, 1 Dec 2026). Absent for the demo and for a twin. Used by checks that need to know where they are.
++// R38-4 (crm.security gen 4, 9 Dec 2026): what readVault keeps of a file under days/, crm/gatherings/ or crm/follow-up/.
++// .json whole; the event agent's draft (draft.md, draft-*.md) whole, as it becomes a follow-up Dinis reads in full; an
++// article's or page's front matter url only (the first --- block, 4 KB at most, one url: line), as {"url"} or {"error"};
++// any other file, its name only.
++function dayFileText(p, t) {
++  t = typeof t === 'string' ? t : '';
++  if (p.endsWith('.json')) return t;
++  if (/^days\/[^/]+\/people\/[^/]+\/draft(-[^/]*)?\.md$/.test(p)) return t;
++  if (!/^days\/[^/]+\/people\/[^/]+\/(article|page)-[^/]*\.md$/.test(p)) return '';
++  const head = t.slice(0, 4096), m = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/.exec(head);
++  const urls = m ? m[1].split(/\r?\n/).filter((l) => /^url\s*:/.test(l)) : [];
++  return JSON.stringify(urls.length === 1 ? { url: urls[0].replace(/^url\s*:\s*/, '').trim() } : { error: urls.length ? 'it has more than one url: line' : 'it has no url: in its front matter' });
++}
+ export function readVault(files, { vault_id = null } = {}) {
+   const messages = new Map();
+   // Deleted tasks and initiatives are tombstones (record 2026-12-04__crm-feature-requests-final, item 2): kept in the vault
+@@ -205,7 +218,7 @@ export function readVault(files, { vault_id = null } = {}) {
+     // never changes; agreed by cl-2.crm.gmail and outreach gen 2, 8 Dec 2026).
+     // Only when there are any, so /api/v1's frozen readVault answers stay the same for vaults without them.
+     // R38: event records and day folders as found (.json text kept, other files by name only), only when a vault has them; crm/model/events.mjs reads them.
+-    ...(Object.keys(files).some((p) => /^(days|crm\/gatherings|crm\/follow-up)\//.test(p)) ? { day_files: Object.fromEntries(Object.keys(files).filter((p) => /^(days|crm\/gatherings|crm\/follow-up)\//.test(p)).sort().map((p) => [p, p.endsWith('.json') ? files[p] : ''])) } : {}),
++    ...(Object.keys(files).some((p) => /^(days|crm\/gatherings|crm\/follow-up)\//.test(p)) ? { day_files: Object.fromEntries(Object.keys(files).filter((p) => /^(days|crm\/gatherings|crm\/follow-up)\//.test(p)).sort().map((p) => [p, dayFileText(p, files[p])])) } : {}),
+     ...(Object.keys(files).some((p) => /^drafts\/[^/]+\.placed\.json$/.test(p)) ? { placements: Object.keys(files).filter((p) => /^drafts\/[^/]+\.placed\.json$/.test(p)).sort().map((p) => json(files[p])) } : {}),
+     sent: under(files, 'sent/'),
+     threads: under(files, 'mail/threads/'),
+diff --git a/crm/model/events.mjs b/crm/model/events.mjs
+index 22d9bb5..3007f16 100644
+--- a/crm/model/events.mjs
++++ b/crm/model/events.mjs
+@@ -3,7 +3,7 @@
+ // (L1), the people met at it, and five strands per person (L2), all read only: every state comes from data, never guessed.
+ // Kept out of crm.mjs to hold its size; runs the same in Node and the browser (build-site copies it next to crm.mjs).
+ // By cl-2.crm.llm-dev@dinis gen 6, 9 Dec 2026. Apache-2.0.
+-import { outbox, isoSeconds, registerPageView } from './crm.mjs';
++import { outbox, isoSeconds, registerPageView, outboxDraftFile } from './crm.mjs';
+ import { pathSteps } from './path.mjs';
+ 
+ const DAY = /^\d{4}-\d{2}-\d{2}$/;
+@@ -21,11 +21,13 @@ const dayMs = (d) => Date.parse(d + 'T00:00:00Z');
+ const plusDays = (d, n) => new Date(dayMs(d) + n * 864e5).toISOString().slice(0, 10);
+ export function dayData(v) {
+   if (READ.has(v)) return READ.get(v);
+-  const out = { records: [], unreadable: [], days: [], skipped: [], dues: new Map(), badDues: [] }, days = new Map(), files = v.day_files || {};
++  const out = { records: [], unreadable: [], days: [], skipped: [], dues: new Map(), badDues: [], picks: new Map(), badPicks: [] }, days = new Map(), files = v.day_files || {};
+   for (const p of Object.keys(files).sort()) {
+     const g = /^crm\/gatherings\/([^/]+)\.json$/.exec(p);
+     if (g) { const r = parse(files[p]); r.error ? out.unreadable.push({ path: p, error: r.error }) : out.records.push({ ...(r.record && typeof r.record === 'object' ? r.record : {}), __path: p }); continue; }
+-    const fu = /^crm\/follow-up\/([^/]+)\/([^/]+)\.json$/.exec(p);
++    const pk = /^crm\/follow-up\/([^/]+)\/([^/.]+)\.picks\.json$/.exec(p);
++    if (pk) { const r = parse(files[p]); r.error ? out.badPicks.push({ path: p, why: 'it could not be read' }) : out.picks.set(`${pk[1]}/${pk[2]}`, { record: r.record, path: p }); continue; }
++    const fu = /^crm\/follow-up\/([^/]+)\/([^/.]+)\.json$/.exec(p);
+     if (fu) { const r = parse(files[p]), why = r.error ? 'it could not be read' : dueProblem(r.record, fu[1], fu[2]);
+       if (why) out.badDues.push({ path: p, why }); else out.dues.set(`${fu[1]}/${fu[2]}`, r.record); continue; }
+     if (p.startsWith('crm/follow-up/')) { out.skipped.push({ path: p, why: 'A file among the due dates is not a due date' }); continue; }
+@@ -64,6 +66,10 @@ export function gatheringWarnings(v) {
+     if (why.length) w.push(`An event record ${usable(g) ? 'is incomplete' : 'is not used'} (${why.join('; ')}): ${g.__path}`);
+   }
+   for (const b of dd.badDues) w.push(`A due date is not used (${b.why}): ${b.path}`);
++  for (const b of dd.badPicks) w.push(`Ticks are not used (${b.why}): ${b.path}`);
++  for (const [k, { record, path }] of dd.picks) { const [e, slug] = k.split('/'), m = gatheringPeople(v, e).find((x) => x.slug === slug);
++    const why = !m ? 'they are for someone not met at an event this vault holds' : picksProblem(record, e, slug, itemFiles(m));
++    if (why) w.push(`Ticks are not used (${why}): ${path}`); }
+   // crm.security gen 4 (7): a due date for an event the vault does not hold, or for someone not met at it, is said, not used.
+   const gs = gatherings(v);
+   for (const k of dd.dues.keys()) { const [e, slug] = k.split('/'), g = gs.find((x) => x.id === e);
+@@ -151,8 +157,8 @@ export function strands(v, m) {
+     : has('notes.md') ? { state: 'ready', why: 'record and notes in the folder' }
+     : m.record ? { state: 'making', why: 'record only, no notes yet' } : { state: 'none', why: 'no record yet' };
+   const arts = m.files.filter(isArticle), mats = m.files.filter(isMaterial);
+-  const articles = arts.length ? { state: 'waiting', why: `${arts.length} found in the folder, waiting for you`, files: arts } : { state: 'none', why: 'none found yet', files: [] };
+-  const materials = mats.length ? { state: 'waiting', why: `${mats.length} found in the folder, waiting for you`, files: mats } : { state: 'none', why: 'none found yet', files: [] };
++  const pk = validPicks(v, m);
++  const articles = tickState(arts, pk), materials = tickState(mats, pk);
+   const steps = m.person ? pathSteps(v, m.person.id) : [];
+   const step = (id) => steps.find((s) => s.id === id);
+   const sentAt = step('sent')?.done ? step('sent').at : null, replyAt = step('reply-received')?.done ? step('reply-received').at : null;
+@@ -168,20 +174,26 @@ export function strands(v, m) {
+     'follow-up': { ...followUp, source: src },
+     materials: { ...materials, source: src },
+   };
+-  out.status = { ...nextStep(out, { sentAt, replyAt }), source: { by: 'worked out from the four strands', at: '' } };
++  const placement = pk?.placement || '', sendCount = (pk?.items || []).filter((i) => i.choice === 'send').length;
++  const second = placement === 'second' && sendCount > 0 && sentAt && !mine.some((o) => String(o.draft.created_at || '') > String(sentAt));
++  out.status = { ...nextStep(out, { sentAt, replyAt, placement, second }), source: { by: 'worked out from the four strands', at: '' } };
+   return out;
+ }
+ 
+ // One next step at a time, in ux gen 4's order: a debrief with no draft yet; a draft waiting for Dinis; ticks waiting for
+ // him; sent, wait for a reply; then the follow-up. who: 'you' (Dinis), 'agent' or 'them'. Due dates come with R38-3.
+-export function nextStep(s, { sentAt = null, replyAt = null } = {}) {
+-  const fu = s['follow-up'].state;
++// R38-4, W3 (ux gen 5): with "In this follow-up" the ticks come before Approve; with "In a second message" (or not yet
++// asked) Approve stays first, and once the first is sent, "Make the second message" is the next step.
++export function nextStep(s, { sentAt = null, replyAt = null, placement = '', second = false } = {}) {
++  const fu = s['follow-up'].state, ticks = s.articles.state === 'waiting' || s.materials.state === 'waiting';
+   if (s.debrief.state === 'none') return { state: 'making', step: 'Record a debrief', who: 'agent', why: 'nothing collected yet' };
+   if (s.debrief.state === 'unreadable' && fu === 'none') return { state: 'making', step: 'Save the record again', who: 'agent', why: 'the record could not be read' };
+   if (fu === 'none') return { state: 'making', step: 'Make the follow-up draft', who: 'agent', why: 'a debrief with no draft yet' };
++  if (fu === 'waiting' && placement === 'first' && ticks) return { state: 'waiting', step: 'Tick articles and materials', who: 'you', why: 'Tick the articles and materials first' };
+   if (fu === 'waiting') return { state: 'waiting', step: 'Approve the follow-up', who: 'you', why: s['follow-up'].why };
+   if (s.articles.state === 'waiting' || s.materials.state === 'waiting') return { state: 'waiting', step: 'Tick articles and materials', who: 'you', why: 'proposals not yet ticked' };
+   if (fu === 'ready') return { state: 'waiting', step: 'Send the follow-up', who: 'you', why: 'approved; you send it yourself' };
++  if (second) return { state: 'waiting', step: 'Make the second message', who: 'you', why: 'the ticked links go in a second message' };
+   if (replyAt) return { state: 'waiting', step: 'Follow up on their reply', who: 'you', why: `they replied ${isoSeconds(replyAt).slice(0, 10)}` };
+   return { state: 'sent', step: 'Wait for a reply', who: 'them', why: `sent ${isoSeconds(sentAt || '').slice(0, 10)}` };
+ }
+@@ -252,6 +264,8 @@ export const duePath = (eventId, slug) => {
+ };
+ // The date Dinis set before, if any (the confirm step names it before it is replaced: security gen 4 (2)).
+ export const dueSet = (v, eventId, slug) => dayData(v).dues.get(`${eventId}/${slug}`) || null;
++// crm.security gen 4, R38-3-1: a file at that path that is not a due date is named too, before it is replaced.
++export const dueBad = (v, eventId, slug) => dayData(v).badDues.find((b) => b.path === `crm/follow-up/${eventId}/${slug}.json`) || null;
+ export function dueFile(v, eventId, slug, { due, by, at }) {
+   const path = duePath(eventId, slug), g = gatherings(v).find((x) => x.id === eventId);
+   if (!g) throw new Error('There is no such event in this vault.');
+@@ -287,3 +301,115 @@ function orgName(v, m) {
+   const o = m.person?.org ? (v.orgs || []).find((x) => x.id === m.person.org) : null;
+   return String(o?.name || m.record?.org || '');
+ }
++
++// R38-4, L5: Dinis's send or skip ticks on what the event agent left in a person's folder, the links they carry, and a
++// new follow-up draft that puts the ticked links after the agent's text (conductor gen 10 and ux gen 5, 9 Dec 15:19 UTC;
++// crm.security gen 4's rules, 15:20 UTC). Nothing is sent here: the draft is approved through the existing sign-off.
++// Ticks: crm/follow-up/<event-id>/<slug>.picks.json, crm.picks/1 { v: 1, event, person, placement?, items, by, at }.
++export const PICKS_SCHEMA = 'crm.picks/1';
++const PICK_KEYS = ['v', 'event', 'person', 'placement', 'items', 'by', 'at'], ITEM_KEYS = ['file', 'choice', 'order'];
++// The files a person's ticks may name: exactly the reader's own list ("<day>/<name>"), never joined from a file's text.
++export const itemFiles = (m) => (m?.files || []).filter((f) => isArticle(f) || isMaterial(f));
++export function picksProblem(r, event, person, allowed) {
++  if (!r || typeof r !== 'object' || Array.isArray(r)) return 'it is not a ticks file';
++  if (Object.keys(r).some((k) => !PICK_KEYS.includes(k))) return 'it has fields a ticks file does not have';
++  if (r.v !== 1) return 'v must be 1';
++  if (r.event !== event || r.person !== person) return 'its event or person is not the one in its path';
++  if (r.placement != null && !['first', 'second'].includes(r.placement)) return 'placement must be first or second';
++  if (!Array.isArray(r.items) || r.items.length > 50) return 'items must be a list of at most 50';
++  const files = new Set(), orders = new Set();
++  for (const i of r.items) {
++    if (!i || typeof i !== 'object' || Array.isArray(i) || Object.keys(i).some((k) => !ITEM_KEYS.includes(k))) return 'an item is not { file, choice, order }';
++    if (typeof i.file !== 'string' || !allowed.includes(i.file)) return 'an item names a file not found in their folder';
++    if (files.has(i.file)) return 'a file is named twice'; files.add(i.file);
++    if (!['send', 'skip'].includes(i.choice)) return 'a choice must be send or skip';
++    if (!Number.isInteger(i.order) || i.order < 0 || i.order > 999) return 'an order must be a whole number from 0 to 999';
++    if (orders.has(i.order)) return 'two items have the same order'; orders.add(i.order);
++  }
++  if (!String(r.by || '').trim()) return 'it does not say who ticked';
++  if (!ISO.test(r.at || '')) return 'its time is not an ISO time';
++  return '';
++}
++function validPicks(v, m) {
++  const e = gatherings(v).find((g) => gatheringPeople(v, g.id).some((x) => x.slug === m.slug && x.day === m.day))?.id;
++  const k = e && dayData(v).picks.get(`${e}/${m.slug}`);
++  return k && !picksProblem(k.record, e, m.slug, itemFiles(m)) ? k.record : null;
++}
++// The strand words (ux gen 5): "2 of 5 decided (1 to send, 1 to skip); 3 waiting for you"; "Decided: 2 to send, 3 skipped".
++function tickState(files, pk) {
++  if (!files.length) return { state: 'none', why: 'none found yet', files: [] };
++  const got = files.map((f) => (pk?.items || []).find((i) => i.file === f)).filter(Boolean), send = got.filter((i) => i.choice === 'send').length, skip = got.length - send;
++  if (got.length === files.length) return { state: 'ready', why: `Decided: ${send} to send, ${skip} skipped`, files };
++  if (!got.length) return { state: 'waiting', why: `${files.length} found in the folder, waiting for you`, files };
++  return { state: 'waiting', why: `${got.length} of ${files.length} decided (${send} to send, ${skip} to skip); ${files.length - got.length} waiting for you`, files };
++}
++// A link only from the item's own front matter url, and only one Dinis can see the end of (crm.security gen 4, 2):
++// https, no user or password, an ASCII host that is not punycode, no spaces or control characters, 2048 at most.
++const NO_LINK = 'No link yet. Ask the newsroom agent for its link.';
++export function checkLink(raw) {
++  const t = String(raw ?? '');
++  if (!t || t.length > 2048 || /[\s\u0000-\u001f\u007f]/.test(t) || /[^\x21-\x7e]/.test(t)) return { error: 'its link has spaces, other characters or is too long' };
++  let u; try { u = new URL(t); } catch { return { error: 'its link is not a web address' }; }
++  if (u.protocol !== 'https:') return { error: 'its link is not https' };
++  if (u.username || u.password) return { error: 'its link carries a user name or password' };
++  if (!/^[a-z0-9.-]+$/.test(u.hostname) || /(^|\.)xn--/.test(u.hostname)) return { error: 'its link goes to a host that is not plain ASCII' };
++  return { href: u.href, host: u.hostname };
++}
++// m: a person met (gatheringPeople); file: "<day>/<name>" from their own list.
++export function linkFor(v, m, file) {
++  if (!itemFiles(m).includes(file) || !/\.md$/.test(file)) return { error: NO_LINK };
++  const [day, name] = file.split('/'), t = (v.day_files || {})[`days/${day}/people/${m.slug}/${name}`];
++  const r = parse(t || '').record;
++  if (!r || typeof r.url !== 'string') return { error: NO_LINK };
++  const c = checkLink(r.url);
++  return c.error ? { error: `${NO_LINK} (${c.error})` } : c;
++}
++// The items on one person's page: each found file, its tick, its order and its link.
++export function pickItems(v, m) {
++  const pk = validPicks(v, m);
++  return itemFiles(m).map((file) => { const i = (pk?.items || []).find((x) => x.file === file);
++    return { file, title: file.slice(file.indexOf('/') + 1), kind: isArticle(file) ? 'article' : 'material', choice: i?.choice || '', order: i ? i.order : null, link: linkFor(v, m, file) }; })
++    .sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.file.localeCompare(b.file));
++}
++export const picksFor = (v, m) => validPicks(v, m);
++// Dinis's ticks: one sidecar, checked as it is read. items: [{ file, choice, order }]; placement: 'first' | 'second' | ''.
++export function picksFile(v, eventId, slug, { items, placement = '', by, at }) {
++  const path = duePath(eventId, slug).replace(/\.json$/, '.picks.json'), m = gatheringPeople(v, eventId).find((x) => x.slug === slug);
++  if (!m) throw new Error('This person was not met at this event.');
++  const r = { v: 1, event: eventId, person: slug, ...(placement ? { placement } : {}), items, by: String(by || ''), at };
++  const why = picksProblem(r, eventId, slug, itemFiles(m));
++  if (why) throw new Error(`These ticks cannot be saved: ${why}.`);
++  return { path, text: JSON.stringify(r, null, 2) + '\n' };
++}
++// The agent's draft (draft.md, else the first draft-*.md): its "Subject:" first line and the rest as the body.
++export function agentDraft(v, m) {
++  const f = m.files.filter((x) => /\/draft\.md$/.test(x)).concat(m.files.filter((x) => /\/draft-[^/]*\.md$/.test(x)).sort())[0];
++  if (!f) return null;
++  const [day, name] = f.split('/'), t = String((v.day_files || {})[`days/${day}/people/${m.slug}/${name}`] || '');
++  const s = /^Subject:[ \t]*(.*)\r?\n/.exec(t);
++  return { file: f, subject: s ? s[1].trim() : '', body: (s ? t.slice(s[0].length) : t).replace(/^\s*\n/, '') };
++}
++// What "Make the follow-up with N links" would write: the agent's text, then each Send item's title and link, in his
++// order. Problems stop it, in words; nothing is made up (no subject, body or link that is not in the folder).
++export function assembleFollowUp(v, eventId, slug) {
++  const m = gatheringPeople(v, eventId).find((x) => x.slug === slug);
++  if (!m) return { problems: ['This person was not met at this event.'] };
++  const items = pickItems(v, m), send = items.filter((i) => i.choice === 'send'), d = agentDraft(v, m), problems = [];
++  if (!send.length) problems.push('Tick at least one to send, or skip them all.');
++  for (const i of send) if (i.link.error) problems.push(`${i.title}: ${i.link.error}`);
++  if (!d) problems.push('There is no draft from the event agent yet.');
++  else if (!d.subject) problems.push('The agent\'s draft has no "Subject:" line. Ask the event agent to add one.');
++  if (!m.person) problems.push('They have no shared record (people/<slug>.json) with a company and an email address yet.');
++  const links = send.filter((i) => !i.link.error).map((i) => ({ title: i.title, href: i.link.href, host: i.link.host }));
++  const text = d ? `${d.body.replace(/\s+$/, '')}\n\n${links.map((l) => `${l.title}: ${l.href}`).join('\n')}\n` : '';
++  return { problems, links, subject: d?.subject || '', text, person: m.person, placement: picksFor(v, m)?.placement || '' };
++}
++// The new outbox draft (never the agent's draft.md, an existing draft or a signed one): id made by the page, refused if
++// it exists; approved only through the existing sign-off, which binds these bytes.
++export function followUpDraftFiles(v, eventId, slug, { id, at, by }) {
++  const a = assembleFollowUp(v, eventId, slug);
++  if (a.problems.length) throw new Error(a.problems[0]);
++  if (!/^[a-z0-9][a-z0-9-]{0,80}$/.test(String(id || ''))) throw new Error('The new draft needs an id made by the page.');
++  if ((v.outbox || []).some((d) => d.id === id) || (v.drafts || []).some((d) => d?.id === id)) throw new Error('A draft with this id is already there; nothing is overwritten.');
++  return outboxDraftFile(v, { id, org: a.person.org, person: a.person.id, subject: a.subject, text: a.text, created_at: at, created_by: by });
++}
+diff --git a/crm/site/app.js b/crm/site/app.js
+index e031c73..5c87446 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -1371,8 +1371,22 @@ function wireCrud() {
+   // R38-3: Dinis's own due date for one person at one event (crm/follow-up/<event-id>/<slug>.json); Clear deletes it.
+   const dueAsk = (f, title, make, line) => { let files; try { if (!me()) return askName(); files = make(); } catch (e) { const el = f.querySelector('.warn'); if (el) el.textContent = e.message; return; } ask(title, () => files, `<p>${esc(line)}</p>`); };
+   $('#due-form')?.addEventListener('submit', (ev) => { ev.preventDefault(); const f = ev.target, due = $('#due-date').value;
+-    const was = EV.dueSet(V, f.dataset.event, f.dataset.slug); // security gen 4 (2): say what it replaces before it does
+-    dueAsk(f, 'Set this due date?', () => [EV.dueFile(V, f.dataset.event, f.dataset.slug, { due, by: me(), at: nowIso() })], `Due date ${due}, set by ${me()}.${was ? ` It replaces ${was.due}, set by ${was.by} at ${was.at}.` : ''} Only this file is written.`); });
++    const was = EV.dueSet(V, f.dataset.event, f.dataset.slug), bad = EV.dueBad(V, f.dataset.event, f.dataset.slug); // security gen 4 (2), R38-3-1: say what it replaces
++    dueAsk(f, 'Set this due date?', () => [EV.dueFile(V, f.dataset.event, f.dataset.slug, { due, by: me(), at: nowIso() })], `Due date ${due}, set by ${me()}.${was ? ` It replaces ${was.due}, set by ${was.by} at ${was.at}.` : ''}${bad ? ` It replaces a file there that is not a due date (${bad.why}).` : ''} Only this file is written.`); });
++  // R38-4: ticks (Save these ticks), their order (Move up and down, in the page until saved), the first-or-second answer
++  // and the new follow-up draft; each through the confirm step, the draft shown whole with where each link goes.
++  const pickItemsNow = (form) => [...form.querySelectorAll('fieldset.pick')].map((fs, order) => ({ file: fs.dataset.file, choice: fs.querySelector('input:checked')?.value || '', order })).filter((i) => i.choice);
++  const picksNow = (e, slug) => { const m = EV.gatheringPeople(V, e).find((x) => x.slug === slug); return (m && EV.picksFor(V, m)) || null; };
++  $('#picks-form')?.addEventListener('submit', (ev) => { ev.preventDefault(); const f = ev.target, e = f.dataset.event, slug = f.dataset.slug, items = pickItemsNow(f);
++    dueAsk(f, 'Save these ticks?', () => [EV.picksFile(V, e, slug, { items, placement: picksNow(e, slug)?.placement || '', by: me(), at: nowIso() })], `${items.filter((i) => i.choice === 'send').length} to send, ${items.filter((i) => i.choice === 'skip').length} to skip. Only this file is written.`); });
++  for (const b of document.querySelectorAll('#picks-form [data-move]')) b.addEventListener('click', () => { const fs = b.closest('fieldset'), up = b.dataset.move === 'up';
++    const sib = up ? fs.previousElementSibling : fs.nextElementSibling; if (sib?.matches('fieldset.pick')) { up ? sib.before(fs) : sib.after(fs); b.focus(); } });
++  for (const b of document.querySelectorAll('.picks-place [data-place]')) b.addEventListener('click', () => { const box = b.closest('.picks-place'), e = box.dataset.event, slug = box.dataset.slug, form = $('#picks-form');
++    dueAsk(box, b.dataset.place === 'first' ? 'Put the links in this follow-up?' : 'Keep the links for a second message?', () => [EV.picksFile(V, e, slug, { items: picksNow(e, slug)?.items || pickItemsNow(form), placement: b.dataset.place, by: me(), at: nowIso() })], 'Kept for this person; you can change it on their page. Only this file is written.'); });
++  $('#fu-make')?.addEventListener('click', () => { const box = $('.picks-place'), e = box.dataset.event, slug = box.dataset.slug, a = EV.assembleFollowUp(V, e, slug);
++    const whole = `<p><strong>${esc(a.subject)}</strong></p><pre tabindex="0">${esc(a.text)}</pre><ul>${a.links.map((l) => `<li>${esc(l.title)}: goes to ${esc(l.host)}</li>`).join('')}</ul><p class="small muted">A new draft for you to read and approve as any other; nothing is sent from here.</p>`;
++    let files; try { if (!me()) return askName(); files = EV.followUpDraftFiles(V, e, slug, { id: newId('fu'), at: nowIso(), by: me() }); } catch (err) { const w = box.querySelector('.warn') || $('#form-error'); if (w) w.textContent = err.message; return; }
++    ask('Make this follow-up draft?', () => files, whole); });
+   $('#due-clear')?.addEventListener('click', (ev) => { const f = ev.target.closest('form');
+     dueAsk(f, 'Clear this due date?', () => [EV.clearDueFile(V, f.dataset.event, f.dataset.slug)], 'Your due date is removed; the vault keeps it in its history. The follow-up gap applies again, if the vault has one.'); });
+   for (const b of document.querySelectorAll('[data-restore]')) b.addEventListener('click', () => prep(b.closest('main') || null, `Restore this ${b.dataset.restore}?`, () => restoreRecordFiles(V, b.dataset.restore, b.dataset.id, w()), 'restore'));
+diff --git a/crm/site/events-view.mjs b/crm/site/events-view.mjs
+index ab9d6c7..3fcc9a7 100644
+--- a/crm/site/events-view.mjs
++++ b/crm/site/events-view.mjs
+@@ -1,7 +1,7 @@
+ // R38-2: the event batch view (S1) and one person's Communication block (S2), read only (cl-2.crm.ux gen 4's flows,
+ // Site__Agent__UX 8ba86a5, section 2). HTML from the vault as read; nothing here reads the page, the network or writes.
+ // app.js routes #/events, #/event/<id> and #/event/<id>/<slug> here. By cl-2.crm.llm-dev@dinis gen 6, 9 Dec 2026. Apache-2.0.
+-import { gatherings, gatheringPeople, gatheringWarnings, dayData, strands, eventBatch, dueFor, STRANDS, STRAND_STATES } from './events.mjs';
++import { gatherings, gatheringPeople, gatheringWarnings, dayData, strands, eventBatch, dueFor, pickItems, picksFor, assembleFollowUp, STRANDS, STRAND_STATES } from './events.mjs';
+ 
+ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+ const day = (d) => { const t = Date.parse(d || ''); return t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''; };
+@@ -82,6 +82,7 @@ export function eventPersonPage(v, id, slug, { now = Date.now(), canSet = true }
+   <p class="lead">${org}${org ? '. ' : ''}Met at <a href="#/event/${enc(id)}">${esc(g.name)}</a>, ${esc(m.days.map(day).join(', '))}.</p>
+   <p class="next-step"><strong>Next: ${esc(s.status.step)}</strong> <span class="muted">(waits on ${esc(WHO[s.status.who])})</span></p>
+   ${dueBlock(v, g, m, s, { now, canSet })}
++  ${picksBlock(v, g, m, s, { canSet })}
+   <section aria-labelledby="comm-h"><h2 id="comm-h">Communication</h2>${STRANDS.map(line).join('')}</section>
+   <p class="small muted">Nothing goes out without your tick; the follow-up stays a draft you send yourself.</p>`;
+ }
+@@ -97,6 +98,29 @@ function dueBlock(v, g, m, s, { now, canSet }) {
+   return `${line}<form class="due-form" id="due-form" data-event="${esc(g.id)}" data-slug="${esc(m.slug)}"><label for="due-date">Due date</label> <input type="date" id="due-date" name="due" required value="${esc(own ? d.date : '')}"> <button type="submit">Save</button>${own ? ' <button type="button" id="due-clear">Clear</button>' : ''} <span class="warn" id="form-error" role="alert"></span></form>`;
+ }
+ 
++// R38-4 (ux gen 5's words, 9 Dec 15:19 UTC): each article or material the agent left, Send or Skip, its link's host or
++// why there is none; order among the Send items with Move up and Move down; the first-or-second question, asked once per
++// person and kept; "Make the follow-up with N links", disabled with its reason. Writes go through the confirm step.
++export function picksBlock(v, g, m, s, { canSet = true } = {}) {
++  const items = pickItems(v, m);
++  if (!items.length) return '';
++  const pk = picksFor(v, m), placement = pk?.placement || '', a = assembleFollowUp(v, g.id, m.slug);
++  const sends = items.filter((i) => i.choice === 'send'), id = (i) => `pick-${items.indexOf(i)}`;
++  const item = (i) => { const k = sends.indexOf(i), t = esc(i.title);
++    const link = i.link.error ? `<p class="small warn">${esc(i.link.error)}</p>` : `<p class="small muted">goes to: ${esc(i.link.host)}</p>`;
++    const moves = canSet && i.choice === 'send' ? `${k > 0 ? ` <button type="button" class="quiet" data-move="up" aria-label="Move ${t} up">Move up</button>` : ''}${k >= 0 && k < sends.length - 1 ? ` <button type="button" class="quiet" data-move="down" aria-label="Move ${t} down">Move down</button>` : ''}` : '';
++    return `<fieldset class="pick" data-file="${esc(i.file)}" role="radiogroup" aria-label="${t}"><legend>${t}</legend>${['send', 'skip'].map((c) => `<label><input type="radio" name="${id(i)}" value="${c}"${i.choice === c ? ' checked' : ''}${canSet ? '' : ' disabled'}> ${c === 'send' ? 'Send' : 'Skip'}</label>`).join(' ')}${moves}${link}</fieldset>`; };
++  const n = sends.length, ask = `<p>Put these links in this follow-up, or keep them for a second message?</p>
++    <p><button type="button" data-place="first"${placement === 'first' ? ' aria-pressed="true"' : ' aria-pressed="false"'}>In this follow-up</button> <button type="button" data-place="second"${placement === 'second' ? ' aria-pressed="true"' : ' aria-pressed="false"'}>In a second message</button></p>
++    <p class="small muted">Asked once for this person; change it here.</p>`;
++  const why = a.problems?.[0] || '';
++  const make = placement === 'first' ? `<p><button type="button" id="fu-make"${why ? ' disabled aria-describedby="fu-why"' : ''}>Make the follow-up with ${n} ${n === 1 ? 'link' : 'links'}</button>${why ? ` <span class="small warn" id="fu-why">${esc(why)}</span>` : ''}</p>`
++    : placement === 'second' ? '<p class="small muted">The links wait for a second message, made once the follow-up is sent.</p>' : '';
++  return `<section aria-labelledby="picks-h" class="picks"><h2 id="picks-h">Articles and materials</h2>
++  <form id="picks-form" data-event="${esc(g.id)}" data-slug="${esc(m.slug)}">${items.map(item).join('')}${canSet ? '<p><button type="submit">Save these ticks</button> <span class="warn" role="alert"></span></p>' : ''}</form>
++  ${canSet ? `<div class="picks-place" data-event="${esc(g.id)}" data-slug="${esc(m.slug)}">${ask}${make}</div>` : ''}</section>`;
++}
++
+ // Today's one line (R38): each event, how many met and how many wait for Dinis; nothing when the vault has no events.
+ export function todayLine(v, { now = Date.now() } = {}) {
+   const gs = gatherings(v);
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 4da0ad6..cf88c03 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -726,6 +726,8 @@ input[type=search] { background: var(--bg); color: var(--fg); border: 1px solid
+ .due-overdue { font-weight: 700; }
+ .due-mark { display: inline-block; min-width: 1.1em; text-align: center; border: 2px solid currentColor; border-radius: 50%; font-size: .8em; line-height: 1.1em; }
+ .due-form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0 1rem; }
++.picks fieldset.pick { border: 1px solid var(--line, #ccc); border-radius: 6px; padding: .5rem .75rem; margin: .5rem 0; }
++.picks fieldset.pick label { margin-right: .75rem; }
+ .event-cards { display: none; list-style: none; padding: 0; }
+ .event-card { border: 1px solid currentColor; border-radius: 6px; padding: .5em .75em; margin: .5em 0; }
+ @media (max-width: 640px) { .event-table { display: none; } .event-cards { display: block; } }
+diff --git a/crm/tests/browser-events.cjs b/crm/tests/browser-events.cjs
+index dcb5ad3..b4f2d0c 100644
+--- a/crm/tests/browser-events.cjs
++++ b/crm/tests/browser-events.cjs
+@@ -19,6 +19,7 @@ const j = (o) => JSON.stringify(o);
+ const rec = (slug, day) => j({ schema: 'bh.person/1', id: `person:${slug}`, day, name: `${slug.split('-')[0]} Example`, role: 'not listed', org: 'Example Org', source: { file: 'x' }, status: 'met', added_by: 'made-up-day-agent', added_at: `${day}T12:00:00Z` });
+ const DAYS = {
+   'days/2026-12-09/people/ana-a/record.json': rec('ana-a', '2026-12-09'), 'days/2026-12-09/people/ana-a/notes.md': 'n',
++  'days/2026-12-10/people/dee-d/record.json': rec('dee-d', '2026-12-10'), 'days/2026-12-10/people/dee-d/notes.md': 'n', 'days/2026-12-10/people/dee-d/article-talk.md': '---\nurl: https://news.example.com/talk\n---\nmade up', 'days/2026-12-10/people/dee-d/deck-x.svg': '<svg/>',
+   'days/2026-12-09/people/bo-b/record.json': rec('bo-b', '2026-12-09'), 'days/2026-12-09/people/bo-b/notes.md': 'n', 'days/2026-12-09/people/bo-b/draft.md': 'd',
+   'crm/follow-up/days-2026-12-08/cy-c.json': j({ v: 1, event: 'days-2026-12-08', person: 'cy-c', due: '2026-11-20', by: 'Made-up Owner', at: '2026-11-19T10:00:00Z' }), // the demo's today is 23 Nov 2026
+   'days/2026-12-08/people/cy-c/record.json': rec('cy-c', '2026-12-08'), 'days/2026-12-08/people/cy-c/notes.md': 'n', 'days/2026-12-08/people/cy-c/draft.md': 'd', 'days/2026-12-08/people/cy-c/article-x.md': 'a',
+@@ -49,14 +50,14 @@ async function open(browser, width) {
+       const tag = `[${width}]`, { ctx, p, writes } = await open(browser, width);
+       await p.goto(`${ORIGIN}/#/today`); await p.waitForSelector('#main h1');
+       const line = await p.locator('.today-events').textContent().catch(() => '');
+-      check(tag, 'Today names the event with its counts', /3 met, 2 waiting for you, 1 overdue/.test(line || ''), line);
++      check(tag, 'Today names the event with its counts', /4 met, 2 waiting for you, 1 overdue/.test(line || ''), line);
+       await p.goto(`${ORIGIN}/#/events`); await p.waitForSelector('#main h1');
+       check(tag, 'one event opens straight into its batch view', await p.locator('#event-derived').count() === 1);
+       const table = await p.locator('.event-table').isVisible(), cards = await p.locator('.event-cards').isVisible();
+       check(tag, width <= 640 ? 'cards on a phone' : 'a table from 641 px', width <= 640 ? cards && !table : table && !cards);
+       const sel = width <= 640 ? '.event-card > a' : '.event-table tbody td:first-child a';
+       const names = await p.locator(sel).allTextContents();
+-      check(tag, 'Dinis\'s waits first, then by name', JSON.stringify(names) === JSON.stringify(['bo Example', 'cy Example', 'ana Example']), JSON.stringify(names));
++      check(tag, 'Dinis\'s waits first, then by name', JSON.stringify(names) === JSON.stringify(['bo Example', 'cy Example', 'ana Example', 'dee Example']), JSON.stringify(names));
+       check(tag, 'each mark says its strand and state in words', (await p.locator('.strand-mark .sr-only').first().textContent()) === 'Debrief: ready');
+       check(tag, 'axe: batch view clean', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
+       await p.goto(`${ORIGIN}/#/event/days-2026-12-08?show=waiting`); await p.waitForSelector('#main h1');
+@@ -70,7 +71,7 @@ async function open(browser, width) {
+       check(tag, 'sort by due puts the dated one first', (await p.locator(sel).first().textContent()) === 'cy Example');
+       check(tag, 'axe: sorted view clean', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
+       await p.goto(`${ORIGIN}/#/event/days-2026-12-08?show=not-started`); await p.waitForSelector('#main h1');
+-      check(tag, 'Not started keeps the one with nothing made', JSON.stringify(await p.locator(sel).allTextContents()) === JSON.stringify(['ana Example']));
++      check(tag, 'Not started keeps the one with nothing made', JSON.stringify(await p.locator(sel).allTextContents()) === JSON.stringify(['ana Example']), JSON.stringify(await p.locator(sel).allTextContents()));
+       await p.goto(`${ORIGIN}/#/event/%E0`); await p.waitForSelector('#main h1');
+       check(tag, 'a malformed address says No such event (security R38-a)', (await p.locator('#main h1').textContent()) === 'No such event');
+       await p.goto(`${ORIGIN}/#/event/days-2026-12-08/%E0`); await p.waitForSelector('#main h1');
+@@ -89,6 +90,16 @@ async function open(browser, width) {
+       await p.waitForSelector('#pending');
+       const pend = await p.locator('#pending').textContent();
+       check(tag, 'Save asks first, naming the one file it writes', /crm\/follow-up\/days-2026-12-08\/ana-a\.json/.test(pend) && /"due": "2026-11-30"/.test(pend), pend.slice(0, 200));
++      // R38-4: ticks on what the agent left, named for screen readers; the question; Save goes to the confirm step.
++      await p.goto(`${ORIGIN}/#/event/days-2026-12-08/dee-d`); await p.waitForSelector('#picks-form');
++      check(tag, 'one group per item, named by its title', await p.locator('fieldset.pick[aria-label="article-talk.md"]').count() === 1 && await p.locator('fieldset.pick').count() === 2);
++      check(tag, 'a link shows where it goes; none says why', /goes to: news\.example\.com/.test(await p.locator('fieldset.pick').first().textContent()) && /No link yet\. Ask the newsroom agent for its link\./.test(await p.locator('fieldset.pick').nth(1).textContent()));
++      check(tag, 'the first-or-second question is asked', await p.locator('[data-place="first"]').count() === 1 && /Asked once for this person/.test(await p.locator('.picks-place').textContent()));
++      check(tag, 'axe: ticks clean', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
++      await p.locator('fieldset.pick').first().getByLabel('Send').check(); await p.locator('fieldset.pick').nth(1).getByLabel('Skip').check();
++      await p.click('#picks-form button[type="submit"]'); await p.waitForSelector('#pending');
++      const tk = await p.locator('#pending').textContent();
++      check(tag, 'Save asks first, naming the ticks file', /crm\/follow-up\/days-2026-12-08\/dee-d\.picks\.json/.test(tk) && /1 to send, 1 to skip/.test(tk), tk.slice(0, 200));
+       check(tag, 'nothing sent over the network', writes.length === 0, writes.join(', '));
+       const sideways = await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+       check(tag, 'no sideways scroll', !sideways);
+diff --git a/crm/tests/events.test.mjs b/crm/tests/events.test.mjs
+index 3e34271..fa6d402 100644
+--- a/crm/tests/events.test.mjs
++++ b/crm/tests/events.test.mjs
+@@ -434,3 +434,141 @@ test('security 7: a due date for someone not met at the event, or for an event n
+   assert.ok(w.includes('A due date is for an event this vault does not hold: crm/follow-up/gone/bo-b.json'));
+   assert.ok(EV.eventBatch(v, EID, { now: NOW }).every((r) => r.due === null));
+ });
++
++// R38-4, L5: ticks, links and the follow-up made from them (conductor gen 10, ux gen 5, crm.security gen 4; 9 Dec 15:19
++// to 15:20 UTC). Made-up people at example domains; links to example.com hosts only.
++const L = (url, extra = '') => `---\ntitle: Made-up\n${url == null ? '' : `url: ${url}\n`}${extra}---\nBODY-MARKER-55e1 never leaves the reader\n`;
++const l4 = (more = {}) => ({ ...base(),
++  'days/2026-12-09/people/ana-a/draft.md': 'Subject: Good to meet you\n\nHello Ana,\nthanks for the talk.\n',
++  'days/2026-12-09/people/ana-a/article-one.md': L('https://news.example.com/one'),
++  'days/2026-12-09/people/ana-a/article-two.md': L('https://news.example.com/two?x=1'),
++  'days/2026-12-09/people/ana-a/deck-x.svg': '<svg/>', ...more });
++const pick = (items, extra = {}) => j({ v: 1, event: EID, person: 'ana-a', items, by: 'Dinis', at: '2026-12-09T15:30:00Z', ...extra });
++const PK = `crm/follow-up/${EID}/ana-a.picks.json`;
++const anaOf = (v) => EV.gatheringPeople(v, EID).find((m) => m.slug === 'ana-a');
++
++test('R38-4: readVault keeps the agent draft whole, an article\'s url only, and nothing else of a day file', () => {
++  const v = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/article-big.md': L('https://news.example.com/big', 'x: ' + 'a'.repeat(5000) + '\n') }));
++  assert.equal(v.day_files['days/2026-12-09/people/ana-a/draft.md'], 'Subject: Good to meet you\n\nHello Ana,\nthanks for the talk.\n');
++  assert.equal(v.day_files['days/2026-12-09/people/ana-a/article-one.md'], '{"url":"https://news.example.com/one"}');
++  assert.equal(v.day_files['days/2026-12-09/people/ana-a/notes.md'], '');
++  assert.match(v.day_files['days/2026-12-09/people/ana-a/article-big.md'], /"error"/, 'a front matter over 4 KB is not read');
++  const two = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/article-one.md': L('https://news.example.com/one', 'url: https://evil.example.com/\n') }));
++  assert.equal(two.day_files['days/2026-12-09/people/ana-a/article-one.md'], '{"error":"it has more than one url: line"}', 'a second url: is refused, not last-wins');
++  const later = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/article-one.md': 'text first\n---\nurl: https://news.example.com/one\n---\n' }));
++  assert.match(later.day_files['days/2026-12-09/people/ana-a/article-one.md'], /no url/, 'only a leading --- block counts');
++  assert.ok(!JSON.stringify(v.day_files).includes('BODY-MARKER-55e1'));
++});
++
++test('security R38-4 2: only https links to a plain host Dinis can read go in', () => {
++  for (const [u, why] of [['http://news.example.com/', /not https/], ['javascript:alert(1)', /not https/], ['https://good.example.com@evil.example.com/', /user name/],
++    ['https://u:p@news.example.com/', /user name/], ['https://xn--80ak6aa92e.example/', /not plain ASCII/], ['https://nеws.example.com/', /other characters/],
++    ['https://news.example.com/a b', /spaces/], ['https://news.example.com/\u0007', /other characters/], ['https://news.example.com/' + 'a'.repeat(2050), /too long/], ['not a url', /spaces|not a web address/]])
++    assert.match(EV.checkLink(u).error || '', why, u);
++  assert.deepEqual(EV.checkLink('https://News.Example.com/a?b=1#c'), { href: 'https://news.example.com/a?b=1#c', host: 'news.example.com' }, 're-serialised by URL');
++});
++
++test('security R38-4 1: ticks name only files in the reader\'s own list; duplicates, bad orders and too many are refused', () => {
++  const v = CRM.readVault(l4()), m = anaOf(v), ok = { by: 'Dinis', at: '2026-12-09T15:30:00Z' };
++  assert.deepEqual(EV.itemFiles(m), ['2026-12-09/article-one.md', '2026-12-09/article-two.md', '2026-12-09/deck-x.svg']);
++  const good = [{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }];
++  assert.equal(JSON.parse(EV.picksFile(v, EID, 'ana-a', { items: good, ...ok }).text).items[0].file, '2026-12-09/article-one.md');
++  assert.equal(EV.picksFile(v, EID, 'ana-a', { items: good, ...ok }).path, PK);
++  for (const [items, why] of [[[{ file: '2026-12-09/notes.md', choice: 'send', order: 0 }], /not found in their folder/], [[{ file: '../x/article-one.md', choice: 'send', order: 0 }], /not found/],
++    [[...good, { ...good[0], order: 1 }], /named twice/], [[{ ...good[0], order: 1.5 }], /whole number/], [[{ ...good[0], order: 1000 }], /whole number/],
++    [[good[0], { file: '2026-12-09/article-two.md', choice: 'send', order: 0 }], /same order/], [[{ ...good[0], choice: 'maybe' }], /send or skip/],
++    [[{ ...good[0], extra: 1 }], /not \{ file, choice, order \}/], [Array.from({ length: 51 }, () => good[0]), /at most 50/]])
++    assert.throws(() => EV.picksFile(v, EID, 'ana-a', { items, ...ok }), why);
++  assert.throws(() => EV.picksFile(v, EID, 'ana-a', { items: good, placement: 'third', ...ok }), /first or second/);
++  assert.throws(() => EV.picksFile(v, EID, '..', { items: good, ...ok }), /not an event and a person/);
++});
++
++test('security R38-4 1: a picks file never yields a due date and a due file never yields ticks; bad picks are said', () => {
++  const v = CRM.readVault(l4({ [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }]), [`crm/follow-up/${EID}/ana-a.json`]: dueRec(EID, 'ana-a', '2026-12-10') }));
++  assert.equal(EV.dueSet(v, EID, 'ana-a').due, '2026-12-10');
++  assert.equal(EV.picksFor(v, anaOf(v)).items.length, 1);
++  assert.ok(!EV.gatheringWarnings(v).length, EV.gatheringWarnings(v).join('\n'));
++  const bad = CRM.readVault(l4({ [PK]: pick([{ file: '2026-12-09/notes.md', choice: 'send', order: 0 }]) }));
++  assert.ok(EV.gatheringWarnings(bad).includes(`Ticks are not used (an item names a file not found in their folder): ${PK}`));
++  assert.equal(EV.picksFor(bad, anaOf(bad)), null);
++});
++
++test('R38-4: strand words, W3 order and the follow-up text, in his order, from the folder only', () => {
++  let v = CRM.readVault(l4({ [PK]: pick([{ file: '2026-12-09/article-two.md', choice: 'send', order: 0 }]) }));
++  let s = EV.strands(v, anaOf(v));
++  assert.equal(s.articles.why, '1 of 2 decided (1 to send, 0 to skip); 1 waiting for you'); assert.equal(s.articles.state, 'waiting');
++  assert.equal(s.materials.why, '1 found in the folder, waiting for you');
++  assert.equal(s.status.step, 'Approve the follow-up', 'not asked yet: Approve stays first');
++  v = CRM.readVault(l4({ [PK]: pick([{ file: '2026-12-09/article-two.md', choice: 'send', order: 0 }], { placement: 'first' }) }));
++  s = EV.strands(v, anaOf(v));
++  assert.deepEqual([s.status.step, s.status.why], ['Tick articles and materials', 'Tick the articles and materials first']);
++  const all = [{ file: '2026-12-09/article-two.md', choice: 'send', order: 0 }, { file: '2026-12-09/article-one.md', choice: 'send', order: 1 }, { file: '2026-12-09/deck-x.svg', choice: 'skip', order: 2 }];
++  v = CRM.readVault(l4({ [PK]: pick(all, { placement: 'first' }) }));
++  s = EV.strands(v, anaOf(v));
++  assert.equal(s.articles.why, 'Decided: 2 to send, 0 skipped'); assert.equal(s.materials.why, 'Decided: 0 to send, 1 skipped');
++  const a = EV.assembleFollowUp(v, EID, 'ana-a');
++  assert.deepEqual(a.problems, ['They have no shared record (people/<slug>.json) with a company and an email address yet.'].filter(() => !a.person));
++  assert.equal(a.subject, 'Good to meet you');
++  assert.equal(a.text, 'Hello Ana,\nthanks for the talk.\n\narticle-two.md: https://news.example.com/two?x=1\narticle-one.md: https://news.example.com/one\n');
++  assert.deepEqual(a.links.map((x) => x.host), ['news.example.com', 'news.example.com']);
++});
++
++test('R38-4: a Send item with no link, no draft or no subject stops the follow-up, in words', () => {
++  const v = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/article-one.md': L(null), 'days/2026-12-09/people/ana-a/draft.md': 'Hello, no subject\n',
++    [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }, { file: '2026-12-09/deck-x.svg', choice: 'send', order: 1 }]) }));
++  const p = EV.assembleFollowUp(v, EID, 'ana-a').problems;
++  assert.ok(p.includes('article-one.md: No link yet. Ask the newsroom agent for its link.'), p.join('|'));
++  assert.ok(p.includes('deck-x.svg: No link yet. Ask the newsroom agent for its link.'));
++  assert.ok(p.includes('The agent\'s draft has no "Subject:" line. Ask the event agent to add one.'));
++  assert.throws(() => EV.followUpDraftFiles(v, EID, 'ana-a', { id: 'fu-00000001', at: '2026-12-09T15:40:00Z', by: 'Dinis' }), /No link yet/);
++  const none = CRM.readVault(l4({ [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'skip', order: 0 }]) }));
++  assert.ok(EV.assembleFollowUp(none, EID, 'ana-a').problems.includes('Tick at least one to send, or skip them all.'));
++});
++
++test('security R38-4 3: a NEW outbox draft, never an overwrite, not approved until his sign-off, which binds its bytes', async () => {
++  const all = [{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }, { file: '2026-12-09/article-two.md', choice: 'skip', order: 1 }, { file: '2026-12-09/deck-x.svg', choice: 'skip', order: 2 }];
++  const files = l4({ [PK]: pick(all, { placement: 'first' }), 'people/ana-a.json': j({ schema: 'crm.person/1', id: 'ana-a', name: 'Ana Example', org: 'acme', emails: ['ana@acme.example'], email_basis: { text: 'met at a made-up event, asked for the links', by: 'Dinis', at: '2026-12-09T12:00:00Z' }, added_at: '2026-12-09T10:00:00Z' }) });
++  const v = CRM.readVault(files);
++  const out = EV.followUpDraftFiles(v, EID, 'ana-a', { id: 'fu-00000001', at: '2026-12-09T15:40:00Z', by: 'Dinis' });
++  assert.equal(out.length, 1); assert.equal(out[0].path, 'drafts/fu-00000001.json');
++  const d = JSON.parse(out[0].text);
++  assert.equal(d.created_by, 'Dinis'); assert.equal(d.subject, 'Good to meet you'); assert.match(d.text, /article-one\.md: https:\/\/news\.example\.com\/one\n$/);
++  assert.ok(!out[0].text.includes('BODY-MARKER-55e1'));
++  const v2 = CRM.readVault({ ...files, [out[0].path]: out[0].text });
++  assert.throws(() => EV.followUpDraftFiles(v2, EID, 'ana-a', { id: 'fu-00000001', at: '2026-12-09T15:41:00Z', by: 'Dinis' }), /already there; nothing is overwritten/);
++  assert.equal(CRM.outbox(v2).find((r) => r.draft.id === 'fu-00000001').state, 'draft', 'not approved: outreach marks as sent only an approved one');
++  assert.throws(() => EV.followUpDraftFiles(v2, EID, 'ana-a', { id: '../x', at: '2026-12-09T15:41:00Z', by: 'Dinis' }), /id made by the page/);
++  // Re-assembly is always a new id: a sign-off for the first draft does not carry to the next.
++  const signed = CRM.readVault({ ...files, [out[0].path]: out[0].text, 'drafts/fu-00000001.approved.json': j({ draft_id: 'fu-00000001', signed_at: '2026-12-09T15:45:00Z', draft_sha256: 'a'.repeat(64) }) });
++  const next = EV.followUpDraftFiles(signed, EID, 'ana-a', { id: 'fu-00000002', at: '2026-12-09T15:46:00Z', by: 'Dinis' });
++  assert.equal(CRM.outbox(CRM.readVault({ ...files, [out[0].path]: out[0].text, 'drafts/fu-00000001.approved.json': j({ draft_id: 'fu-00000001', signed_at: '2026-12-09T15:45:00Z', draft_sha256: 'a'.repeat(64) }), [next[0].path]: next[0].text })).find((r) => r.draft.id === 'fu-00000002').state, 'draft');
++  // Gmail's reader (G1, when in the stack) refuses it unsigned.
++  const { existsSync } = await import('node:fs');
++  if (existsSync(new URL('../scripts/build-gmail.mjs', import.meta.url))) {
++    const { buildGmail } = await import('../scripts/build-gmail.mjs'); const { mkdtempSync } = await import('node:fs'); const { join } = await import('node:path'); const { tmpdir } = await import('node:os');
++    const OUT = buildGmail(mkdtempSync(join(tmpdir(), 'gmail-r38-')));
++    const ADD = await import(join(OUT, 'add.mjs')), G = await import(join(OUT, 'crm.mjs'));
++    const c = await ADD.addCheck(G.readVault({ ...files, [out[0].path]: out[0].text }), 'fu-00000001', []);
++    assert.ok(c.problems.includes('it is not signed off'), c.problems.join('|'));
++  }
++});
++
++test('security R38-4 4 and R38-2a-1: article bodies, other front matter and notes never reach Ask, tools, views or the draft', async () => {
++  const EVV = await import('../site/events-view.mjs');
++  const { makeReadTools } = await import('../llm/tools.mjs');
++  const SECRET = 'FM-MARKER-31aa';
++  const v = CRM.readVault(l4({ 'days/2026-12-09/people/ana-a/article-one.md': L('https://news.example.com/one', `summary: ${SECRET}\n`) + SECRET, 'days/2026-12-09/people/ana-a/notes.md': SECRET,
++    [PK]: pick([{ file: '2026-12-09/article-one.md', choice: 'send', order: 0 }]) }));
++  const outs = [EVV.eventAskRecords(v, EID), CRM.pageView(v, 'events', { now: NOW }), CRM.viewMarkdown(CRM.pageView(v, 'events', { now: NOW })), EVV.eventPersonPage(v, EID, 'ana-a', { now: NOW }), EV.assembleFollowUp(v, EID, 'ana-a'), EV.gatheringWarnings(v)];
++  for (const t of makeReadTools({ v, crm: CRM, now: NOW })) outs.push(await t.run({ stage: '', name_or_id: 'Acme Example', open_only: false, id: 'x', name: 'Ana', days: 30 }));
++  for (const o of outs) assert.ok(!JSON.stringify(o).includes(SECRET) && !JSON.stringify(o).includes('BODY-MARKER-55e1'));
++  for (const o of [EVV.eventAskRecords(v, EID), CRM.pageView(v, 'events', { now: NOW })]) assert.ok(!JSON.stringify(o).includes('thanks for the talk'), 'the draft text stays off Ask and the agent view');
++});
++
++test('security R38-3-1: the confirm step names a file there that is not a due date before replacing it', () => {
++  const v = CRM.readVault({ ...base(), [`crm/follow-up/${EID}/bo-b.json`]: '{ broken' });
++  assert.equal(EV.dueSet(v, EID, 'bo-b'), null);
++  assert.equal(EV.dueBad(v, EID, 'bo-b').why, 'it could not be read');
++  const app = readFileSync(new URL('../site/app.js', import.meta.url), 'utf8');
++  assert.match(app, /It replaces a file there that is not a due date \(\$\{bad\.why\}\)\./);
++});
+-- 
+2.43.0
+

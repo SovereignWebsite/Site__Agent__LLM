@@ -44,7 +44,7 @@
     "licence: issuer cl-2.licence-to-operate gen 14 (session_01Kw9UwDhjCicGvuPrtJZrSv); jml gen 11, accountant gen 9, security gen 11, abp gen 5"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen7.md (ddd647b)",
-  "state": "🟢 key and area moved to gen 7; R38-3 plan sent to the parent; R38-2b first",
+  "state": "🟢 ♻️ R38-4 built (5147f4b); hand-over in restart.md",
   "plan": "plan.md",
   "waiting_on": [
     {
@@ -75,7 +75,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md near 350k when working on my own (start prompt gen 7); if Dinis is actively working with me, no recycle",
-  "updated": "2026-12-09T14:58Z",
+  "updated": "2026-12-09T15:24Z",
   "previous_generations": [
     {
       "generation": 1,
