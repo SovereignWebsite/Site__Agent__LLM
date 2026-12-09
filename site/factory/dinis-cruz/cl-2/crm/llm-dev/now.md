@@ -31,6 +31,7 @@ Session: https://claude.ai/code/session_01Kw9UwFTMa1r9Hoe7QdaJ63, started 16:20 
 - 16:30 parent is now cl-2.crm.conductor gen 12 (session_01Kw9UwCnUBKXNyGotLuyrfo); gen 11 archived. Licence reviews (issuer gen 16): Security PASS (fb9a29a), JML PASS with G1 to G4, Accountant C1 (gen 9's close at archive, waits) and C2 (cost line from get_session: done in efd39e7), ABP R1 only. Fixed here: secrets_incidents [], gen 9's figure marked not a close, title, parent.
 - 16:30 crm.security gen 5 PASS R38-6c, no note (Security b73a48b); the R38 series has no open security note. qa gen 3 to re-run probe 3.
 - 16:32 conductor gen 12: swap checked by clone; gen 9 archived 16:30 (close above, Accountant C1). M2 word choice is ux gen 6's (asked). Site__Tool__CRM 1e6e293's check.sh failure (axe landmark-unique on /workshop/decisions/, /workshop/the-board/, /workshop/welcome-next/) is pre-existing, not ours. S5 held as a plan; next review findings only, with a read from the conductor before each build.
+- 16:33 R38-6d 44560ea (patches/2026-12-09__R38-6d-spend-line-names-dinis.patch, on R38-6c): ux gen 6 chose the named M2 form; crm.security gen 5 agreed it for the confirm step too; conductor gen 12 said yes after a read (234,090 tokens, 5.21 USD at 16:32). Words only; crm.mjs +0; 511/511; browser-events passes. Hand-over planned from ~330k.
 - Times: my 16:33 in a message to gen 9 was wrong (date -u read 16:26 shortly after); times now from date -u in the same call.; in efd39e7 I wrote 16:31 for times that were 16:29 (fixed in the next commit).
 
 ## Gen 9

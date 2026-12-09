@@ -1,0 +1,81 @@
+From 44560ea2dea16ec4178b51270f35c8274f05f13a Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@agents.invalid>
+Date: Wed, 9 Dec 2026 16:33:30 +0000
+Subject: [PATCH] crm: R38-6d spend line names Dinis on the form and in the
+ confirm step (ux gen 6 M2, agreed by crm.security gen 5; on R38-6c)
+
+Others can read the page and anyone with write access can ask (R17), so "you" was wrong for them.
+Form: "Spend: none until Dinis has a quote and says yes. Anything paid is quoted to Dinis first."
+Confirm step: "Anything paid is quoted to Dinis first." The stored spend line is unchanged.
+Words only. crm.mjs +0 (3,252). 511/511; browser-events passes.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwFTMa1r9Hoe7QdaJ63
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/app.js              | 2 +-
+ crm/site/events-view.mjs     | 2 +-
+ crm/tests/browser-events.cjs | 2 +-
+ crm/tests/events.test.mjs    | 4 ++--
+ 4 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index eb40fc0..9da028d 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -1394,7 +1394,7 @@ function wireCrud() {
+   // R38-6: a materials request (one new file, shown whole) and Cancel (deletes Dinis's own open one), each through the confirm step.
+   $('#mat-form')?.addEventListener('submit', (ev) => { ev.preventDefault(); const f = ev.target, e = f.dataset.event, slug = f.dataset.slug;
+     let files; try { if (!me()) return askName(); files = [EV.materialRequestFile(V, e, slug, { id: newId('mr'), kind: f.querySelector('input[name="mat-kind"]:checked')?.value || '', what: $('#mat-what').value, why: $('#mat-why').value, by: me(), at: nowIso() })]; } catch (err) { f.querySelector('.warn').textContent = err.message; return; }
+-    ask('Ask for this?', () => files, `<p>A request for the designer agent. Anything paid is quoted to you first. Only this file is written.</p><pre tabindex="0">${esc(files[0].text)}</pre>`); });
++    ask('Ask for this?', () => files, `<p>A request for the designer agent. Anything paid is quoted to Dinis first. Only this file is written.</p><pre tabindex="0">${esc(files[0].text)}</pre>`); });
+   for (const b of document.querySelectorAll('[data-mat-cancel]')) b.addEventListener('click', () => { const sec = b.closest('section');
+     let files; try { if (!me()) return askName(); files = [EV.cancelMaterialFile(V, sec.dataset.event, sec.dataset.slug, b.dataset.matCancel, { by: me() })]; } catch (err) { sec.querySelector('#mat-error').textContent = err.message; return; }
+     ask('Cancel this request?', () => files, '<p>The request is removed; the vault keeps it in its history. Only this file changes.</p>'); });
+diff --git a/crm/site/events-view.mjs b/crm/site/events-view.mjs
+index 4b4e8c9..d3e06fb 100644
+--- a/crm/site/events-view.mjs
++++ b/crm/site/events-view.mjs
+@@ -176,7 +176,7 @@ export function materialsBlock(v, g, m, { canSet = true } = {}) {
+     <fieldset><legend>What kind</legend>${MATERIAL_KINDS.map((k, i) => `<label><input type="radio" name="mat-kind" value="${k.id}"${i ? '' : ' checked'}> ${esc(k.label)}</label>`).join(' ')}</fieldset>
+     <p><label for="mat-what">What it should show</label><br><textarea id="mat-what" name="what" maxlength="500" rows="3" required></textarea></p>
+     <p><label for="mat-why">Why it helps them</label><br><textarea id="mat-why" name="why" maxlength="500" rows="2" required></textarea></p>
+-    <p class="small muted">Spend: none until you have a quote and say yes. Anything paid is quoted to you first.</p>
++    <p class="small muted">Spend: none until Dinis has a quote and says yes. Anything paid is quoted to Dinis first.</p>
+     <p><button type="submit">Ask for it</button> <span class="warn" role="alert"></span></p></form></details>` : '';
+   if (!rs.length && !form) return '';
+   return `<section aria-labelledby="mat-h" class="materials" data-event="${esc(g.id)}" data-slug="${esc(m.slug)}"><h2 id="mat-h">Materials asked for</h2>
+diff --git a/crm/tests/browser-events.cjs b/crm/tests/browser-events.cjs
+index 1927be2..04a7ead 100644
+--- a/crm/tests/browser-events.cjs
++++ b/crm/tests/browser-events.cjs
+@@ -108,7 +108,7 @@ async function open(browser, width) {
+       check(tag, 'axe: materials form clean', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
+       await p.click('#mat-form button[type="submit"]'); await p.waitForFunction(() => /Ask for this\?/.test(document.querySelector('#pending')?.textContent || ''));
+       const mt = await p.locator('#pending').textContent();
+-      check(tag, 'materials: Ask asks first and shows the whole request file', /crm\/materials\/days-2026-12-08\/dee-d\/mr-[0-9a-f]{8}\.json/.test(mt) && /"kind": "deck"/.test(mt) && /Anything paid is quoted to you first/.test(mt) && /"spend": "none without Dinis's quote and yes"/.test(mt), mt.slice(0, 300));
++      check(tag, 'materials: Ask asks first and shows the whole request file', /crm\/materials\/days-2026-12-08\/dee-d\/mr-[0-9a-f]{8}\.json/.test(mt) && /"kind": "deck"/.test(mt) && /Anything paid is quoted to Dinis first/.test(mt) && /"spend": "none without Dinis's quote and yes"/.test(mt), mt.slice(0, 300));
+       // R38-5: the articles at the event, each once, with who it is for; a tick asks first and shows the whole file.
+       await p.goto(`${ORIGIN}/#/event/days-2026-12-08`); await p.waitForSelector('#main h1');
+       await p.click('a[href="#/event/days-2026-12-08/_articles"]'); await p.waitForSelector('.article-row');
+diff --git a/crm/tests/events.test.mjs b/crm/tests/events.test.mjs
+index e8bc352..bff41db 100644
+--- a/crm/tests/events.test.mjs
++++ b/crm/tests/events.test.mjs
+@@ -937,11 +937,11 @@ test('R38-6: the Materials strand and their page show what was asked; Cancel onl
+   assert.deepEqual([EV.strands(v, bo).materials.state, EV.strands(v, bo).materials.why], ['making', '1 asked for, the designer agent makes it']);
+   const page = EVV.eventPersonPage(v, EID, 'bo-b', { now: NOW });
+   assert.match(page, /<h2 id="mat-h">Materials asked for<\/h2>/); assert.match(page, /data-mat-cancel="mr-0000000a"/); assert.ok(!page.includes('<img'), 'escaped');
+-  assert.match(page, /Spend: none until you have a quote and say yes\. Anything paid is quoted to you first\./);
++  assert.match(page, /Spend: none until Dinis has a quote and says yes\. Anything paid is quoted to Dinis first\./);
+   const ro = EVV.eventPersonPage(v, EID, 'bo-b', { now: NOW, canSet: false });
+   assert.ok(!ro.includes('data-mat-cancel') && !ro.includes('mat-form'), 'no writes without access');
+   const app = readFileSync(new URL('../site/app.js', import.meta.url), 'utf8');
+-  assert.match(app, /A request for the designer agent\. Anything paid is quoted to you first\. Only this file is written\.<\/p><pre tabindex="0">\$\{esc\(files\[0\]\.text\)\}<\/pre>/, 'the whole file in the confirm step');
++  assert.match(app, /A request for the designer agent\. Anything paid is quoted to Dinis first\. Only this file is written\.<\/p><pre tabindex="0">\$\{esc\(files\[0\]\.text\)\}<\/pre>/, 'the whole file in the confirm step');
+   assert.match(app, /EV\.cancelMaterialFile\(V, sec\.dataset\.event, sec\.dataset\.slug, b\.dataset\.matCancel, \{ by: me\(\) \}\)/);
+ });
+ 
+-- 
+2.43.0
+
