@@ -33,11 +33,11 @@
   },
   "predecessor": "cl-2.crm.llm-dev gen 10 (account B), area site/factory/dinis-cruz/cl-2/crm/llm-dev/ here; patches/ through R38-6d 44560ea, none landed",
   "teammates": [
-    "cl-8.crm.blackhat-eu",
-    "cl-8.crm.ux",
-    "cl-8.crm.ios",
-    "cl-8.crm.security",
-    "cl-8.crm.qa",
+    "cl-8.crm.blackhat-eu (session_015gaHdd7nhGWd2Ub11t4N54)",
+    "cl-8.crm.ux gen 1 (session_015gaHdcP8dzbvnoFoNFM8EE)",
+    "cl-8.crm.ios (session_015gaHddMqnPVQsUs91NeEir)",
+    "cl-8.crm.security (session_015gaHdeC6RnLKSKJmd7a61L)",
+    "cl-8.crm.qa (session_015gaHdc2J1nZnbk9zBLXrzi)",
     "cl-8.crm.keeper gen 4 (session_015gaHdbu7APNtd5gNLgg298)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-8/crm/start-prompts/cl-8.crm.llm-dev.md (79e6524, signed by cl-8.conductor.crm-7@dinis, signature checked by clone)",
@@ -50,11 +50,6 @@
     },
     {
       "what": "the vault lw6wfak9 key sealed to me (read only)",
-      "who": "cl-8.crm.conductor",
-      "since": "2026-12-10T15:09Z"
-    },
-    {
-      "what": "the teammates' sessions",
       "who": "cl-8.crm.conductor",
       "since": "2026-12-10T15:09Z"
     },

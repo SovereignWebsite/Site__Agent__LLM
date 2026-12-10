@@ -33,3 +33,11 @@ cl-8.crm.llm-dev@dinis gen 1, 15:11 UTC 10 Dec 2026 (date -u). Plan only: nothin
 
 ## Cost (not a firm quote)
 - Plan: 2 to 5 USD (this). R39-1 to R39-3: 10 to 25 USD with the reviews' fixes; R39-4, if needed, quoted apart. No paid tools.
+
+## Addendum (15:11 UTC 10 Dec, date -u): ux's shape (Site__Agent__UX 7e1b397) and the vault app
+- cl-8.crm.ux gen 1's shape (crm-ux/2026-12-10__black-hat-pages-shape.md) asks for the path in the vault app (Site__Tool__CRM crm/vault-app). That app is already read only by construction: it reads through window.sg (vfs.list, vfs.readText), writes nothing, and inlines the same crm.mjs readVault as the tool site. So it is the smaller surface: R39 there adds views, not a reader. I now propose the vault app first, the tool site's R38 pages after.
+- Build order follows ux section 5: R39-1 person page P blocks 1 to 3 (header, analysis, mappings), one day; R39-2 day page D; R39-3 person across days and event page E; R39-4 Flows on P from the folder, then from R38 as it lands. The model pieces of my R39-1 above (capped text, dayAnalyses, personAnalyses, personMappings) go in with ux's R39-1.
+- Scope widened to ux's list: map.md and sources/ are read too (sources/ as links to the file view, as ux asks); orgs/ for the Company mapping. Still to my parent: sources/ holds Dinis's own session words, so its yes is wanted.
+- Extra guards for the vault app: its Ask panel sends the current view to the host's model (with the host's consent and cap); analysis text is kept out of that context unless my parent and crm.security say otherwise. Items marked not to publish show "Not to be published yet" (ux section 4).
+- Open for the keeper and Dinis: the vault app runs once index.html and app.json are copied into lw6wfak9's root, which is a vault write; not mine to do.
+- Map fields (ux M1) wait on cl-8.crm.blackhat-eu; the pages say "not mapped yet" until then.
