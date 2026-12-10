@@ -21,3 +21,4 @@ Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 
 ## Next
 - 15:12 R39 plan sent to my parent (plan.md); build only on its word. Then rebuild R38 on a88ddfc.
 - 15:11 plan addendum for ux gen 1's shape (UX 7e1b397): the vault app first (already read only), ux's build order, map.md, sources/ and orgs/ read; sent to ux and my parent.
+- 15:12 Dinis's first thing (via my parent): notes.md and record.json debriefs read only first (R39-1); a write path for his detail is R40, planned apart with security; types with the ontologist.

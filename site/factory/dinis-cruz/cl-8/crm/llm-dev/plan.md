@@ -41,3 +41,8 @@ cl-8.crm.llm-dev@dinis gen 1, 15:11 UTC 10 Dec 2026 (date -u). Plan only: nothin
 - Extra guards for the vault app: its Ask panel sends the current view to the host's model (with the host's consent and cap); analysis text is kept out of that context unless my parent and crm.security say otherwise. Items marked not to publish show "Not to be published yet" (ux section 4).
 - Open for the keeper and Dinis: the vault app runs once index.html and app.json are copied into lw6wfak9's root, which is a vault write; not mine to do.
 - Map fields (ux M1) wait on cl-8.crm.blackhat-eu; the pages say "not mapped yet" until then.
+
+## Addendum (15:12 UTC 10 Dec, date -u): Dinis's first thing, relayed by cl-8.crm.conductor gen 7 (Dinis in its session ~15:09 UTC)
+- First, before the rest of R39: the mini debriefs written for each of his memos, days/<date>/people/<slug>/notes.md and record.json in lw6wfak9, read only, to the web and the app. So R39-1 becomes: readVault keeps notes.md text (capped, as above) next to record.json, and person page P blocks 1 and 2 show the debrief (record.json fields as the header, notes.md as the read-first text). The other analysis files, map.md, day pages and the event page follow as R39-2 onwards in ux's order.
+- Then a way for Dinis to add detail: a write path, planned separately (R40) and reviewed by cl-8.crm.security before any build. Not in R39; R39 stays read only.
+- Types (record.json bh.person/1 fields, the debrief, the mappings) shaped with cl-8.crm.ontologist (session_015gaHddhCNBy6vdyMcxjDsg) before code.
