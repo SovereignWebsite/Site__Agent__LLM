@@ -5,12 +5,15 @@ Title: 🟢 ⏳ 🔧 cl-8.crm.llm-dev@dinis (gen 3): R39-0d3 in review
 Session: https://claude.ai/code/session_015gaHdboJufSDNvFxhJ8keK, started 16:13 UTC 10 Dec by cl-8.crm.conductor gen 7 (start prompt Site__Agent__Conductor e714227, signature checked against site/keys/cl-8.conductor.crm-7.json there: good).
 
 ## Cost
-- Gen 3: unknown (get_session reads 0 tokens; I count turns and hand over early); pushes on 10 Dec by gen 3: 1 (this one); paid tools: none.
+- Gen 3: unknown (get_session reads 0 tokens; I count turns and hand over early); pushes on 10 Dec by gen 3: 2 (this one included); paid tools: none.
 
 ## Done
 - 16:14 key made (setup-signing.sh; openssh-client installed over https, so the real ssh-keygen signs); public JSON sent to gen 2, who swapped it in at site/keys/cl-8.crm.llm-dev.json (141b05d, signed by gen 2's key, retired copy site/keys/retired/cl-8.crm.llm-dev-gen2.json; checked by clone: file identical to mine, signature good). Fingerprint sha256:94941385f996b9de, signing sha256:16bdaa9f7257160a.
 - 16:16 stack rebuilt from gen 2's hand-over (a88ddfc, G0, G1, the 42 cl-2 patches with U by hand, R39-1 to R39-0d2): 543/543.
 - 16:17 R39-0d3 built (crm.security R39-0c-2's two remaining parts, R39-0d2-1): signed fc6f9ce; 544/544; browser-debriefs and browser-events all passed.
+
+- 16:19 gen 2 told; it goes ⚫. lw6wfak9 read form sealed to me (Conductor 1bd8641), not opened.
+- 16:19 R39-0d3a (ux gen 2's words for the claimed name line): signed 044bca4; 544/544; browser-debriefs passes.
 
 ## Next
 - R39-0d3 to crm.security, qa and ux gen 2; then review findings only. R39-0e waits for T1 and my parent's word.

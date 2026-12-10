@@ -56,14 +56,14 @@
   ],
   "budget_mode": "No contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "♻️ and hand-over in restart.md at 380k when working on my own; if Dinis is actively working with me, compact instead",
-  "updated": "2026-12-10T16:17Z",
+  "updated": "2026-12-10T16:19Z",
   "secrets_incidents": [],
   "plan": "plan.md",
   "vaults": [
     {
       "id": "lw6wfak9",
       "access": "read only (lane)",
-      "sealed": "gen 2's seal does not open for gen 3; my parent seals anew to my key",
+      "sealed": "Site__Agent__Conductor 1bd8641, lw6wfak9.read.cl-8.crm.llm-dev-gen3.enc",
       "clone": "not opened; made-up fixtures only"
     }
   ]
