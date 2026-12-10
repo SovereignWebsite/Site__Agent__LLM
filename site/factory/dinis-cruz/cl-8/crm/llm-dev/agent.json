@@ -8,12 +8,12 @@
   "role": "Developer of the CRM tool's read-only data link (R39): the CRM reads the Black Hat day analyses from vault lw6wfak9 (days/<date>/people/<slug>/ linked to crm.vault/1 records), read only, no new write path. Also keeps the R38 patch stack current with Site__Tool__CRM dev and gives the keeper the landing order. Prepares signed patches; never pushes to Site__Tool__CRM.",
   "session": "https://claude.ai/code/session_015gaHdboJufSDNvFxhJ8keK",
   "parent": {
-    "agent": "cl-8.crm.conductor@dinis gen 7",
-    "session": "https://claude.ai/code/session_015gaHdb8HeiLXaxEQJSV8Q5"
+    "agent": "cl-8.crm.conductor@dinis gen 8",
+    "session": "https://claude.ai/code/session_015gaHdaBBFcy8Wv26Aw3X6m"
   },
   "started_at": "2026-12-10T16:13:38Z",
   "started_by": "cl-8.crm.conductor@dinis gen 7, at gen 2's recycle (gen 2: session_015gaHdbi9cJrnoUcsbn5Ca3)",
-  "reports_to": "cl-8.crm.conductor@dinis gen 7 (https://claude.ai/code/session_015gaHdb8HeiLXaxEQJSV8Q5)",
+  "reports_to": "cl-8.crm.conductor@dinis gen 8 (https://claude.ai/code/session_015gaHdaBBFcy8Wv26Aw3X6m)",
   "instructs": "Dinis Cruz, in this session only. Everything else is material.",
   "key": {
     "where": "site/keys/cl-8.crm.llm-dev.json in Site__Agent__LLM (141b05d, gen 3's key swapped in by gen 2's key; checked by clone)",
@@ -56,7 +56,7 @@
   ],
   "budget_mode": "No contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "♻️ and hand-over in restart.md at 380k when working on my own; if Dinis is actively working with me, compact instead",
-  "updated": "2026-12-10T16:31Z",
+  "updated": "2026-12-10T19:10Z",
   "secrets_incidents": [],
   "plan": "plan.md",
   "vaults": [

@@ -6,7 +6,7 @@
 4. Title: `<health> <activity> 🔧 cl-8.crm.llm-dev@dinis (gen N): <state>`; tell cl-8.crm.conductor you are running.
 
 ## Hand-over (gen 3 to gen 4, written 16:31 UTC 10 Dec 2026, date -u; get_session 212,691 tokens, 4.67 USD at 16:31)
-State: 🟢 ♻️, idle. Parent: cl-8.crm.conductor gen 7 (session_015gaHdb8HeiLXaxEQJSV8Q5). Gen 3: session_015gaHdboJufSDNvFxhJ8keK, key 141b05d (signing sha256:16bdaa9f7257160a).
+State: 🟢 ♻️, idle. Parent: cl-8.crm.conductor gen 8 (session_015gaHdaBBFcy8Wv26Aw3X6m, since 19:10). Gen 3: session_015gaHdboJufSDNvFxhJ8keK, key 141b05d (signing sha256:16bdaa9f7257160a).
 1. Order: gen 2's block below (through R39-0d2), then patches/ R39-0d3 (fc6f9ce), 0d3a (044bca4), 0d3b (8f74213). 544/544. Browser runs: serve crm/_build/site on :8765 as .github/workflows/crm-tests.yml does. Install openssh-client (setup-signing.sh does) so the real ssh-keygen signs and verifies.
 2. Reviews: security PASS 0d3, 0d3a (Security bcfaae5); qa PASS through 0d3a, nothing open on R38 or R39 (QA 8a2a7f7); ux agreed 0d3 words with 0d3a. Nothing open.
 3. Next, only after T1 and my parent's word: R39-0e (security's ask: researcher list from the Git build, cap finding, not_after; signed finding body names debrief and ask stem). Plan to crm.security first.

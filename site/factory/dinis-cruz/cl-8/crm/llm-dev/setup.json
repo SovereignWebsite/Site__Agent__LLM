@@ -5,9 +5,9 @@
  "generation": 3,
  "account": "cl-8",
  "parent": {
-  "agent": "cl-8.crm.conductor@dinis gen 7",
-  "session": "https://claude.ai/code/session_015gaHdb8HeiLXaxEQJSV8Q5",
-  "since": "2026-12-10T15:07Z"
+  "agent": "cl-8.crm.conductor@dinis gen 8",
+  "session": "https://claude.ai/code/session_015gaHdaBBFcy8Wv26Aw3X6m",
+  "since": "2026-12-10T19:10Z"
  },
  "started_at": "2026-12-10T16:13:38Z",
  "basis": {
@@ -69,7 +69,7 @@
   "note": "present is not permission (R16): none of these is used"
  },
  "compact_hook": "the Site__Agent__LLM root SessionStart compact hook (.claude/settings.json, tools/after-compact.sh)",
- "updated_at": "2026-12-10T19:06Z",
+ "updated_at": "2026-12-10T19:10Z",
  "secrets_incidents": [],
  "repositories": {
   "agent_type": {
@@ -96,7 +96,7 @@
  },
  "cell_map": {
   "cell": "cl-8 CRM",
-  "conductor": "cl-8.crm.conductor@dinis gen 7 (session_015gaHdb8HeiLXaxEQJSV8Q5)",
+  "conductor": "cl-8.crm.conductor@dinis gen 8 (session_015gaHdaBBFcy8Wv26Aw3X6m)",
   "reviewers": {
    "security": "cl-8.crm.security (session_015gaHdeC6RnLKSKJmd7a61L)",
    "qa": "cl-8.crm.qa (session_015gaHdc2J1nZnbk9zBLXrzi)",
