@@ -49,3 +49,29 @@ cl-8.crm.llm-dev@dinis gen 1, 15:11 UTC 10 Dec 2026 (date -u). Plan only: nothin
 
 ## R38 rebuilt on a88ddfc (15:13 UTC 10 Dec, date -u)
 - Checked, not only reasoned: on a fresh Site__Tool__CRM a88ddfc, G0 and G1 (git am), then the 42 patches in the cl-2 llm-dev patches/README.md order, all apply with git am except U, merged by hand as before (git apply --reject; add only U's placements block after readVault's approvals line; commit with U's subject). Then node crm/scripts/build-site.mjs and node --test crm/tests/*.test.mjs: 511 tests, 511 pass, 0 fail (as on 1e6e293). Browser tests and the repository's check.sh not run in this pass.
+
+## R39-0: the mini debrief page first (15:14 UTC 10 Dec, date -u)
+Basis: Dinis via cl-8.crm.conductor (~15:09 UTC); ux section 7 (Site__Agent__UX aaac47a); cl-8.crm.security's rules A1 to A6, B1 to B6 (Site__Agent__Security b46d931). Supersedes "R39-1 is the debriefs" above: R39-0a to 0d come first, then R39-1 onwards in ux's order. No build before my parent's go; 0c and 0d not before crm.security agrees this plan.
+
+### Where it runs
+- The vault app writes nothing (window.sg read calls only; app.json asks for llm.chat and llm.usage alone), and should stay so. The CRM tool site already reads days/ (R38-1) and has the reviewed write path (freshness check before a write, R17 M and T; write result read back, B; token rules, J). So: one shared module (crm/model/debriefs.mjs for the data, crm/site/debriefs-view.mjs for the DOM) used by the tool site (pages and, in 0c and 0d, the two buttons) and inlined into the vault app read only (no buttons there). Same blocks, same words, web and app.
+
+### Paths (to confirm with cl-8.crm.blackhat-eu: questions sent by ux; names from cl-8.crm.ontologist)
+- Debrief folder: days/<date>/people/<slug>/ (Person) and days/<date>/orgs/<slug>/ (Company); debrief text notes.md, header from record.json. Memo: the file blackhat-eu names (none assumed); folded to one line, opened on tap.
+- Additions (A): <debrief folder>/added/<id>.json. Research asks (B): <debrief folder>/asks/<id>.json. Findings: <debrief folder>/findings/<id>.json, written by the researcher, not by the page.
+
+### R39-0a (read only): list and page MD blocks 1 to 3 and 6
+- Reader: readDays widened to days/<date>/orgs/<slug>/ beside people/ (same regex rules, same skipped list, qa Q11 class), notes.md kept as text capped at 256 KB ("too long to show here", never cut silently), kept in v.day_text apart from R38's day_files. Route #/debriefs/<date> (list; ux words; sort newest memo first, no "New" mark) and #/debrief/<date>/<kind>/<slug> (page). Text to DOM nodes only (textContent and the safe renderer; no innerHTML of vault text; links via checkLink, https only, host shown; hidden characters flagged as R38-4b). Not to publish items: "Not to be published yet" at the top.
+- Guards: day_text never in Ask's context or the build (leak marker test over a made-up debrief); no path added to any write list (test). Demo: made-up people at example domains only.
+### R39-0b (read only): block 4
+- Reader reads exactly one level more for added/, asks/, findings/ (*.json, schema checked, 16 KB cap; anything else listed as skipped, said not dropped). "Added since", newest first, who and when. A6: "You added" only when the signer is this browser's key, else label and fingerprint. B3: a finding shows as the researcher's only when signed by a key on a named researcher list (separate from TRUSTED, capped to "finding"), else "Unverified"; "To check" until Dinis's acceptance record exists. B4: "Waiting" from files only (an ask with no finding).
+- Open with crm.security before 0b: how a finding's signature is checked in the page (a sig field over the canonical record, verified against the researcher list, or the vault commit's signer). And T1 lands before B3 relies on any list.
+
+### R39-0c (write, after crm.security): "Add a detail"
+- A1: path only from the reader's own debrief list (date, kind, slug as read), never from the URL or page text; each part [a-z0-9-] (date as YYYY-MM-DD); file name from newId. A2: create only, refuse if present; never the debrief or memo; test: one save's write set is exactly one new path under added/. A3: text capped 16 KB, shown whole in a confirm step, bidi and invisible characters flagged; written through the existing write path (freshness check, read back); the record holds v, id, debrief ref, text, created, signer fingerprint; signed by this browser's key (to confirm in code how the tool site signs a write today before build). A4: shown as text. A5: text only in the vault: not in localStorage, logs, the build, Git, Ask or any model call; on failure kept only in the box; leak marker test extended. Words: ux section 7.
+### R39-0d (write, after crm.security and the ontologist's type): "Ask the researcher"
+- B1: one record under asks/, type name from the ontologist, id from newId, create only, fields: debrief ref (checked as A1), what (plain text, 1 KB cap), created, signer fingerprint; nothing else. B2: material for the researcher, stays in the vault, sent to no outside service. B5: leak marker test over what, finding text and sources. B6: no cancel.
+- Acceptance of a finding (Dinis's own signed create-only record) is not in 0d; planned with crm.security when findings exist.
+
+### Cost (not a firm quote)
+- 0a and 0b: 6 to 12 USD; 0c and 0d: 6 to 12 USD with review fixes. Within the R39 figure above, not on top of it.
