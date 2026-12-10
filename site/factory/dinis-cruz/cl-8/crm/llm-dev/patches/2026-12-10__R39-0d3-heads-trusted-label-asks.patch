@@ -1,0 +1,133 @@
+From fc6f9ce888773dad2fa3f4c6efb33ef80d2e5d2d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 16:17:11 +0000
+Subject: [PATCH] crm: R39-0d3 heads name the trusted key, never the record's
+ own by; "It says: <by>" when they differ; the same for asks (crm.security
+ R39-0c-2, R39-0d2-1; on R39-0d2)
+
+An addition checked against a trusted key heads "Added by <key label>", and its line ends
+"It says: <by>." when the record's by is not that label. An ask checked against a trusted key
+heads "Asked <when> by <key label>"; any other ask (unchecked, bad, unsigned, and the page as
+built before the check runs) heads "Asked <when>; says it was asked by <by>". "You asked this"
+only on this browser's key, as before. An ask's line says "who asked this", not "who added this".
+Test: a record signed by a trusted key with by "Dinis Cruz" never heads "Added by Dinis Cruz" or
+"Asked ... by Dinis Cruz". Made-up fixtures only.
+
+Agent: cl-8.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_015gaHdboJufSDNvFxhJ8keK
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/app.js                |  4 ++--
+ crm/site/debrief-add.mjs       | 16 +++++++++++++---
+ crm/site/debriefs-view.mjs     |  2 +-
+ crm/tests/debrief-add.test.mjs | 28 ++++++++++++++++++++++++++--
+ 4 files changed, 42 insertions(+), 8 deletions(-)
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index e086d63..9714b5a 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -1498,10 +1498,10 @@ function wireAdd() {
+     for (const a of ADD.shownAdditions(V, els.map((el) => el.dataset.addcheck))) {
+       const s = await ADD.additionState(a.rec, { stem: a.stem, ref: a.ref, mine, keyFor: (fp) => ME.signerKey(fp, keys), verify: ME.verifyRecord });
+       const head = document.querySelector(`[data-addhead="${CSS.escape(a.path)}"]`), isAsk = head?.dataset.kind === 'ask';
+-      const w = ADD.stateWords(s, String(a.rec.by || '').slice(0, 100) || 'someone not named', isAsk ? 'ask' : 'addition');
++      const w = ADD.stateWords(s, String(a.rec.by || '').slice(0, 100) || 'someone not named', isAsk ? 'ask' : 'addition', head?.dataset.when || '');
+       const el = els.find((x) => x.dataset.addcheck === a.path);
+       if (el) { el.textContent = w.line; el.className = s.state === 'bad' ? 'small warn' : 'small muted'; }
+-      if (head && w.head) head.textContent = `${w.head}, ${head.dataset.when}`;
++      if (head && w.head) head.textContent = isAsk ? w.head : `${w.head}, ${head.dataset.when}`;
+     }
+   })().catch(() => { for (const el of els) { el.textContent = 'The signature could not be checked here.'; el.className = 'small warn'; } });
+ }
+diff --git a/crm/site/debrief-add.mjs b/crm/site/debrief-add.mjs
+index bffd51e..5632a2c 100644
+--- a/crm/site/debrief-add.mjs
++++ b/crm/site/debrief-add.mjs
+@@ -130,11 +130,21 @@ export async function additionState(rec, { stem, ref, mine = null, keyFor = asyn
+   if (!k?.sign) return { state: 'unchecked', fp: rec.signer };
+   return (await check(k.sign)) ? { state: 'checked', fp: rec.signer, label: String(k.label || '').slice(0, 80) } : { state: 'bad' };
+ }
+-export function stateWords(s, by = '', kind = 'addition') {
+-  if (kind === 'ask') { const w = stateWords(s, by); return { ...w, head: s.state === 'mine' ? 'You asked this' : '' }; }
++// The heading and the line under it. Only "mine" and "checked" name who: "mine" from this browser's key, "checked" from
++// the trusted key's label, never the record's own by (crm.security R39-0c-2, R39-0d2-1); every other state says the record
++// claims it. When checked and the record's by is not the label, the line ends "It says: <by>." For asks the head is
++// whole, with when in it; for additions the caller adds ", <when>".
++const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
++export function stateWords(s, by = '', kind = 'addition', when = '') {
++  if (kind === 'ask') {
++    const w = stateWords(s, by), who = s.label || 'a key you trust';
++    const head = s.state === 'mine' ? `You asked this, ${when}` : s.state === 'checked' ? `Asked ${when} by ${who}` : `Asked ${when}; says it was asked by ${by}`;
++    return { head, line: w.line.replace('who added this', 'who asked this') };
++  }
++  const who = s.label || 'a key you trust', says = by && !sameName(by, s.label) ? ` It says: ${by}.` : '';
+   switch (s.state) {
+     case 'mine': return { head: 'You added this', line: 'Signed by this browser\'s key; the signature checks.' };
+-    case 'checked': return { head: `Added by ${s.label || 'a key you trust'}`, line: `Signed by ${s.label || 'a key you trust'} (${s.fp}); the signature checks.` };
++    case 'checked': return { head: `Added by ${who}`, line: `Signed by ${who} (${s.fp}); the signature checks.${says}` };
+     case 'unchecked': return { head: `Says it was added by ${by}`, line: `Says it was signed by ${s.fp}; not checked: this browser does not know that key.` };
+     case 'bad': return { head: `Says it was added by ${by}`, line: 'The signature does not check: who added this is not known, and it may have been changed.' };
+     default: return { head: `Says it was added by ${by}`, line: 'Not signed: who added this is not checked.' };
+diff --git a/crm/site/debriefs-view.mjs b/crm/site/debriefs-view.mjs
+index 2c06dc1..45ae03d 100644
+--- a/crm/site/debriefs-view.mjs
++++ b/crm/site/debriefs-view.mjs
+@@ -76,7 +76,7 @@ function sinceBlock(d) {
+     ? `<li class="added"><p><strong${i.signed ? ` data-addhead="${esc(i.path)}" data-when="${esc(when(i.at))}"` : ''}>Says it was added by ${esc(i.by)}, ${esc(when(i.at))}</strong></p><p class="small muted"${i.signed ? ` data-addcheck="${esc(i.path)}"` : ''}>${i.signed ? `Says it was signed by ${esc(i.signer)}; checking the signature.` : i.signer ? `Says it was signed by ${esc(i.signer)}; not checked.` : 'Not signed: who added this is not checked.'}</p>${hiddenNote(i.text)}<div class="debrief-text">${renderText(i.text)}</div></li>`
+     : i.kind === 'finding'
+     ? `<li class="finding"><p><strong>Research by ${esc(i.by)}, ${esc(when(i.at))}</strong> <span class="small warn">Not from a known researcher</span></p>${i.field ? `<p class="small muted">${esc(i.field)}${i.confidence ? `, ${esc(i.confidence)}` : ''}</p>` : ''}${hiddenNote(i.claim)}<p>${esc(i.claim)}</p>${sourcesHtml(i.sources, i.sources_over)}</li>`
+-    : `<li class="research-ask"><p><strong${i.signed ? ` data-addhead="${esc(i.path)}" data-when="${esc(when(i.at))}" data-kind="ask"` : ''}>Asked ${esc(when(i.at))}${i.by ? ` by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p>${hiddenNote(i.what)}${i.signed ? `<p class="small muted" data-addcheck="${esc(i.path)}">Says it was signed by ${esc(i.signer)}; checking the signature.</p>` : '<p class="small muted">Not signed: who asked this is not checked.</p>'}<p class="small muted">${i.state === 'answered' ? `Answered ${i.answers === 1 ? 'once' : `${i.answers} times`}${i.latest ? `; the latest at ${esc(when(i.latest))}` : ''}.` : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
++    : `<li class="research-ask"><p><strong${i.signed ? ` data-addhead="${esc(i.path)}" data-when="${esc(when(i.at))}" data-kind="ask"` : ''}>Asked ${esc(when(i.at))}${i.by ? `; says it was asked by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p>${hiddenNote(i.what)}${i.signed ? `<p class="small muted" data-addcheck="${esc(i.path)}">Says it was signed by ${esc(i.signer)}; checking the signature.</p>` : '<p class="small muted">Not signed: who asked this is not checked.</p>'}<p class="small muted">${i.state === 'answered' ? `Answered ${i.answers === 1 ? 'once' : `${i.answers} times`}${i.latest ? `; the latest at ${esc(when(i.latest))}` : ''}.` : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
+   return `<section aria-labelledby="since-h"><h2 id="since-h">Added since</h2>${items.length ? `<ul class="since">${items.map(one).join('')}</ul>` : ''}
+   ${bad.length ? `<p class="small warn">Could not show ${bad.length} ${bad.length === 1 ? 'file' : 'files'}:</p><ul class="small">${bad.map((b) => `<li><code>${esc(b.path)}</code>: ${esc(b.why)}</li>`).join('')}</ul>` : ''}</section>`;
+ }
+diff --git a/crm/tests/debrief-add.test.mjs b/crm/tests/debrief-add.test.mjs
+index 203bc12..7349348 100644
+--- a/crm/tests/debrief-add.test.mjs
++++ b/crm/tests/debrief-add.test.mjs
+@@ -175,8 +175,8 @@ test('R39-0d: reading asks: signed checks, "You asked" only on this browser\'s k
+   assert.deepEqual(d.since.bad.map((b) => b.why).sort(), ['it is signed, but what was signed does not name this debrief, its file and its signer', 'its id is not its file name']);
+   const ctx = { stem: STEM, ref, mine: { fp: me.fp, sign: me.sign }, keyFor: async () => null, verify: verifyStatement };
+   assert.equal((await ADD.additionState(mine, ctx)).state, 'mine');
+-  assert.equal(ADD.stateWords({ state: 'mine' }, 'O', 'ask').head, 'You asked this');
+-  assert.equal(ADD.stateWords({ state: 'unchecked', fp: stranger.fp }, 'O', 'ask').head, '', 'others keep "Asked ... by"');
++  assert.equal(ADD.stateWords({ state: 'mine' }, 'O', 'ask', '11 Dec 09:12').head, 'You asked this, 11 Dec 09:12');
++  assert.equal(ADD.stateWords({ state: 'unchecked', fp: stranger.fp }, 'O', 'ask', '11 Dec 09:12').head, 'Asked 11 Dec 09:12; says it was asked by O');
+   assert.equal((await ADD.additionState(await signWith(stranger, body), ctx)).state, 'bad', 'naming my key is not enough');
+   assert.equal((await ADD.additionState({ ...mine, what: 'changed' }, ctx)).state, 'bad');
+   const DBV = await import('../site/debriefs-view.mjs'), h = DBV.debriefPage(read(f), '2026-12-09', 'ana-a');
+@@ -185,6 +185,30 @@ test('R39-0d: reading asks: signed checks, "You asked" only on this browser\'s k
+   assert.deepEqual(ADD.shownAdditions(read(f), [`${A}${STEM}.json`]).map((x) => [x.stem, x.ref]), [[STEM, ref]]);
+ });
+ 
++test('R39-0d3: a record signed by a trusted key with by "Dinis Cruz" never heads as his; the label leads, the claim is said (crm.security R39-0c-2, R39-0d2-1)', async () => {
++  const mate = await keyPair(), me = await keyPair();
++  const ref = 'days/2026-12-09/people/ana-a', W = '11 Dec 09:12';
++  const add = await signWith(mate, { schema: 'bh.addition/1', id: STEM, debrief: ref, by: 'Dinis Cruz', at: AT, text: 'Made up.', signer: mate.fp });
++  const ask = await signWith(mate, { schema: 'bh.research-ask/1', id: STEM, debrief: ref, what: 'Made up?', created: AT, by: 'Dinis Cruz', signer: mate.fp });
++  const ctx = { stem: STEM, ref, mine: { fp: me.fp, sign: me.sign }, keyFor: async (fp) => (fp === mate.fp ? { sign: mate.sign, label: 'Made-up Teammate' } : null), verify: verifyStatement };
++  for (const rec of [add, ask]) assert.equal((await ADD.additionState(rec, ctx)).state, 'checked');
++  const s = await ADD.additionState(add, ctx);
++  const a = ADD.stateWords(s, 'Dinis Cruz'), q = ADD.stateWords(await ADD.additionState(ask, ctx), 'Dinis Cruz', 'ask', W);
++  assert.equal(a.head, 'Added by Made-up Teammate'); assert.equal(q.head, `Asked ${W} by Made-up Teammate`);
++  for (const w of [a, q]) { assert.doesNotMatch(w.head, /Dinis Cruz/); assert.match(w.line, /the signature checks\. It says: Dinis Cruz\.$/); }
++  assert.doesNotMatch(ADD.stateWords(s, 'made-up teammate ').line, /It says/, 'no "It says" when by is the label');
++  // Every other state says the record only claims it, for asks too; the line names an ask as asked.
++  for (const st of ['unchecked', 'bad', 'unsigned']) {
++    const w = ADD.stateWords({ state: st, fp: mate.fp }, 'Dinis Cruz', 'ask', W);
++    assert.equal(w.head, `Asked ${W}; says it was asked by Dinis Cruz`); assert.doesNotMatch(w.line, /who added/); assert.doesNotMatch(w.line, /It says/);
++  }
++  // Before the check runs, the page built for the browser says the same, never "Asked ... by Dinis Cruz".
++  const f = { ...files(), [`${ref}/research/asks/${STEM}.json`]: j(ask), [`${ref}/added/${STEM}.json`]: j(add) };
++  const DBV = await import('../site/debriefs-view.mjs'), h = DBV.debriefPage(read(f), '2026-12-09', 'ana-a');
++  assert.match(h, /Asked [^<]*; says it was asked by Dinis Cruz<\/strong>/); assert.doesNotMatch(h, /Asked [^<;]* by Dinis Cruz/);
++  assert.match(h, /Says it was added by Dinis Cruz, /); assert.doesNotMatch(h, />Added by Dinis Cruz/);
++});
++
+ test('R39-0d: the form and confirm: only on person pages, question whole and escaped, hidden characters said; no cancel (B6)', async () => {
+   const v = read(files()), DBV = await import('../site/debriefs-view.mjs');
+   const form = ADD.askFormFor(v, '2026-12-09', 'ana-a', '<i>kept</i>');
+-- 
+2.43.0
+

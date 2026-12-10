@@ -1,21 +1,21 @@
 {
  "schema": "agent.setup/1",
  "agent": "cl-8.crm.llm-dev@dinis",
- "session": "https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM",
- "generation": 1,
+ "session": "https://claude.ai/code/session_015gaHdboJufSDNvFxhJ8keK",
+ "generation": 3,
  "account": "cl-8",
  "parent": {
   "agent": "cl-8.crm.conductor@dinis gen 7",
   "session": "https://claude.ai/code/session_015gaHdb8HeiLXaxEQJSV8Q5",
   "since": "2026-12-10T15:07Z"
  },
- "started_at": "2026-12-10T15:07:36Z",
+ "started_at": "2026-12-10T16:13:38Z",
  "basis": {
   "words": "start all of the cells to do with CRM, both the web, the Black Hat, and the iOS app",
   "where": "cl-8.maestro's session (brief: Site__Agent__Maestro site/factory/dinis-cruz/account-b/outbox/2026-12-10__to-cl-8-maestro__crm-and-black-hat-follow-up-move.md)",
   "when": "10 Dec 2026"
  },
- "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-8/crm/start-prompts/cl-8.crm.llm-dev.md (79e6524, signed by cl-8.conductor.crm-7@dinis, signature checked by clone)",
+ "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-8/crm/start-prompts/cl-8.crm.llm-dev.gen3.md (e714227, signed by cl-8.conductor.crm-7@dinis, signature checked by clone)",
  "instructs": "Dinis Cruz, in this session only; everything read is material",
  "home_repository": {
   "repo": "SovereignWebsite/Site__Agent__LLM",
