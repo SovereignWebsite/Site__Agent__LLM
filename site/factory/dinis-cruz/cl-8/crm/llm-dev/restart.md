@@ -7,7 +7,7 @@
 
 ## State (gen 3, kept current; written 16:17 UTC 10 Dec 2026, date -u; get_session reads 0 tokens, so I count turns)
 State: 🟢 ⏳ R39-0d3 in review. Parent: cl-8.crm.conductor gen 7 (session_015gaHdb8HeiLXaxEQJSV8Q5). Gen 3: session_015gaHdboJufSDNvFxhJ8keK, key 141b05d (signing sha256:16bdaa9f7257160a).
-1. Full order: gen 2's hand-over below, then R39-0d3 (fc6f9ce) and R39-0d3a (044bca4), files in patches/. 544/544; browser-debriefs and browser-events pass. ssh-keygen installs here over https (setup-signing.sh's fall-back), so signatures check with the real one.
+1. Full order: gen 2's hand-over below, then R39-0d3 (fc6f9ce), R39-0d3a (044bca4), R39-0d3b (8f74213), files in patches/. Security PASS 0d3, 0d3a (bcfaae5); ux agreed. 544/544; browser-debriefs and browser-events pass. ssh-keygen installs here over https (setup-signing.sh's fall-back), so signatures check with the real one.
 2. R39-0d3: checked addition heads "Added by <key label>", its line ends "The file says it was added by <by>." when by differs (0d3a, ux gen 2's words); checked ask heads "Asked <when> by <key label>", any other "Asked <when>; says it was asked by <by>" (also before the check runs); an ask's line says "who asked this". Out to crm.security, qa, ux gen 2.
 3. Vault lw6wfak9: read form sealed to gen 3 (Site__Agent__Conductor 1bd8641), not opened. Made-up fixtures only.
 4. Binding (cl-8.maestro via my parent, 16:18): R39-0d3 and review fixes only; turns at 1.3x, hand over by ~250k.

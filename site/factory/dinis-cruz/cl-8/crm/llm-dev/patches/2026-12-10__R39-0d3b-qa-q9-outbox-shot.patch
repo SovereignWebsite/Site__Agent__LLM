@@ -1,0 +1,28 @@
+From 8f742137b0b459e0d3cbad8a8788e13c61c017e1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 16:21:28 +0000
+Subject: [PATCH] crm: R39-0d3b qa Q9: browser-outbox takes a shot only when
+ given a folder (no ./undefined/) (on R39-0d3a)
+
+Agent: cl-8.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_015gaHdboJufSDNvFxhJ8keK
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/tests/browser-outbox.cjs | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/crm/tests/browser-outbox.cjs b/crm/tests/browser-outbox.cjs
+index 022179b..a241be5 100644
+--- a/crm/tests/browser-outbox.cjs
++++ b/crm/tests/browser-outbox.cjs
+@@ -32,6 +32,6 @@ const { chromium } = require('playwright'); const S = process.argv[2];
+   await p.click('[data-approve]'); await p.waitForSelector('#w-go', { timeout: 20000 }); console.log('sign:', await p.textContent('#pending h2'));
+   await p.click('#w-go'); await p.locator('[data-apcheck]').filter({ hasText: /by you|another|Changed/ }).first().waitFor({ state: 'attached', timeout: 20000 }); // a locator: CI's Playwright 1.49 polls waitForFunction with eval, which the CSP refuses
+   console.log('after:', await p.textContent('[data-apcheck]'));
+-  await p.screenshot({ path: S + '/outbox.png' });
++  if (S) await p.screenshot({ path: S + '/outbox.png' }); // qa Q9: no folder given, no shot (was ./undefined/)
+   console.log('errors:', errs); await b.close();
+ })().catch((e) => { console.log('FAILED', String(e.message).slice(0, 400)); process.exit(1); });
+-- 
+2.43.0
+
