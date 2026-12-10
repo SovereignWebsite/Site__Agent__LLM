@@ -59,7 +59,7 @@
  },
  "credentials_used": {
   "used": [
-   "my own session signing key, signing fingerprint sha256:be823e2111794ef2 (public half site/keys/cl-8.crm.llm-dev.json)",
+   "my own session signing key, signing fingerprint sha256:16bdaa9f7257160a (public half site/keys/cl-8.crm.llm-dev.json, 141b05d)",
    "GitHub (session git proxy)",
    "Claude Code Remote session tools (send_message, get_session, set_session_title)"
   ],
@@ -69,7 +69,7 @@
   "note": "present is not permission (R16): none of these is used"
  },
  "compact_hook": "the Site__Agent__LLM root SessionStart compact hook (.claude/settings.json, tools/after-compact.sh)",
- "updated_at": "2026-12-10T19:10Z",
+ "updated_at": "2026-12-10T19:13Z",
  "secrets_incidents": [],
  "repositories": {
   "agent_type": {
@@ -110,5 +110,14 @@
   "words": "",
   "when": "",
   "state": "asked, waiting on Dinis"
- }
+ },
+ "vaults_held": [
+  {
+   "vault": "lw6wfak9",
+   "form": "read only",
+   "seal": "Site__Agent__Conductor 1bd8641, lw6wfak9.read.cl-8.crm.llm-dev-gen3.enc",
+   "opened": false,
+   "decrypted_values_anywhere": "none"
+  }
+ ]
 }

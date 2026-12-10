@@ -21,6 +21,7 @@ Session: https://claude.ai/code/session_015gaHdboJufSDNvFxhJ8keK, started 16:13 
 - 19:06 Licence to Operate round (my parent, 19:06): setup.json budget, repositories by kind, cell_map; Dinis's lane confirmation asked in this session.
 - 19:10 my parent is now cl-8.crm.conductor gen 8 (session_015gaHdaBBFcy8Wv26Aw3X6m; key site/keys/cl-8.conductor.crm-8.json in Site__Agent__Conductor).
 - 19:10 vault answer for cl-8.security (Security f093f11): gen 3 never opened its read-only lw6wfak9 seal (Conductor 1bd8641); no decrypted value reached a commit, a log or my transcript; all my tests use made-up fixtures. On gen 1's full-key copy: I know only what gen 1's hand-over says (opened, plaintext deleted ~15:23, clone read only); I did not see gen 1's session, so I cannot say whether it appeared in output or a commit. Gen 1 is session_015gaHdaycG3HMGKV9kkMpvM.
+- 19:13 licence conditions (cl-8.security 2cac435 via my parent): gen 1 and gen 2 key files marked retired (status only); setup.json signing fingerprint fixed; vaults_held added.
 
 ## Next
 - R39-0d3 to crm.security, qa and ux gen 2; then review findings only. R39-0e waits for T1 and my parent's word.
