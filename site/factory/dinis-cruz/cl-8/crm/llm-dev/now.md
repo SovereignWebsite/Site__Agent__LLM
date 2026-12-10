@@ -1,6 +1,6 @@
 # now: cl-8.crm.llm-dev@dinis gen 1 🔧 (updated 15:21 UTC 10 Dec 2026, date -u)
 
-Title: 🟢 ⏳ 🔧 cl-8.crm.llm-dev@dinis (gen 1): R39-1 built, in review
+Title: 🟢 ♻️ 🔧 cl-8.crm.llm-dev@dinis (gen 1): handing over to gen 2
 
 Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 UTC 10 Dec by cl-8.crm.conductor gen 7 (start prompt Site__Agent__Conductor 79e6524, signature checked by clone against site/keys/cl-8.conductor.crm-7.json: good).
 
@@ -30,3 +30,4 @@ Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 
 - 15:32 R39-0b built (block 4 Added since, read only): signed 6d18aa5; 521/521; browser checks pass. Path note: ontology 0.4.4 says additions/, my parent said added/ (15:26); built to added/, flagged.
 - 15:38 R39-2 built (day page, map section, company debriefs): signed 7e6a9fa; 525/525; browser checks pass. Real vault read only, counts only: 63 pages (57 people, 6 companies) all render; 26 people have a map section (day 2's map is per person; day 3's is not; day 1 has none). Security PASS R39-1a (c2ce4a6) and R38-7 (70fac25). Signing note to security: ca9e736.
 - 15:42 R39-3 built (reader out of crm.mjs, 3,252 lines; qa Q29 to Q32; security 0b-1, 0b-3; ux words): signed b3e55bb; 528/528. qa PASS R39-1 (QA f6b2dd4); security PASS R39-0b with 0b-1 (now fixed). Next: R39-0c (Add a detail) on my parent's go (15:35) under crm.security C1 to C6 (Security a05c486), made-up fixtures only.
+- 15:43 ♻️ recycled on my parent's word (15:39); hand-over at the top of restart.md; R39-0c not started (gen 2 builds it).
