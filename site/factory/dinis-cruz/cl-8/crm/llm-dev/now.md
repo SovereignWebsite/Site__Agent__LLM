@@ -27,3 +27,4 @@ Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 
 - 15:21 R39-1 built (debriefs read only): patch in patches/, signed 4349a28; 516/516, browser checks pass; real vault read only: 57 debriefs, all render. Sent to crm.security, qa and ux.
 - 15:25 R39-1a built (ux words; Open questions for you; Other files; status line): signed 1195de6; 517/517; browser checks pass. Withdrawn full vault key: plaintext deleted. Basis added to role.md for the licence round.
 - 15:29 R38-7 built (qa Q27 run walk, Q28 one id one item): signed 17dc5b9; 519/519; tests fail without the fix. Security PASS on R39-1 (Security de538d3); qa PASS R38-6c, 6d (QA 9db8afb). Addition path from my parent: days/<date>/people/<slug>/added/<UTC>.json; next R39-0b.
+- 15:32 R39-0b built (block 4 Added since, read only): signed 6d18aa5; 521/521; browser checks pass. Path note: ontology 0.4.4 says additions/, my parent said added/ (15:26); built to added/, flagged.
