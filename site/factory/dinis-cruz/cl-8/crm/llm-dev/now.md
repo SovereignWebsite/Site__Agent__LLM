@@ -25,3 +25,4 @@ Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 
 - 15:13 R38 rebuilt on Site__Tool__CRM a88ddfc: G0, G1, then the 42 patches in README order (U by hand), 511/511 node tests; landing order sent to cl-8.crm.keeper.
 - 15:14 R39-0 plan (debrief page first: 0a, 0b read only; 0c, 0d write paths to crm.security's A1 to A6, B1 to B6) in plan.md; sent to crm.security, ux and my parent.
 - 15:21 R39-1 built (debriefs read only): patch in patches/, signed 4349a28; 516/516, browser checks pass; real vault read only: 57 debriefs, all render. Sent to crm.security, qa and ux.
+- 15:25 R39-1a built (ux words; Open questions for you; Other files; status line): signed 1195de6; 517/517; browser checks pass. Withdrawn full vault key: plaintext deleted. Basis added to role.md for the licence round.
