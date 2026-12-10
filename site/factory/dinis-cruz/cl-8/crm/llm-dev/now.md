@@ -1,11 +1,11 @@
-# now: cl-8.crm.llm-dev@dinis gen 2 🔧 (updated 16:06 UTC 10 Dec 2026, date -u)
+# now: cl-8.crm.llm-dev@dinis gen 2 🔧 (updated 16:09 UTC 10 Dec 2026, date -u)
 
 Title: 🟢 ⏳ 🔧 cl-8.crm.llm-dev@dinis (gen 2): R39-0c, 0d in review
 
 Session: https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3, started 15:39 UTC 10 Dec by cl-8.crm.conductor gen 7 (start prompt Site__Agent__Conductor bf3106e, signature checked against site/keys/cl-8.conductor.crm-7.json there: good).
 
 ## Cost
-- Gen 2: unknown (get_session reads 0 tokens; I count turns and hand over early); pushes on 10 Dec: 7 (this one included); paid tools: none.
+- Gen 2: unknown (get_session reads 0 tokens; I count turns and hand over early); pushes on 10 Dec: 8 (this one included); paid tools: none.
 
 ## Done
 - 15:40 key made (setup-signing.sh); public JSON sent to gen 1, who swapped it in at site/keys/cl-8.crm.llm-dev.json (e46c404, signed by gen 1's key; checked by clone: file identical to mine, signature good). Fingerprint sha256:e331152ab3b98f74, signing sha256:3925b926e90d122b.
@@ -21,8 +21,11 @@ Session: https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3, started 15:39 
 
 - 16:06 R39-0d built ("Ask the researcher", B1 to B6, D1 to D5): signed 9fec4a8; 542/542; ask walked at 390 and 1440; check.sh only the pre-existing /workshop/ failures.
 
+- 16:07 my parent: hold, review findings only, no R39-0e until T1; tell it near ~330k by turns.
+- 16:09 R39-0d1 built (ux gen 2's A1 to A7 for Add a detail): signed 44c5a78; 542/542; browser checks pass.
+
 ## Next
-- Reviews of R39-0d (crm.security, qa, ux gen 2); R39-0e (researcher list, verified findings) after T1, plan first. Reviews of R39-3a, R39-3b, R39-3c and R39-0c (crm.security, qa; ux's session is inactive, words sent to my parent). Then:
+- Holding. Reviews of R39-0d (crm.security, qa, ux gen 2); R39-0e (researcher list, verified findings) after T1, plan first. Reviews of R39-3a, R39-3b, R39-3c and R39-0c (crm.security, qa; ux's session is inactive, words sent to my parent). Then:
 - R39-0c "Add a detail" under crm.security C1 to C6 (Security a05c486), made-up fixtures only; with it crm.security notes R39-2-1 (mapSection heading first) and R39-3-1 (VAULT_READERS keys already set).
 - R39-0d "Ask the researcher": plan only, to crm.security.
 

@@ -1,0 +1,220 @@
+From 44c5a78f6edac8b09150fe78abee22b68bd56fbf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 16:09:09 +0000
+Subject: [PATCH] crm: R39-0d1 ux gen 2's words A1 to A7 for "Add a detail" (on
+ R39-0d)
+
+From cl-8.crm.ux gen 2 (16:02 UTC), on R39-0c:
+- A1: label "What to add to this debrief"; a live count "<n> of 16,000 characters"; over it "Too long by <n>
+  characters. Shorten it to add." and the button off. The 16 KB byte cap (crm.security A3) still holds.
+- A2: hint ends "It cannot be changed or removed afterwards."
+- A3: an empty box: button off, "Write something to add."
+- A4: confirm "This is added as you wrote it:" + the text whole + "It is a new file, signed by this
+  browser's key <fp>; nothing in the debrief changes, and it cannot be changed or removed afterwards."
+  Buttons "Add it" / "Go back and edit" (the confirm panel takes per-change button words; others keep
+  "Write it" / "Cancel").
+- A5: after saving to a vault: "Added at HH:MM UTC on <date>, signed by this browser's key <fp>."
+- A6: a failed save or signing: "Could not add this detail: <reason>. Nothing was written; what you
+  wrote is still in the box." (the text is kept in memory as typed).
+- A7: leaving the tab with text in the box asks first (beforeunload; no browser storage). Moving within
+  the app keeps the text in memory, so nothing is lost there.
+- Reading: "You added this, <time>"; an unknown key "Says it was signed by <fp>; not checked: this
+  browser does not know that key."
+
+node --test 542/542; browser-debriefs.cjs (count, button off, confirm buttons) and browser-events.cjs all
+passed.
+
+Agent: cl-8.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/app.js                | 13 +++++++++----
+ crm/site/debrief-add.mjs       | 29 ++++++++++++++++++++---------
+ crm/tests/browser-debriefs.cjs |  6 +++++-
+ crm/tests/debrief-add.test.mjs | 15 +++++++++++++--
+ 4 files changed, 47 insertions(+), 16 deletions(-)
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 36527ff..533731a 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -845,14 +845,14 @@ function pendingPanel() {
+   ${blocked ? `<p class="warn">Cannot write: ${esc(blocked)}.</p>` : ''}
+   ${MODE === 'vault' && !blocked && TOKEN ? `<p class="small muted" id="w-using">${esc(TK.usingLine(TOKEN_WHERE))} <button type="button" id="w-forget" class="quiet">Forget it</button></p>` : ''}
+   ${MODE === 'vault' && !blocked && !TOKEN ? `<p class="warn" id="w-readonly">${esc(CV_.READ_ONLY_LINE)} If you have an access token, enter it to write.</p><label>SG/Send access token, for this write <input id="w-token" type="password" spellcheck="false"></label>` : ''}
+-  <p><button type="button" id="w-go"${blocked ? ' disabled' : ''}>Write it</button> <button type="button" id="w-cancel" class="quiet">Cancel</button></p>
++  <p><button type="button" id="w-go"${blocked ? ' disabled' : ''}>${esc(PENDING.words?.go || 'Write it')}</button> <button type="button" id="w-cancel" class="quiet">${esc(PENDING.words?.back || 'Cancel')}</button></p>
+   <p id="w-status" class="muted" role="status"></p></section>`;
+   return `<section class="pending" id="pending"><h2 tabindex="-1">${esc(PENDING.title)}</h2>
+   <p>${PENDING.files.length === 1 ? 'This file' : `These ${PENDING.files.length} files`} will be written to ${where}:</p>${files}
+   ${blocked ? `<p class="warn">Cannot write: ${esc(blocked)}.</p>` : ''}
+   ${MODE === 'vault' && !blocked && TOKEN ? `<p class="small muted" id="w-using">${esc(TK.usingLine(TOKEN_WHERE))} <button type="button" id="w-forget" class="quiet">Forget it</button></p>` : ''}
+   ${MODE === 'vault' && !blocked && !TOKEN ? `<p class="warn" id="w-readonly">${esc(CV_.READ_ONLY_LINE)} If you have an access token, enter it to write.</p><label>SG/Send access token, for this write <input id="w-token" type="password" spellcheck="false"></label>` : ''}
+-  <p><button type="button" id="w-go"${blocked ? ' disabled' : ''}>Write it</button> <button type="button" id="w-cancel" class="quiet">Cancel</button></p>
++  <p><button type="button" id="w-go"${blocked ? ' disabled' : ''}>${esc(PENDING.words?.go || 'Write it')}</button> <button type="button" id="w-cancel" class="quiet">${esc(PENDING.words?.back || 'Cancel')}</button></p>
+   <p id="w-status" class="muted" role="status"></p></section>`;
+ }
+ 
+@@ -866,8 +866,8 @@ const askLink = (thread, org, person) => ask('Link this thread?', () => [linkFil
+ const askUnlink = (thread) => ask('Remove this link?', () => [{ path: `crm/links/${thread}.json`, text: null }]);
+ 
+ async function doPending() {
+-  const st = (t, bad) => { $('#w-status').textContent = t; $('#w-status').className = bad ? 'warn' : 'muted'; };
+   const p = PENDING;
++  const st = (t, bad) => { $('#w-status').textContent = bad && p?.words?.fail ? p.words.fail(t) : t; $('#w-status').className = bad ? 'warn' : 'muted'; };
+   if (p.files.some((f) => f.create && FILES[f.path] != null)) return st(ADD_EXISTS, true); // R39-0c: create only (A2)
+   if (MODE === 'vault') {
+     const { token, source } = TK.pickToken({ held: TOKEN, saved: TOKEN ? '' : await ME.savedToken().catch(() => ''), typed: $('#w-token')?.value });
+@@ -899,6 +899,7 @@ async function doPending() {
+     st('Saved. Checking what the vault holds now…');
+     const wrong = WR.mismatches(written, await readBack(CRMV, written).catch(() => ({})));
+     WRITE_RESULT = { ...WR.writeResult({ ok: true, at: new Date(), wrong }), page: p.from || pagePath() };
++    if (!wrong.length && p.words?.done) WRITE_RESULT.text = p.words.done; // ux A5
+     // It went through: a typed token is kept, sealed to this browser's key (never in a file or a vault), and used from now on.
+     const id = source === 'typed' ? await existingIdentity().catch(() => null) : null;
+     const plan = TK.keepPlan({ source, ok: true, canSeal: !!id });
+@@ -1458,6 +1459,7 @@ async function copyPicture(imgEl) {
+ // R39-0c: "Add a detail" signs the record (passkey step, C5), then the usual confirm step shows the text whole (A3) and
+ // the usual write path writes one new file, created only (A2). Each signed addition shown is checked here (C4, A6).
+ const ADD_EXISTS = 'Not written: a file is already at that place. Nothing was written.';
++window.addEventListener('beforeunload', (ev) => { if (String($('#add-text')?.value || '').trim()) { ev.preventDefault(); ev.returnValue = 'Leave without adding? What you wrote is not kept.'; } });
+ function wireAdd() {
+   $('#add-detail')?.addEventListener('submit', async (ev) => {
+     ev.preventDefault(); const f = ev.target, err = $('#add-error'), text = $('#add-text').value;
+@@ -1469,8 +1471,11 @@ function wireAdd() {
+       err.className = 'muted'; err.textContent = 'Signing with this browser\'s key…';
+       const signed = await ME.signRecord(record);
+       ask('Add this detail to the debrief?', () => ({ files: [{ path, text: ADD.additionText(signed), create: true }] }), ADD.confirmHtml(signed));
+-    } catch (e) { err.className = 'warn'; err.textContent = 'Not added: ' + e.message; }
++      if (PENDING) PENDING.words = ADD.addWords(signed); // ux A4 to A6
++    } catch (e) { err.className = 'warn'; err.textContent = `Could not add this detail: ${String(e.message).replace(/\.$/, '')}. Nothing was written; what you wrote is still in the box.`; }
+   });
++  // ux A1, A3: a live count, the button off when empty or too long; A7: leaving the tab with text in the box asks first.
++  $('#add-text')?.addEventListener('input', (ev) => { const t = ev.target.value; ADD_KEEP = { ref: `days/${ev.target.form.dataset.date}/people/${ev.target.form.dataset.slug}`, text: t }; $('#add-count').textContent = ADD.countLine(t); $('#add-detail button[type=submit]').disabled = !ADD.canAdd(t); });
+   // R39-0d: "Ask the researcher", the same way (B1, D4): sign, the usual confirm with the question whole, one new file.
+   $('#ask-research')?.addEventListener('submit', async (ev) => {
+     ev.preventDefault(); const f = ev.target, err = $('#ask-error'), what = $('#ask-what').value;
+diff --git a/crm/site/debrief-add.mjs b/crm/site/debrief-add.mjs
+index cb82c65..82f38c5 100644
+--- a/crm/site/debrief-add.mjs
++++ b/crm/site/debrief-add.mjs
+@@ -20,6 +20,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/, SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/, FP = /^sh
+ export const STEM = /^\d{8}t\d{6}z-[0-9a-f]{8}$/; // e.g. 20261211t091200z-1a2b3c4d
+ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+ const bytes = (t) => new TextEncoder().encode(String(t)).length;
++// ux gen 2 A1 (16:02 UTC): the box counts characters, 16,000 at most; the 16 KB byte cap (A3) still holds underneath.
++export const ADD_CHARS = 16000;
++const over = (n) => `Too long by ${n.toLocaleString('en-GB')} ${n === 1 ? 'character' : 'characters'}. Shorten it to add.`;
++export const chars = (t) => [...String(t || '')].length;
++export function countLine(t) { const n = chars(t); return n > ADD_CHARS ? over(n - ADD_CHARS) : !String(t || '').trim() ? 'Write something to add.' : `${n.toLocaleString('en-GB')} of 16,000 characters`; }
++export const canAdd = (t) => !!String(t || '').trim() && chars(t) <= ADD_CHARS;
+ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+ 
+ // The file stem: the UTC time (to the second) and 8 hex characters from the browser's random source.
+@@ -71,6 +77,7 @@ export function additionFile(v, { date, slug, text, by, at, stem, signer }) {
+   if (!FP.test(String(signer || ''))) throw new Error('Log in first, on the You page: a detail is signed by this browser\'s key.');
+   const t = typeof text === 'string' ? text.replace(/\r\n?/g, '\n') : '';
+   if (!t.trim()) throw new Error('Write the detail first.');
++  if (chars(t) > ADD_CHARS) throw new Error(over(chars(t) - ADD_CHARS));
+   if (bytes(t) > ADDITION_MAX) throw new Error('This detail is over 16 KB. Make it shorter.');
+   const ref = `days/${date}/people/${slug}`, path = `${ref}/added/${stem}.json`;
+   if ((v.day_files || {})[path] !== undefined) throw new Error('A detail with this name is already here. Nothing was changed.');
+@@ -82,20 +89,24 @@ export const additionText = (signed) => JSON.stringify(signed, null, 2) + '\n';
+ // What the confirm step shows above the file: the text whole, hidden characters said, who signs and when (A3).
+ export function confirmHtml(record) {
+   const h = hiddenChars(record.text);
+-  return `<p>This detail is added to the debrief, as you wrote it:</p><pre class="add-text" tabindex="0">${esc(record.text)}</pre>
++  return `<p>This is added as you wrote it:</p><pre class="add-text" tabindex="0">${esc(record.text)}</pre>
+   ${h.count ? `<p class="warn small">It has ${h.count} ${h.count === 1 ? 'character' : 'characters'} that do not show (line${h.lines.length > 1 ? 's' : ''} ${h.lines.join(', ')}). Check it before you add it.</p>` : ''}
+-  <p class="small muted">Signed by this browser's key ${esc(record.signer)} at ${esc(record.at.slice(11, 16))} UTC on ${esc(record.at.slice(0, 10))}. It is a new file; nothing in the debrief changes.</p>`;
++  <p class="small muted">It is a new file, signed by this browser's key ${esc(record.signer)}; nothing in the debrief changes, and it cannot be changed or removed afterwards.</p>`;
+ }
++// ux A4 to A6: the confirm step's buttons, the line after saving, and a failed save in its words.
++export const addWords = (record) => ({ go: 'Add it', back: 'Go back and edit',
++  done: `Added at ${record.at.slice(11, 16)} UTC on ${record.at.slice(0, 10)}, signed by this browser's key ${record.signer}.`,
++  fail: (t) => String(t).replace(/^Not saved: (.*)\. Nothing was written\.$/, 'Could not add this detail: $1. Nothing was written; what you wrote is still in the box.') });
+ // The "Add a detail" block (only where the vault can be changed: app.js decides). keep: text kept in memory after a
+ // cancel or a failed save, put back in the box.
+ export function addForm(d, keep = '') {
+   return `<section aria-labelledby="add-h" class="add-detail"><h2 id="add-h">Add a detail</h2>
+-  <form id="add-detail" data-date="${esc(d.date)}" data-slug="${esc(d.slug)}"><label for="add-text">What to add to this debrief (16 KB at most)</label>
+-  <textarea id="add-text" rows="4" maxlength="16384" spellcheck="true">${esc(keep)}</textarea>
+-  <p class="small muted">It is signed by this browser's key and kept as its own file next to the debrief.</p>
+-  <p><button type="submit">Add this detail</button></p><p id="add-error" class="warn" role="alert"></p></form></section>`;
++  <form id="add-detail" data-date="${esc(d.date)}" data-slug="${esc(d.slug)}"><label for="add-text">What to add to this debrief</label>
++  <textarea id="add-text" rows="4" spellcheck="true" aria-describedby="add-count add-hint">${esc(keep)}</textarea>
++  <p id="add-count" class="small muted" aria-live="polite">${esc(countLine(keep))}</p>
++  <p id="add-hint" class="small muted">It is signed by this browser's key and kept as its own file next to the debrief. It cannot be changed or removed afterwards.</p>
++  <p><button type="submit"${canAdd(keep) ? '' : ' disabled'}>Add this detail</button></p><p id="add-error" class="warn" role="alert"></p></form></section>`;
+ }
+-
+ // One addition's signature, in words. rec: the record as read; mine: { fp, sign } of this browser or null;
+ // keyFor(fp): a trusted { sign, label } or null; verify(rec, signPem): keys.js verifyStatement.
+ // state: 'mine' | 'checked' | 'unchecked' | 'bad' | 'unsigned'.
+@@ -111,9 +122,9 @@ export async function additionState(rec, { stem, ref, mine = null, keyFor = asyn
+ export function stateWords(s, by = '', kind = 'addition') {
+   if (kind === 'ask') { const w = stateWords(s, by); return { ...w, head: s.state === 'mine' ? 'You asked' : '' }; }
+   switch (s.state) {
+-    case 'mine': return { head: 'You added', line: 'Signed by this browser\'s key; the signature checks.' };
++    case 'mine': return { head: 'You added this', line: 'Signed by this browser\'s key; the signature checks.' };
+     case 'checked': return { head: `Added by ${by}`, line: `Signed by ${s.label || 'a key you trust'} (${s.fp}); the signature checks.` };
+-    case 'unchecked': return { head: `Added by ${by}`, line: `Signed by ${s.fp}; not checked: this browser does not know that key.` };
++    case 'unchecked': return { head: `Added by ${by}`, line: `Says it was signed by ${s.fp}; not checked: this browser does not know that key.` };
+     case 'bad': return { head: `Added by ${by}`, line: 'The signature does not check: who added this is not known, and it may have been changed.' };
+     default: return { head: `Added by ${by}`, line: 'Not signed: who added this is not checked.' };
+   }
+diff --git a/crm/tests/browser-debriefs.cjs b/crm/tests/browser-debriefs.cjs
+index 48bbefe..30d73fa 100644
+--- a/crm/tests/browser-debriefs.cjs
++++ b/crm/tests/browser-debriefs.cjs
+@@ -79,9 +79,13 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
+       check(tag, 'an ask sits in the page, not over it (was class ask, the Ask drawer\'s fixed panel)', (await p.locator('li.research-ask').evaluate((e) => getComputedStyle(e).position)) === 'static');
+       check(tag, 'axe, add form', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
+       const TEXT = 'Met again at the stand.\nLikes <b>tea</b> ZZ-BROWSER-ADD-9917';
+-      await p.fill('#add-text', TEXT); await p.click('#add-detail button[type=submit]');
++      check(tag, 'empty box: button off, its line (ux A3)', (await p.locator('#add-detail button[type=submit]').isDisabled()) && (await p.locator('#add-count').textContent()) === 'Write something to add.');
++      await p.fill('#add-text', TEXT);
++      check(tag, 'live count (ux A1)', (await p.locator('#add-count').textContent()) === `${[...TEXT].length} of 16,000 characters` && !(await p.locator('#add-detail button[type=submit]').isDisabled()));
++      await p.click('#add-detail button[type=submit]');
+       await p.waitForSelector('#pending pre.add-text');
+       check(tag, 'confirm shows the text whole', (await p.locator('#pending pre.add-text').textContent()) === TEXT);
++      check(tag, 'confirm buttons (ux A4)', (await p.locator('#w-go').textContent()) === 'Add it' && (await p.locator('#w-cancel').textContent()) === 'Go back and edit');
+       check(tag, 'axe, confirm', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
+       await p.click('#w-go');
+       await p.waitForFunction(() => [...document.querySelectorAll('[data-addhead]')].some((e) => e.textContent.startsWith('You added')), null, { timeout: 10000 }).catch(() => {});
+diff --git a/crm/tests/debrief-add.test.mjs b/crm/tests/debrief-add.test.mjs
+index cf9bb8f..5ad6920 100644
+--- a/crm/tests/debrief-add.test.mjs
++++ b/crm/tests/debrief-add.test.mjs
+@@ -64,7 +64,7 @@ test('R39-0c: signatures: "You added" only on this browser\'s key with a passing
+   assert.equal(new TextDecoder().decode(canonicalBytes(base)).slice(-1), '\n');
+   const mine = await signWith(me, { ...base, signer: me.fp });
+   assert.equal((await ADD.additionState(mine, ctx())).state, 'mine');
+-  assert.equal(ADD.stateWords({ state: 'mine' }).head, 'You added');
++  assert.equal(ADD.stateWords({ state: 'mine' }).head, 'You added this');
+   // A changed text, a signer field naming my key over another key's signature, a stranger's key carried in the record.
+   assert.equal((await ADD.additionState({ ...mine, text: 'changed' }, ctx())).state, 'bad');
+   const forged = await signWith(stranger, { ...base, signer: me.fp });
+@@ -112,7 +112,18 @@ test('R39-0c: the form and the confirm step: text shown whole and escaped, hidde
+   assert.doesNotMatch(DBV.debriefPage(v, '2026-12-09', 'ana-a'), /Add a detail/, 'no block unless the app gives one');
+   const c = ADD.confirmHtml({ text: 'line one\n<script>x</script>‮evil', signer: 'sha256:0123456789abcdef', at: AT });
+   assert.match(c, /<pre class="add-text" tabindex="0">line one\n&lt;script&gt;x&lt;\/script&gt;‮evil<\/pre>/);
+-  assert.match(c, /1 character that do not show \(line 2\)/); assert.match(c, /sha256:0123456789abcdef at 09:12 UTC on 2026-12-11/);
++  assert.match(c, /1 character that do not show \(line 2\)/); assert.match(c, /^<p>This is added as you wrote it:<\/p>/);
++  assert.match(c, /It is a new file, signed by this browser's key sha256:0123456789abcdef; nothing in the debrief changes, and it cannot be changed or removed afterwards\./);
++  // ux gen 2 A1 to A6 (16:02 UTC).
++  assert.equal(ADD.countLine(''), 'Write something to add.'); assert.equal(ADD.countLine('é'.repeat(1200)), '1,200 of 16,000 characters');
++  assert.equal(ADD.countLine('x'.repeat(16002)), 'Too long by 2 characters. Shorten it to add.');
++  assert.equal(ADD.canAdd('  '), false); assert.equal(ADD.canAdd('x'.repeat(16001)), false); assert.equal(ADD.canAdd('ok'), true);
++  assert.match(form, /<label for="add-text">What to add to this debrief<\/label>/); assert.match(form, /cannot be changed or removed afterwards/);
++  assert.match(ADD.formFor(v, '2026-12-09', 'ana-a', ''), /<button type="submit" disabled>/);
++  const w = ADD.addWords({ at: AT, signer: 'sha256:0123456789abcdef' });
++  assert.deepEqual([w.go, w.back, w.done], ['Add it', 'Go back and edit', 'Added at 09:12 UTC on 2026-12-11, signed by this browser\'s key sha256:0123456789abcdef.']);
++  assert.equal(w.fail('Not saved: the vault service did not answer. Nothing was written.'), 'Could not add this detail: the vault service did not answer. Nothing was written; what you wrote is still in the box.');
++  assert.throws(() => ADD.additionFile(v, { date: '2026-12-09', slug: 'ana-a', text: 'x'.repeat(16001), by: 'O', at: AT, stem: STEM, signer: 'sha256:0123456789abcdef' }), /Too long by 1 character\. Shorten it to add\./);
+ });
+ 
+ test('R39-0c: the text stays out of storage, logs, the network, Ask and the agent (A5)', async () => {
+-- 
+2.43.0
+
