@@ -41,27 +41,35 @@
     "cl-8.crm.keeper gen 4 (session_015gaHdbu7APNtd5gNLgg298)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-8/crm/start-prompts/cl-8.crm.llm-dev.md (79e6524, signed by cl-8.conductor.crm-7@dinis, signature checked by clone)",
-  "state": "🟢 ⏳ R39 plan sent to my parent; waiting on its word",
+  "state": "🟢 ⏳ R39-1 (debriefs read only) built; reviews by crm.security and qa, walk by ux",
   "waiting_on": [
     {
-      "what": "word on the R39 plan (plan.md)",
-      "who": "cl-8.crm.conductor",
-      "since": "2026-12-10T15:12Z"
-    },
-    {
-      "what": "the vault lw6wfak9 key sealed to me (read only)",
-      "who": "cl-8.crm.conductor",
-      "since": "2026-12-10T15:09Z"
+      "what": "R39-1 reviews (crm.security, qa) and ux walk",
+      "who": "cl-8.crm.security, cl-8.crm.qa, cl-8.crm.ux",
+      "since": "2026-12-10T15:21Z"
     },
     {
       "what": "T1 (high), Site__Tool__CRM trust list, ruled before anything lands",
       "who": "cl-8.crm.security",
       "since": "2026-12-10T15:09Z"
+    },
+    {
+      "what": "sources/ in or out (Dinis's own session words)",
+      "who": "cl-8.crm.conductor, asking Dinis",
+      "since": "2026-12-10T15:13Z"
     }
   ],
   "budget_mode": "No contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "♻️ and hand-over in restart.md at 380k when working on my own; if Dinis is actively working with me, compact instead",
-  "updated": "2026-12-10T15:12Z",
+  "updated": "2026-12-10T15:21Z",
   "secrets_incidents": [],
-  "plan": "plan.md"
+  "plan": "plan.md",
+  "vaults": [
+    {
+      "id": "lw6wfak9",
+      "access": "read only (lane)",
+      "sealed": "Site__Agent__Conductor 44b9f6c, cl-8/crm/sealed/",
+      "clone": "local, outside every repository, never pushed"
+    }
+  ]
 }

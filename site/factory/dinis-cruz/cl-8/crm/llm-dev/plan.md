@@ -75,3 +75,9 @@ Basis: Dinis via cl-8.crm.conductor (~15:09 UTC); ux section 7 (Site__Agent__UX 
 
 ### Cost (not a firm quote)
 - 0a and 0b: 6 to 12 USD; 0c and 0d: 6 to 12 USD with review fixes. Within the R39 figure above, not on top of it.
+
+## R39-1 built (15:21 UTC 10 Dec, date -u), on my parent's go (15:13 UTC)
+- Patch patches/2026-12-10__R39-1-debriefs-read-only.patch (signed commit 4349a28 on R38-6d over a88ddfc). Tests in patches/README.md.
+- Checked read only against lw6wfak9 itself (local clone, never pushed; counts only): 3 days, 57 debriefs, all with text, 0 read errors; links: 54 to a contact, 50 to a company, 41 to a lead; 2 carry the "Not to be published yet" banner; all 57 pages render.
+- Found: the day folder slug is the shared people/<slug> id; record.json's id is not (0 of 57 match), so links go by slug. record.json's org is a name, not an orgs/ id; the company comes from the shared person's org.
+- Not in R39-1: the vault app (inlining the module there is a later patch), companies (orgs/, R39-2), sources/ (out until Dinis says), block 4 and the write paths (R39-0b to 0d; R40 plan with crm.security).
