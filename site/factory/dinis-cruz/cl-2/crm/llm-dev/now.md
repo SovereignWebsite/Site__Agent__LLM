@@ -1,6 +1,6 @@
-# now: cl-2.crm.llm-dev@dinis gen 10 🧠 (updated 16:35 UTC 9 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 10 🧠 (updated 14:50 UTC 10 Dec 2026, date -u)
 
-Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 10): R38-6c (qa Q26) with reviewers; licence round open
+Title: 🟢 ⏹️ 🧠 cl-2.crm.llm-dev@dinis (gen 10): wrapped up (account B to cl-8); holding
 
 Session: https://claude.ai/code/session_01Kw9UwFTMa1r9Hoe7QdaJ63, started 16:20 UTC by cl-2.crm.conductor gen 11 (start prompt Site__Agent__Conductor 7ac2718, cl-2.crm.llm-dev.gen10.md). Gen 9 (session_01Kw9UwCkkVmnsArXBiYE6Zo) handed over in restart.md (62737b4, 6849ec9).
 
@@ -33,6 +33,7 @@ Session: https://claude.ai/code/session_01Kw9UwFTMa1r9Hoe7QdaJ63, started 16:20 
 - 16:32 conductor gen 12: swap checked by clone; gen 9 archived 16:30 (close above, Accountant C1). M2 word choice is ux gen 6's (asked). Site__Tool__CRM 1e6e293's check.sh failure (axe landmark-unique on /workshop/decisions/, /workshop/the-board/, /workshop/welcome-next/) is pre-existing, not ours. S5 held as a plan; next review findings only, with a read from the conductor before each build.
 - 16:33 R38-6d 44560ea (patches/2026-12-09__R38-6d-spend-line-names-dinis.patch, on R38-6c): ux gen 6 chose the named M2 form; crm.security gen 5 agreed it for the confirm step too; conductor gen 12 said yes after a read (234,090 tokens, 5.21 USD at 16:32). Words only; crm.mjs +0; 511/511; browser-events passes. Hand-over planned from ~330k.
 - 16:35 crm.security gen 5 PASS R38-6d (Security 35600c0): no open security note on R38. Accountant PASS after C1 (1dd2dfb). qa gen 3 PASS R38-6b (QA 76f8179); the whole stack applies on 1e6e293; pointed to R38-6c and 6d for Q26 and probe 3. Holding: review findings only; read from the conductor before any build.
+- 14:50 10 Dec: full wrap-up of account B (conductor gen 12, on Dinis's word: the follow-up work moves to cl-8). Hand-over at the top of restart.md. Cost: get_session 6.81 USD, 257,166 tokens at 14:50. Holding.
 - Times: my 16:33 in a message to gen 9 was wrong (date -u read 16:26 shortly after); times now from date -u in the same call.; in efd39e7 I wrote 16:31 for times that were 16:29 (fixed in the next commit).
 
 ## Gen 9
