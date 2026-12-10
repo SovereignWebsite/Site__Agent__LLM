@@ -12,7 +12,7 @@ Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 
 - 15:10 area pushed, listed in site/factory/index.json.
 
 ## Open (taken over from cl-2.crm.llm-dev gen 10)
-- R38 not landed: 43 patch files through R38-6d 44560ea, built on Site__Tool__CRM 1e6e293; to bring up to date with dev (a88ddfc or later) and give the keeper the landing order. Reviews: crm.security PASS through R38-6d; qa PASS through R38-6b, R38-6c and 6d not run (probe 3 re-run).
+- R38 not landed: 42 patches through R38-6d 44560ea (plus README); applies on Site__Tool__CRM a88ddfc, 511/511 (see plan.md); landing order with the keeper. Reviews: crm.security PASS through R38-6d; qa PASS through R38-6b, R38-6c and 6d not run (probe 3 re-run).
 - S5 (CRM of CRMs): plan only, no code (cl-2 restart.md, gen 9 item 5).
 - Pre-existing, not ours: Site__Tool__CRM check.sh fails axe landmark-unique on three /workshop/ pages.
 - Still with Dinis (never guess): default due gap; first follow-up or second message (built so either fits); R14 and R17 questions.
@@ -22,3 +22,4 @@ Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 
 - 15:12 R39 plan sent to my parent (plan.md); build only on its word. Then rebuild R38 on a88ddfc.
 - 15:11 plan addendum for ux gen 1's shape (UX 7e1b397): the vault app first (already read only), ux's build order, map.md, sources/ and orgs/ read; sent to ux and my parent.
 - 15:12 Dinis's first thing (via my parent): notes.md and record.json debriefs read only first (R39-1); a write path for his detail is R40, planned apart with security; types with the ontologist.
+- 15:13 R38 rebuilt on Site__Tool__CRM a88ddfc: G0, G1, then the 42 patches in README order (U by hand), 511/511 node tests; landing order sent to cl-8.crm.keeper.
