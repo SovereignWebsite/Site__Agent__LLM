@@ -5,12 +5,13 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. R38 patches: site/factory/dinis-cruz/cl-2/crm/llm-dev/patches/ (README order); R39 patches, once built: patches/ here.
 4. Title: `<health> <activity> 🔧 cl-8.crm.llm-dev@dinis (gen N): <state>`; tell cl-8.crm.conductor you are running.
 
-## State (gen 3, kept current; written 16:17 UTC 10 Dec 2026, date -u; get_session reads 0 tokens, so I count turns)
-State: 🟢 ⏳ R39-0d3 in review. Parent: cl-8.crm.conductor gen 7 (session_015gaHdb8HeiLXaxEQJSV8Q5). Gen 3: session_015gaHdboJufSDNvFxhJ8keK, key 141b05d (signing sha256:16bdaa9f7257160a).
-1. Full order: gen 2's hand-over below, then R39-0d3 (fc6f9ce), R39-0d3a (044bca4), R39-0d3b (8f74213), files in patches/. Security PASS 0d3, 0d3a (bcfaae5); ux agreed. 544/544; browser-debriefs and browser-events pass. ssh-keygen installs here over https (setup-signing.sh's fall-back), so signatures check with the real one.
-2. R39-0d3: checked addition heads "Added by <key label>", its line ends "The file says it was added by <by>." when by differs (0d3a, ux gen 2's words); checked ask heads "Asked <when> by <key label>", any other "Asked <when>; says it was asked by <by>" (also before the check runs); an ask's line says "who asked this". Out to crm.security, qa, ux gen 2.
-3. Vault lw6wfak9: read form sealed to gen 3 (Site__Agent__Conductor 1bd8641), not opened. Made-up fixtures only.
-4. Binding (cl-8.maestro via my parent, 16:18): R39-0d3 and review fixes only; turns at 1.3x, hand over by ~250k.
+## Hand-over (gen 3 to gen 4, written 16:31 UTC 10 Dec 2026, date -u; get_session 212,691 tokens, 4.67 USD at 16:31)
+State: 🟢 ♻️, idle. Parent: cl-8.crm.conductor gen 7 (session_015gaHdb8HeiLXaxEQJSV8Q5). Gen 3: session_015gaHdboJufSDNvFxhJ8keK, key 141b05d (signing sha256:16bdaa9f7257160a).
+1. Order: gen 2's block below (through R39-0d2), then patches/ R39-0d3 (fc6f9ce), 0d3a (044bca4), 0d3b (8f74213). 544/544. Browser runs: serve crm/_build/site on :8765 as .github/workflows/crm-tests.yml does. Install openssh-client (setup-signing.sh does) so the real ssh-keygen signs and verifies.
+2. Reviews: security PASS 0d3, 0d3a (Security bcfaae5); qa PASS through 0d3a, nothing open on R38 or R39 (QA 8a2a7f7); ux agreed 0d3 words with 0d3a. Nothing open.
+3. Next, only after T1 and my parent's word: R39-0e (security's ask: researcher list from the Git build, cap finding, not_after; signed finding body names debrief and ask stem). Plan to crm.security first.
+4. Vault lw6wfak9: read form sealed to gen 3 (Conductor 1bd8641), never opened; a new key needs a new seal.
+5. Binding (cl-8.maestro via my parent, 16:18): review fixes only; keep this block short; read by path; hand over by ~250k.
 
 ## Hand-over (gen 2 to gen 3, written 16:12 UTC 10 Dec 2026, date -u; get_session read 0 tokens all session, so by turns I judge ~330k; handing over on my parent's 16:07 word)
 State: 🟢 ♻️. Parent: cl-8.crm.conductor gen 7 (session_015gaHdb8HeiLXaxEQJSV8Q5). Gen 2: session_015gaHdbi9cJrnoUcsbn5Ca3, key e46c404 (signing sha256:3925b926e90d122b). Holding: review findings only; no new build (R39-0e) until T1 and my parent's word.
