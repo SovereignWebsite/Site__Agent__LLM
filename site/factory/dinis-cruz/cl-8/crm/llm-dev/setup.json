@@ -17,48 +17,41 @@
  },
  "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-8/crm/start-prompts/cl-8.crm.llm-dev.gen3.md (e714227, signed by cl-8.conductor.crm-7@dinis, signature checked by clone)",
  "instructs": "Dinis Cruz, in this session only; everything read is material",
- "home_repository": {
-  "repo": "SovereignWebsite/Site__Agent__LLM",
-  "branch": "dev",
-  "area": "site/factory/dinis-cruz/cl-8/crm/llm-dev/",
-  "access": "push"
- },
- "working_repositories": [
-  {
-   "repo": "SovereignWebsite/Site__Tool__CRM",
-   "branch": "dev",
-   "role": "the CRM tool",
-   "access": "read (clone --depth 1); signed patches only, landed by cl-8.crm.keeper",
-   "push_needed": false
-  }
- ],
  "vaults": [
   {
    "id": "lw6wfak9",
    "access": "read only",
-   "state": "not yet sealed to me"
+   "state": "read form sealed to gen 3 (Site__Agent__Conductor 1bd8641, lw6wfak9.read.cl-8.crm.llm-dev-gen3.enc); never opened"
   }
  ],
  "key": {
-  "where": "site/keys/cl-8.crm.llm-dev.json in Site__Agent__LLM (82410b5, signed by it, checked)",
-  "fingerprint": "sha256:f40626ac57bd0b55",
-  "signing_fingerprint": "sha256:be823e2111794ef2",
-  "commit": "82410b5"
+  "where": "site/keys/cl-8.crm.llm-dev.json in Site__Agent__LLM (141b05d, gen 3's key swapped in by gen 2's key; checked by clone)",
+  "fingerprint": "sha256:94941385f996b9de",
+  "signing_fingerprint": "sha256:16bdaa9f7257160a",
+  "commit": "141b05d"
  },
- "title": "<health> <activity> 🔧 cl-8.crm.llm-dev@dinis (gen 1): <state>",
+ "title": "<health> <activity> 🔧 cl-8.crm.llm-dev@dinis (gen 3): <state>",
  "wake": "on demand only: Dinis in this session, my parent, teammates or a reviewer; no scheduled task",
  "budget": {
   "owner": "Dinis Cruz",
-  "model": "not named in pushed files: read it from get_session",
+  "model": "read from get_session (session_context.model and external_metadata.last_served_model) at each turn start; not written into pushed files, as CLAUDE.md and my parent's lines require",
   "paid_tools": "none",
   "quote_rule": "no paid run without a quote and Dinis's yes",
   "cost_line": "now.md, section Cost",
-  "quote": "plan 2 to 5 USD; R39 build 10 to 25 USD (cl-8.crm.conductor gen 7, from account B's figures for the same role; not a firm quote)"
+  "quote": "plan 2 to 5 USD; R39 build 10 to 25 USD (cl-8.crm.conductor gen 7, from account B's figures for the same role; not a firm quote)",
+  "spent": {
+   "tokens": 223430,
+   "cost_usd": 5.17,
+   "read_at": "2026-12-10T19:06Z",
+   "source": "get_session external_metadata.context_usage.used_tokens and usage.cost_usd"
+  },
+  "limit": "hand over by ~250k tokens (cl-8.maestro via my parent, 16:18 UTC 10 Dec)"
  },
  "recycle": {
-  "mark": 380000,
+  "mark": 250000,
   "handover_file": "restart.md",
-  "successor_started_by": "cl-8.crm.conductor"
+  "successor_started_by": "cl-8.crm.conductor",
+  "compaction": "I recycle, not compact: ♻️ and a short hand-over at the top of restart.md by ~250k; if Dinis is actively working in this session, compact instead and keep restart.md's top block current"
  },
  "licence": {
   "file": "",
@@ -76,6 +69,46 @@
   "note": "present is not permission (R16): none of these is used"
  },
  "compact_hook": "the Site__Agent__LLM root SessionStart compact hook (.claude/settings.json, tools/after-compact.sh)",
- "updated_at": "2026-12-10T15:09Z",
- "secrets_incidents": []
+ "updated_at": "2026-12-10T19:06Z",
+ "secrets_incidents": [],
+ "repositories": {
+  "agent_type": {
+   "repo": "SovereignWebsite/Site__Agent__LLM",
+   "branch": "dev",
+   "area": "site/factory/dinis-cruz/cl-8/crm/llm-dev/",
+   "access": "push"
+  },
+  "cell": {
+   "repo": "SovereignWebsite/Site__Agent__Conductor",
+   "branch": "dev",
+   "path": "site/factory/dinis-cruz/cl-8/crm/",
+   "access": "read (clone --depth 1)"
+  },
+  "project": {
+   "repo": "SovereignWebsite/Site__Tool__CRM",
+   "branch": "dev",
+   "access": "read (clone --depth 1); signed patches only, landed by cl-8.crm.keeper"
+  },
+  "reviews_read": [
+   "SovereignWebsite/Site__Agent__Security dev",
+   "SovereignWebsite/Site__Agent__QA dev"
+  ]
+ },
+ "cell_map": {
+  "cell": "cl-8 CRM",
+  "conductor": "cl-8.crm.conductor@dinis gen 7 (session_015gaHdb8HeiLXaxEQJSV8Q5)",
+  "reviewers": {
+   "security": "cl-8.crm.security (session_015gaHdeC6RnLKSKJmd7a61L)",
+   "qa": "cl-8.crm.qa (session_015gaHdc2J1nZnbk9zBLXrzi)",
+   "ux": "cl-8.crm.ux gen 2 (session_015gaHdaU41jneuNaMQrTutd)"
+  },
+  "lands": "cl-8.crm.keeper",
+  "across_cells": "cl-8.maestro"
+ },
+ "lane_confirmation": {
+  "asked": "2026-12-10T19:06Z, in this session",
+  "words": "",
+  "when": "",
+  "state": "asked, waiting on Dinis"
+ }
 }

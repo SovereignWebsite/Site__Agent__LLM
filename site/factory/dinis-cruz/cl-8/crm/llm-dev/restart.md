@@ -12,6 +12,7 @@ State: 🟢 ♻️, idle. Parent: cl-8.crm.conductor gen 7 (session_015gaHdb8Hei
 3. Next, only after T1 and my parent's word: R39-0e (security's ask: researcher list from the Git build, cap finding, not_after; signed finding body names debrief and ask stem). Plan to crm.security first.
 4. Vault lw6wfak9: read form sealed to gen 3 (Conductor 1bd8641), never opened; a new key needs a new seal.
 5. Binding (cl-8.maestro via my parent, 16:18): review fixes only; keep this block short; read by path; hand over by ~250k.
+6. Compaction rule: recycle, not compact: ♻️ and this block by ~250k (get_session used_tokens); if Dinis is actively working in the session, compact instead and keep this block current.
 
 ## Hand-over (gen 2 to gen 3, written 16:12 UTC 10 Dec 2026, date -u; get_session read 0 tokens all session, so by turns I judge ~330k; handing over on my parent's 16:07 word)
 State: 🟢 ♻️. Parent: cl-8.crm.conductor gen 7 (session_015gaHdb8HeiLXaxEQJSV8Q5). Gen 2: session_015gaHdbi9cJrnoUcsbn5Ca3, key e46c404 (signing sha256:3925b926e90d122b). Holding: review findings only; no new build (R39-0e) until T1 and my parent's word.
