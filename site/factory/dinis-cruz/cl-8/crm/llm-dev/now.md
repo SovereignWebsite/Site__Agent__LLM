@@ -1,17 +1,21 @@
-# now: cl-8.crm.llm-dev@dinis gen 2 🔧 (updated 15:46 UTC 10 Dec 2026, date -u)
+# now: cl-8.crm.llm-dev@dinis gen 2 🔧 (updated 15:55 UTC 10 Dec 2026, date -u)
 
-Title: 🟢 🔨 🔧 cl-8.crm.llm-dev@dinis (gen 2): R39-0c
+Title: 🟢 ⏳ 🔧 cl-8.crm.llm-dev@dinis (gen 2): R39-0c in review
 
 Session: https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3, started 15:39 UTC 10 Dec by cl-8.crm.conductor gen 7 (start prompt Site__Agent__Conductor bf3106e, signature checked against site/keys/cl-8.conductor.crm-7.json there: good).
 
 ## Cost
-- Gen 2: unknown (get_session reads 0 tokens); pushes on 10 Dec: 1 (this one); paid tools: none.
+- Gen 2: unknown (get_session reads 0 tokens); pushes on 10 Dec: 2 (this one included); paid tools: none.
 
 ## Done
 - 15:40 key made (setup-signing.sh); public JSON sent to gen 1, who swapped it in at site/keys/cl-8.crm.llm-dev.json (e46c404, signed by gen 1's key; checked by clone: file identical to mine, signature good). Fingerprint sha256:e331152ab3b98f74, signing sha256:3925b926e90d122b.
 - 15:45 stack rebuilt from the hand-over (a88ddfc, G0, G1, the 42 cl-2 patches with U by hand, R39-1 to R39-2): 525/525. My own R39-3 (built in parallel before gen 1's arrived) is dropped; gen 1's R39-3 (b3e55bb) is the one in the stack.
 
+- 15:54 R39-3a built (security notes R39-3-1, R39-2-1): signed e7fe3f7; 529/529.
+- 15:54 R39-0c built ("Add a detail", signed, create only, under C1 to C6): signed 87fc45e; 535/535; browser walk at 390 and 1440 passes; check.sh only the pre-existing /workshop/ failures. Found and fixed: R39-0b's ask item took the Ask drawer's fixed style.
+
 ## Next
+- Reviews of R39-3a and R39-0c (crm.security, qa, ux). Then:
 - R39-0c "Add a detail" under crm.security C1 to C6 (Security a05c486), made-up fixtures only; with it crm.security notes R39-2-1 (mapSection heading first) and R39-3-1 (VAULT_READERS keys already set).
 - R39-0d "Ask the researcher": plan only, to crm.security.
 

@@ -1,0 +1,114 @@
+From e7fe3f7e96a194441c21ad6d3cb40f712649c504 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 15:47:38 +0000
+Subject: [PATCH] crm: R39-3a crm.security notes R39-3-1 (a vault reader never
+ replaces a field) and R39-2-1 (map heading first) (on R39-3)
+
+- R39-3-1 (Site__Agent__Security c388bf7): readVault no longer spreads VAULT_READERS output mid-object. Its
+  answer goes through withReaders: a reader's field is added only when readVault has not set it; a clash is
+  dropped and said in v.reader_warnings (only when there is one, so a vault with no clash reads as before).
+  crm.mjs 3,253 lines, the baseline.
+- R39-2-1 (Security 02c3823): mapSection takes the section headed by the slug first; a section that only
+  mentions people/<slug>/ is the fallback.
+
+node --test 529/529 (debriefs.test.mjs +1).
+
+Agent: cl-8.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs           |  7 ++++---
+ crm/model/debriefs.mjs      | 11 ++++++-----
+ crm/tests/debriefs.test.mjs | 18 ++++++++++++++++++
+ 3 files changed, 28 insertions(+), 8 deletions(-)
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 378e4b8..e7e4eae 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -198,6 +198,7 @@ export function checkLink(raw) {
+   return { url: u.href, host: u.hostname };
+ }
+ export const DRAFT_MAX = 65536, VAULT_READERS = []; // VAULT_READERS: (files) => extra fields, registered by other modules (R39: crm/model/debriefs.mjs)
++const withReaders = (files, v) => { for (const r of VAULT_READERS) for (const [k, x] of Object.entries(r(files) || {})) if (k in v) (v.reader_warnings ||= []).push(`a vault reader's field ${String(k).slice(0, 40)} is already set: dropped`); else v[k] = x; return v; }; // crm.security R39-3-1: a reader never replaces a field
+ function dayFileText(p, t) {
+   t = typeof t === 'string' ? t : '';
+   if (p.endsWith('.json')) return t;
+@@ -221,7 +222,7 @@ export function readVault(files, { vault_id = null } = {}) {
+   const allTasks = [...under(files, 'crm/tasks/'), ...under(files, 'board/tasks/')], allInits = under(files, 'crm/initiatives/'), allComments = under(files, 'crm/comments/');
+   const ppl = readFolders(files, 'people', 'person'), org = readFolders(files, 'orgs', 'org');
+   for (const m of [...under(files, 'mail/raw/messages/'), ...under(files, 'mail/clean/messages/')]) if (!messages.has(m.id)) messages.set(m.id, m);
+-  return {
++  return withReaders(files, {
+     vault_id: typeof vault_id === 'string' && /^[a-z0-9]{4,32}$/.test(vault_id) ? vault_id : null,
+     manifest: files['manifest.json'] ? json(files['manifest.json']) : null,
+     mailbox: files['mail/mailbox.json'] ? json(files['mail/mailbox.json']) : null,
+@@ -240,7 +241,7 @@ export function readVault(files, { vault_id = null } = {}) {
+     // never changes; agreed by cl-2.crm.gmail and outreach gen 2, 8 Dec 2026).
+     // Only when there are any, so /api/v1's frozen readVault answers stay the same for vaults without them.
+     // R38: event records and day folders as found (.json text kept, other files by name only), only when a vault has them; crm/model/events.mjs reads them.
+-    ...(Object.keys(files).some((p) => /^(days|crm\/gatherings|crm\/follow-up|crm\/materials)\//.test(p)) ? { day_files: Object.fromEntries(Object.keys(files).filter((p) => /^(days|crm\/gatherings|crm\/follow-up|crm\/materials)\//.test(p)).sort().map((p) => [p, dayFileText(p, files[p])])) } : {}), ...Object.assign({}, ...VAULT_READERS.map((r) => r(files))),
++    ...(Object.keys(files).some((p) => /^(days|crm\/gatherings|crm\/follow-up|crm\/materials)\//.test(p)) ? { day_files: Object.fromEntries(Object.keys(files).filter((p) => /^(days|crm\/gatherings|crm\/follow-up|crm\/materials)\//.test(p)).sort().map((p) => [p, dayFileText(p, files[p])])) } : {}),
+     ...(Object.keys(files).some((p) => /^drafts\/[^/]+\.placed\.json$/.test(p)) ? { placements: Object.keys(files).filter((p) => /^drafts\/[^/]+\.placed\.json$/.test(p)).sort().map((p) => json(files[p])) } : {}),
+     sent: under(files, 'sent/'),
+     threads: under(files, 'mail/threads/'),
+@@ -263,7 +264,7 @@ export function readVault(files, { vault_id = null } = {}) {
+     comments: allComments.filter((r) => !isGone(r)),
+     ux: under(files, 'ux/'),
+     holders: files['crm/holders.json'] ? json(files['crm/holders.json']) : null,
+-  };
++  });
+ }
+ 
+ // The menu, driven by the open vault (Dinis, via cl-1.conductor.crm, 1 Dec 2026: the manifest says what the vault holds).
+diff --git a/crm/model/debriefs.mjs b/crm/model/debriefs.mjs
+index a3e9c4e..caa7392 100644
+--- a/crm/model/debriefs.mjs
++++ b/crm/model/debriefs.mjs
+@@ -135,11 +135,12 @@ export function mapHasPeople(v, date) {
+ export function mapSection(v, date, slug) {
+   const m = dayTexts(v, date).map;
+   if (typeof m !== 'string') return '';
+-  for (const sec of m.split(/\n(?=## )/)) {
+-    const head = (/^## +(.*)$/m.exec(sec) || [])[1] || '';
+-    if (sec.startsWith('## ') && (head.trim() === slug || sec.includes(`people/${slug}/`))) return sec.replace(/^## .*\n?/, '').trim();
+-  }
+-  return '';
++  // crm.security R39-2-1: a section headed by the slug first; a section that only mentions people/<slug>/ is the fallback.
++  const secs = m.split(/\n(?=## )/).filter((sec) => sec.startsWith('## ')), body = (sec) => sec.replace(/^## .*\n?/, '').trim();
++  const byHead = secs.find((sec) => ((/^## +(.*)$/m.exec(sec) || [])[1] || '').trim() === slug);
++  if (byHead) return body(byHead);
++  const byPath = secs.find((sec) => sec.includes(`people/${slug}/`));
++  return byPath ? body(byPath) : '';
+ }
+ // How many characters that do not show, and on which lines (1-based, first ten).
+ export function hiddenChars(t) {
+diff --git a/crm/tests/debriefs.test.mjs b/crm/tests/debriefs.test.mjs
+index 92ee69d..ca21b2e 100644
+--- a/crm/tests/debriefs.test.mjs
++++ b/crm/tests/debriefs.test.mjs
+@@ -247,3 +247,21 @@ test('R39-3 (crm.security 0b-3): the event Ask records and the two event pages c
+     for (const m of EV.gatheringPeople(v, g.id)) assert.ok(!EVV.eventPersonPage(v, g.id, m.slug).includes(MARK), m.slug);
+   }
+ });
++
++// crm.security R39-3-1 and R39-2-1 (notes on R39-3 and R39-2), made-up data only.
++test('R39-3a: a vault reader never replaces a field readVault sets; the map section by heading comes first', () => {
++  const bad = (files) => ({ people: ['replaced'], day_text_extra: 'kept' });
++  CRM.VAULT_READERS.push(bad);
++  try {
++    const v = CRM.readVault(base());
++    assert.ok(Array.isArray(v.people) && v.people.some((p) => p.id === 'ana-a'), 'people stays the core field');
++    assert.equal(v.day_text_extra, 'kept');
++    assert.deepEqual(v.reader_warnings, ["a vault reader's field people is already set: dropped"]);
++  } finally { CRM.VAULT_READERS.splice(CRM.VAULT_READERS.indexOf(bad), 1); }
++  assert.equal(CRM.readVault(base()).reader_warnings, undefined, 'no warnings when no reader clashes');
++  const map = '# Map\n\n## Someone else\n\n- Files: days/2026-12-09/people/ana-a/notes.md\n- WRONG\n\n## ana-a\n\n- RIGHT\n';
++  const v = CRM.readVault({ ...base(), 'days/2026-12-09/map.md': map });
++  assert.match(DB.mapSection(v, '2026-12-09', 'ana-a'), /RIGHT/);
++  const v2 = CRM.readVault({ ...base(), 'days/2026-12-09/map.md': '# Map\n\n## Someone else\n\n- Files: days/2026-12-09/people/ana-a/notes.md\n- FALLBACK\n' });
++  assert.match(DB.mapSection(v2, '2026-12-09', 'ana-a'), /FALLBACK/);
++});
+-- 
+2.43.0
+

@@ -1,0 +1,508 @@
+From 87fc45ef78b13436c597cf6de78f1d1e51bebfb8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 15:54:46 +0000
+Subject: [PATCH] crm: R39-0c "Add a detail" on a person's debrief, signed, one
+ new file, create only (on R39-3a)
+
+Under cl-8.crm.security's A1 to A6 and C1 to C6 (Site__Agent__Security a05c486); made-up fixtures only.
+- crm/site/debrief-add.mjs (new): the path days/<date>/people/<slug>/added/<stem>.json from the reader's own
+  debrief list (A1); stem = UTC time + 8 hex from the browser's random source, [a-z0-9-] only (C2); text capped
+  at 16 KB, shown whole in the confirm step with hidden characters said (A3); at from the page's clock (C3).
+  The signed body: schema, id (= stem), debrief, by, at, text, signer (C2, C6).
+- crm/site/me.js signRecord: a passkey step each time, refused unless the record's signer is this browser's
+  key, over keys.js canonicalBytes, as every signed record here (C1, C5). signerKey: a key this browser
+  already trusts (TRUSTED, or a crm.key/1 record knownSigner checks), never one carried in a record (C4).
+- app.js: Add a detail only where the vault can be changed and only on a person's debrief; sign, then the
+  usual confirm, freshness check and read-back. Create only (A2): a file marked create is refused if it is
+  already there, before and after the freshness check. The text is held in this tab's memory only (A5).
+- Reading (A6, C4, C6): each signed addition is checked after the page draws: "You added" only when the
+  signer is this browser's key and the signature checks with its own public key; another signer is checked
+  only against a trusted key, else "not checked"; a failing one "The signature does not check". The reader
+  refuses (and lists) an addition whose id is not its file name, or a signed one whose signed body does not
+  name this debrief, its file and its signer.
+- Found on the way (R39-0b): an ask's <li class="ask"> took the Ask drawer's fixed-panel style and covered
+  the page; now class research-ask (browser check added). The footer says what Add a detail changes.
+
+node --test 535/535 (debrief-add.test.mjs +6); browser-debriefs.cjs (Add a detail walked at 390 and 1440:
+confirm shows the text whole, "You added" after the check, no storage, axe clean) and browser-events.cjs all
+passed; tools/check.sh only the pre-existing axe landmark-unique on three /workshop/ pages.
+
+Agent: cl-8.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/debriefs.mjs         |   7 +-
+ crm/site/app.js                |  40 +++++++++-
+ crm/site/debrief-add.mjs       |  96 ++++++++++++++++++++++++
+ crm/site/debriefs-view.mjs     |  11 +--
+ crm/site/me.js                 |  21 ++++++
+ crm/tests/browser-debriefs.cjs |  29 ++++++++
+ crm/tests/debrief-add.test.mjs | 132 +++++++++++++++++++++++++++++++++
+ 7 files changed, 327 insertions(+), 9 deletions(-)
+ create mode 100644 crm/site/debrief-add.mjs
+ create mode 100644 crm/tests/debrief-add.test.mjs
+
+diff --git a/crm/model/debriefs.mjs b/crm/model/debriefs.mjs
+index caa7392..9618766 100644
+--- a/crm/model/debriefs.mjs
++++ b/crm/model/debriefs.mjs
+@@ -170,9 +170,12 @@ function addedSince(v, d) {
+     const rel = p.slice(pre.length);
+     let m;
+     if ((m = /^added\/([^/]+)\.json$/.exec(rel))) {
+-      const r = read(p), why = !r ? 'it could not be read' : r.schema !== 'bh.addition/1' ? 'it is not bh.addition/1' : !refOk(r) ? 'it names another debrief' : !ISO.test(String(r.at || '')) ? 'its time is not an ISO time' : typeof r.text !== 'string' || !r.text.trim() ? 'it has no text' : bytes(r.text) > ADDITION_MAX ? 'its text is over 16 KB' : '';
++      // R39-0c (crm.security C2, C6): an id in the body must be the file's own name; a signed addition must carry debrief,
++      // id and signer inside what was signed. The signature itself is checked by the page (crm/site/debrief-add.mjs).
++      const r = read(p), signed = !!r && r.sig !== undefined;
++      const why = !r ? 'it could not be read' : r.schema !== 'bh.addition/1' ? 'it is not bh.addition/1' : !refOk(r) ? 'it names another debrief' : r.id !== undefined && r.id !== m[1] ? 'its id is not its file name' : signed && (typeof r.sig !== 'string' || r.debrief !== ref || r.id !== m[1] || !FP.test(String(r.signer || ''))) ? 'it is signed, but what was signed does not name this debrief, its file and its signer' : !ISO.test(String(r.at || '')) ? 'its time is not an ISO time' : typeof r.text !== 'string' || !r.text.trim() ? 'it has no text' : bytes(r.text) > ADDITION_MAX ? 'its text is over 16 KB' : '';
+       if (why) { bad.push({ path: p, why }); continue; }
+-      items.push({ kind: 'addition', at: r.at, by: str(r.by, 100) || 'someone not named', signer: FP.test(String(r.signer || '')) ? r.signer : '', text: r.text, path: p });
++      items.push({ kind: 'addition', at: r.at, by: str(r.by, 100) || 'someone not named', signer: FP.test(String(r.signer || '')) ? r.signer : '', signed, text: r.text, path: p });
+     } else if ((m = /^research\/asks\/([^/]+?)(\.reply)?\.json$/.exec(rel)) && UTC.test(m[1])) {
+       const r = read(p);
+       if (!r) { bad.push({ path: p, why: 'it could not be read' }); continue; }
+diff --git a/crm/site/app.js b/crm/site/app.js
+index f1cef33..e9c07bd 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -33,6 +33,8 @@ import * as TK from './token.mjs'; // the access token: asked once, then kept se
+ import { setHTML, addHTML } from './tt.mjs'; // every HTML write goes through one Trusted Types policy (R2-1)
+ import * as CRUD from './crud.mjs'; // create, edit, delete (a tombstone) and restore on task and initiative pages (slice 2)
+ import qrcode from './vendor/qrcode-generator/2.0.4/qrcode.mjs'; // a shared vault's picture at level L when M is too small (create.mjs) // make a vault, then share it: #/create (org-task0081)
++import * as ADD from './debrief-add.mjs'; // R39-0c: Add a detail, signed, one new file (crm.security A1 to A6, C1 to C6)
++let ADD_KEEP = { ref: '', text: '' }; // the detail being added, in this tab's memory only (A5)
+ import * as DBV from './debriefs-view.mjs'; // R39-1: the mini debriefs, read only (never given to Ask)
+ import * as EV from './events.mjs'; import * as EVV from './events-view.mjs'; // R38: events, the batch view and one person's Communication block, read only
+ const safeDecode = (s) => { try { return decodeURIComponent(s || ''); } catch { return ''; } }; // a malformed escape reads as no id (security R38-a)
+@@ -865,6 +867,7 @@ const askUnlink = (thread) => ask('Remove this link?', () => [{ path: `crm/links
+ async function doPending() {
+   const st = (t, bad) => { $('#w-status').textContent = t; $('#w-status').className = bad ? 'warn' : 'muted'; };
+   const p = PENDING;
++  if (p.files.some((f) => f.create && FILES[f.path] != null)) return st(ADD_EXISTS, true); // R39-0c: create only (A2)
+   if (MODE === 'vault') {
+     const { token, source } = TK.pickToken({ held: TOKEN, saved: TOKEN ? '' : await ME.savedToken().catch(() => ''), typed: $('#w-token')?.value });
+     if (!token) return st('Not written. ' + CV_.READ_ONLY_LINE, true);
+@@ -875,6 +878,7 @@ async function doPending() {
+     const paths = [...p.files.map((f) => f.path), ...watch];
+     let fresh;
+     try { fresh = await freshen(CRMV, paths, token); } catch (e) { $('#w-go').disabled = false; return st(STALE.checkFailedText(e), true); }
++    if (p.files.some((f) => f.create && fresh.now?.[f.path] != null)) { $('#w-go').disabled = false; return st(ADD_EXISTS, true); } // R39-0c (A2)
+     const stop = EV.watchStop(p.files, fresh.now);
+     if (stop) { for (const w of watch) if (fresh.now[w] != null) FILES[w] = fresh.now[w]; V = readVault(FILES, { vault_id: V?.vault_id }); return st(stop, true); }
+     if (fresh.behind) {
+@@ -902,6 +906,7 @@ async function doPending() {
+     TOKEN = token; TOKEN_NOTE = TK.KEPT_NOTE[plan] || '';
+   }
+   for (const f of p.files) { if (f.text == null) delete FILES[f.path]; else FILES[f.path] = f.text; }
++  if (p.files.some((f) => f.create && /\/added\//.test(f.path))) ADD_KEEP = { ref: '', text: '' }; // R39-0c: saved, so the box is empty again
+   // In the demo's member view Sam's leads stay Sam's after a write (the overlay is laid again; the files stay as written).
+   V = readVault(MODE === 'demo' && demoMemberOn() ? demoMemberFiles(FILES) : FILES, { vault_id: V?.vault_id });
+   // The member did it (design, walk 18): say once, on the page where it was done, that the demo keeps nothing.
+@@ -1448,6 +1453,35 @@ async function copyPicture(imgEl) {
+   const png = await new Promise((ok, no) => { const img = new Image(); img.onload = () => { const m = 48, c = document.createElement('canvas'); c.width = img.width * 2 + 2 * m; c.height = img.height * 2 + 2 * m; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, m, m, img.width * 2, img.height * 2); c.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'); }; img.onerror = () => no(new Error('no image')); img.src = URL.createObjectURL(new Blob([bytes], { type })); });
+   await navigator.clipboard.write([new ClipboardItem({ [png.type || 'image/png']: png })]);
+ }
++// R39-0c: "Add a detail" signs the record (passkey step, C5), then the usual confirm step shows the text whole (A3) and
++// the usual write path writes one new file, created only (A2). Each signed addition shown is checked here (C4, A6).
++const ADD_EXISTS = 'Not written: a file is already at that place. Nothing was written.';
++function wireAdd() {
++  $('#add-detail')?.addEventListener('submit', async (ev) => {
++    ev.preventDefault(); const f = ev.target, err = $('#add-error'), text = $('#add-text').value;
++    ADD_KEEP = { ref: `days/${f.dataset.date}/people/${f.dataset.slug}`, text };
++    if (!me()) return askName();
++    try {
++      const mine = await ME.mySigner();
++      const { path, record } = ADD.additionFile(V, { date: f.dataset.date, slug: f.dataset.slug, text, by: me(), at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), stem: ADD.addStem(), signer: mine?.fp });
++      err.className = 'muted'; err.textContent = 'Signing with this browser\'s key…';
++      const signed = await ME.signRecord(record);
++      ask('Add this detail to the debrief?', () => ({ files: [{ path, text: ADD.additionText(signed), create: true }] }), ADD.confirmHtml(signed));
++    } catch (e) { err.className = 'warn'; err.textContent = 'Not added: ' + e.message; }
++  });
++  const els = [...document.querySelectorAll('[data-addcheck]')];
++  if (!els.length || !V) return;
++  (async () => {
++    const mine = await ME.mySigner(), keys = CV_.mergeKnown(MODE === 'vault' ? CV_.keysOfVault(V, VAULT_NAME) : [], await knownKeys());
++    for (const a of ADD.shownAdditions(V, els.map((el) => el.dataset.addcheck))) {
++      const s = await ADD.additionState(a.rec, { stem: a.stem, ref: a.ref, mine, keyFor: (fp) => ME.signerKey(fp, keys), verify: ME.verifyRecord });
++      const w = ADD.stateWords(s, String(a.rec.by || '').slice(0, 100) || 'someone not named');
++      const el = els.find((x) => x.dataset.addcheck === a.path), head = document.querySelector(`[data-addhead="${CSS.escape(a.path)}"]`);
++      if (el) { el.textContent = w.line; el.className = s.state === 'bad' ? 'small warn' : 'small muted'; }
++      if (head) head.textContent = `${w.head}, ${head.dataset.when}`;
++    }
++  })().catch(() => { for (const el of els) { el.textContent = 'The signature could not be checked here.'; el.className = 'small warn'; } });
++}
+ function wireActions() {
+   if ($('.give img.qr')) OBS.record('key-shown', { page: 'me' });
+   document.querySelectorAll('.send-key a').forEach((a) => a.addEventListener('click', () => { OBS.record('share-opened', { page: 'me' }); try { localStorage.setItem(SENT_KEY, '1'); } catch {} setTimeout(route, 300); }));
+@@ -1728,7 +1762,7 @@ function wireActions() {
+   $('#add-hot')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Start a case?', () => onboardingFile(V, newCaseId(), { stage: 'invited', org: $('#h-org').value || null, by: me(), at: nowIso() })); });
+   $('#welcome-hide')?.addEventListener('click', () => { try { localStorage.setItem(WELCOME_KEY, '1'); } catch {} $('.welcome')?.remove(); });
+   $('#decide')?.addEventListener('submit', (ev) => { ev.preventDefault(); const option = ev.submitter?.value; if (!option) return; askAnswer(ev.target.dataset.org, option, ($('#d-note')?.value || '').trim()); });
+-  wireFollowUp(); wireCrud(); wireCreate();
++  wireFollowUp(); wireCrud(); wireCreate(); wireAdd();
+   $('#edit-lead')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Change this lead?', () => leadEditFile(V, ev.target.dataset.org, { stage: $('#l-stage').value, owner: $('#l-owner').value.trim(), next_step: $('#l-next').value.trim(), next_step_due: $('#l-due').value, links: $('#l-links')?.value, at: nowIso() })); });
+   $('#add-org')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Add this company?', () => companyFiles(V, { id: newId('o'), name: $('#o-name').value, domain: $('#o-domain').value, kind: $('#o-kind').value, next_step: $('#o-next').value.trim(), owner: me(), at: nowIso() })); });
+   checkKeys();
+@@ -2106,7 +2140,9 @@ function debriefsRoute(date) {
+ }
+ function debriefRoute(date, kind, slug) {
+   if (!V) return '<h1>Debriefs</h1><p class="muted">Open a vault first.</p>';
+-  return kind === 'person' || kind === 'company' ? DBV.debriefPage(V, safeDecode(date || ''), safeDecode(slug || ''), kind) : DBV.debriefPage(V, '', '');
++  const dt = safeDecode(date || ''), sl = safeDecode(slug || ''), ref = `days/${dt}/people/${sl}`;
++  const add = kind === 'person' && canEdit() ? ADD.formFor(V, dt, sl, ADD_KEEP.ref === ref ? ADD_KEEP.text : '') : ''; // R39-0c
++  return kind === 'person' || kind === 'company' ? DBV.debriefPage(V, dt, sl, kind, { add }) : DBV.debriefPage(V, '', '');
+ }
+ 
+ // One draft, read only: who it is to, the subject and the text, and how it would be sent.
+diff --git a/crm/site/debrief-add.mjs b/crm/site/debrief-add.mjs
+new file mode 100644
+index 0000000..f4013be
+--- /dev/null
++++ b/crm/site/debrief-add.mjs
+@@ -0,0 +1,96 @@
++// R39-0c, "Add a detail" on a person's debrief page (cl-8.crm.ux gen 1, section 7 block 5), under cl-8.crm.security's
++// rules A1 to A6 and C1 to C6 (Site__Agent__Security a05c486, reviews/2026-12-10__r39-0-debrief-write-paths.md).
++// - One new file, created only: days/<date>/people/<slug>/added/<stem>.json (bh.addition/1). The date and slug come from
++//   the reader's own debrief list (A1), never from the address or page text; the stem is made here from the clock and a
++//   random suffix (C2), lower case [a-z0-9-] only.
++// - The record is signed by this browser's key over keys.js canonicalBytes, as every signed record here (C1; me.js
++//   signRecord, a passkey step each time, C5); the signed body carries schema, id, debrief, by, at, text and signer
++//   (C2, C3, C6). The text signed is exactly the text shown whole in the confirm step (A3, C5).
++// - Reading: "You added" only when the signer is this browser's key AND the signature checks with this browser's own
++//   public key; any other signer is checked only against a key this browser already trusts (TRUSTED, or a crm.key/1
++//   record it verified, me.js knownSigner); never against a key carried in the record (C4, A6).
++// - The text is held only in this tab's memory (A5): nothing here touches browser storage, the console or the network.
++// By cl-8.crm.llm-dev@dinis gen 2, 10 Dec 2026. Apache-2.0.
++import { debrief, hiddenChars, ADDITION_MAX } from './debriefs.mjs';
++
++const DAY = /^\d{4}-\d{2}-\d{2}$/, SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/, FP = /^sha256:[0-9a-f]{16,64}$/;
++export const STEM = /^\d{8}t\d{6}z-[0-9a-f]{8}$/; // e.g. 20261211t091200z-1a2b3c4d
++const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
++const bytes = (t) => new TextEncoder().encode(String(t)).length;
++const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
++
++// The file stem: the UTC time (to the second) and 8 hex characters from the browser's random source.
++export function addStem(now = new Date(), rand = () => crypto.getRandomValues(new Uint8Array(4))) {
++  const t = now.toISOString().replace(/\.\d+Z$/, 'Z').replace(/[-:]/g, '').toLowerCase();
++  return `${t}-${Array.from(rand(), (b) => b.toString(16).padStart(2, '0')).join('')}`;
++}
++// The unsigned record and its path, or an Error with plain words. at: the page's clock (C3), never typed.
++export function additionFile(v, { date, slug, text, by, at, stem, signer }) {
++  const d = DAY.test(String(date || '')) && SLUG.test(String(slug || '')) ? debrief(v, date, slug, 'person') : null;
++  if (!d) throw new Error('There is no debrief here to add to.');
++  if (!STEM.test(String(stem || ''))) throw new Error('The file name was not made by this page.');
++  if (!ISO.test(String(at || ''))) throw new Error('The time was not taken from this page\'s clock.');
++  if (!FP.test(String(signer || ''))) throw new Error('Log in first, on the You page: a detail is signed by this browser\'s key.');
++  const t = typeof text === 'string' ? text.replace(/\r\n?/g, '\n') : '';
++  if (!t.trim()) throw new Error('Write the detail first.');
++  if (bytes(t) > ADDITION_MAX) throw new Error('This detail is over 16 KB. Make it shorter.');
++  const ref = `days/${date}/people/${slug}`, path = `${ref}/added/${stem}.json`;
++  if ((v.day_files || {})[path] !== undefined) throw new Error('A detail with this name is already here. Nothing was changed.');
++  const record = { schema: 'bh.addition/1', id: stem, debrief: ref, by: String(by || '').slice(0, 100) || 'someone not named', at, text: t, signer };
++  return { path, record };
++}
++// The file's text once signed (sig added by me.js signRecord).
++export const additionText = (signed) => JSON.stringify(signed, null, 2) + '\n';
++// What the confirm step shows above the file: the text whole, hidden characters said, who signs and when (A3).
++export function confirmHtml(record) {
++  const h = hiddenChars(record.text);
++  return `<p>This detail is added to the debrief, as you wrote it:</p><pre class="add-text" tabindex="0">${esc(record.text)}</pre>
++  ${h.count ? `<p class="warn small">It has ${h.count} ${h.count === 1 ? 'character' : 'characters'} that do not show (line${h.lines.length > 1 ? 's' : ''} ${h.lines.join(', ')}). Check it before you add it.</p>` : ''}
++  <p class="small muted">Signed by this browser's key ${esc(record.signer)} at ${esc(record.at.slice(11, 16))} UTC on ${esc(record.at.slice(0, 10))}. It is a new file; nothing in the debrief changes.</p>`;
++}
++// The "Add a detail" block (only where the vault can be changed: app.js decides). keep: text kept in memory after a
++// cancel or a failed save, put back in the box.
++export function addForm(d, keep = '') {
++  return `<section aria-labelledby="add-h" class="add-detail"><h2 id="add-h">Add a detail</h2>
++  <form id="add-detail" data-date="${esc(d.date)}" data-slug="${esc(d.slug)}"><label for="add-text">What to add to this debrief (16 KB at most)</label>
++  <textarea id="add-text" rows="4" maxlength="16384" spellcheck="true">${esc(keep)}</textarea>
++  <p class="small muted">It is signed by this browser's key and kept as its own file next to the debrief.</p>
++  <p><button type="submit">Add this detail</button></p><p id="add-error" class="warn" role="alert"></p></form></section>`;
++}
++
++// One addition's signature, in words. rec: the record as read; mine: { fp, sign } of this browser or null;
++// keyFor(fp): a trusted { sign, label } or null; verify(rec, signPem): keys.js verifyStatement.
++// state: 'mine' | 'checked' | 'unchecked' | 'bad' | 'unsigned'.
++export async function additionState(rec, { stem, ref, mine = null, keyFor = async () => null, verify }) {
++  if (!rec || rec.sig === undefined) return { state: 'unsigned' };
++  if (typeof rec.sig !== 'string' || rec.debrief !== ref || rec.id !== stem || !FP.test(String(rec.signer || ''))) return { state: 'bad' };
++  const check = async (pem) => { try { return !!(await verify(rec, pem)); } catch { return false; } };
++  if (mine && rec.signer === mine.fp) return (await check(mine.sign)) ? { state: 'mine' } : { state: 'bad' };
++  const k = await keyFor(rec.signer).catch(() => null);
++  if (!k?.sign) return { state: 'unchecked', fp: rec.signer };
++  return (await check(k.sign)) ? { state: 'checked', fp: rec.signer, label: String(k.label || '').slice(0, 80) } : { state: 'bad' };
++}
++export function stateWords(s, by = '') {
++  switch (s.state) {
++    case 'mine': return { head: 'You added', line: 'Signed by this browser\'s key; the signature checks.' };
++    case 'checked': return { head: `Added by ${by}`, line: `Signed by ${s.label || 'a key you trust'} (${s.fp}); the signature checks.` };
++    case 'unchecked': return { head: `Added by ${by}`, line: `Signed by ${s.fp}; not checked: this browser does not know that key.` };
++    case 'bad': return { head: `Added by ${by}`, line: 'The signature does not check: who added this is not known, and it may have been changed.' };
++    default: return { head: `Added by ${by}`, line: 'Not signed: who added this is not checked.' };
++  }
++}
++// The block for one person's debrief, or '' when there is none at this address.
++export function formFor(v, date, slug, keep = '') {
++  const d = DAY.test(String(date || '')) && SLUG.test(String(slug || '')) ? debrief(v, date, slug, 'person') : null;
++  return d ? addForm(d, keep) : '';
++}
++// The addition files a page shows (data-addcheck), each with its record, stem and debrief ref, from the vault as read.
++export function shownAdditions(v, paths) {
++  const out = [];
++  for (const path of paths) {
++    const m = /^(days\/\d{4}-\d{2}-\d{2}\/people\/[a-z0-9][a-z0-9-]{0,63})\/added\/([^/]+)\.json$/.exec(String(path || ''));
++    let rec = null; try { rec = m ? JSON.parse((v.day_files || {})[path]) : null; } catch { rec = null; }
++    if (m && rec && typeof rec === 'object') out.push({ path, rec, ref: m[1], stem: m[2] });
++  }
++  return out;
++}
+diff --git a/crm/site/debriefs-view.mjs b/crm/site/debriefs-view.mjs
+index d76d16c..d132e61 100644
+--- a/crm/site/debriefs-view.mjs
++++ b/crm/site/debriefs-view.mjs
+@@ -71,10 +71,10 @@ function sinceBlock(d) {
+   const { items, bad } = d.since;
+   if (!items.length && !bad.length) return '';
+   const one = (i) => i.kind === 'addition'
+-    ? `<li class="added"><p><strong>Added by ${esc(i.by)}, ${esc(when(i.at))}</strong></p><p class="small muted">${i.signer ? `Says it was signed by ${esc(i.signer)}; not checked.` : 'Not signed: who added this is not checked.'}</p>${hiddenNote(i.text)}<div class="debrief-text">${renderText(i.text)}</div></li>`
++    ? `<li class="added"><p><strong${i.signed ? ` data-addhead="${esc(i.path)}" data-when="${esc(when(i.at))}"` : ''}>Added by ${esc(i.by)}, ${esc(when(i.at))}</strong></p><p class="small muted"${i.signed ? ` data-addcheck="${esc(i.path)}"` : ''}>${i.signed ? `Says it was signed by ${esc(i.signer)}; checking the signature.` : i.signer ? `Says it was signed by ${esc(i.signer)}; not checked.` : 'Not signed: who added this is not checked.'}</p>${hiddenNote(i.text)}<div class="debrief-text">${renderText(i.text)}</div></li>`
+     : i.kind === 'finding'
+     ? `<li class="finding"><p><strong>Research by ${esc(i.by)}, ${esc(when(i.at))}</strong> <span class="small warn">Not from a known researcher</span></p>${i.field ? `<p class="small muted">${esc(i.field)}${i.confidence ? `, ${esc(i.confidence)}` : ''}</p>` : ''}${hiddenNote(i.claim)}<p>${esc(i.claim)}</p>${sourcesHtml(i.sources)}</li>`
+-    : `<li class="ask"><p><strong>Asked ${esc(when(i.at))}${i.by ? ` by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p><p class="small muted">${i.state === 'answered' ? `Answered by ${i.answers} ${i.answers === 1 ? 'finding' : 'findings'}, shown above.` : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
++    : `<li class="research-ask"><p><strong>Asked ${esc(when(i.at))}${i.by ? ` by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p><p class="small muted">${i.state === 'answered' ? `Answered by ${i.answers} ${i.answers === 1 ? 'finding' : 'findings'}, shown above.` : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
+   return `<section aria-labelledby="since-h"><h2 id="since-h">Added since</h2>${items.length ? `<ul class="since">${items.map(one).join('')}</ul>` : ''}
+   ${bad.length ? `<p class="small warn">Could not show ${bad.length} ${bad.length === 1 ? 'file' : 'files'}:</p><ul class="small">${bad.map((b) => `<li><code>${esc(b.path)}</code>: ${esc(b.why)}</li>`).join('')}</ul>` : ''}</section>`;
+ }
+@@ -110,7 +110,8 @@ export function debriefListPage(v, date) {
+ }
+ 
+ // #/debrief/<date>/person/<slug>: page MD blocks 1 to 3 and 6 (ux section 7), read only.
+-export function debriefPage(v, date, slug, kind = 'person') {
++// R39-0c: opts.add is the "Add a detail" block (crm/site/debrief-add.mjs addForm), given by app.js where the vault can be changed.
++export function debriefPage(v, date, slug, kind = 'person', opts = {}) {
+   const d = debrief(v, date, slug, kind);
+   if (!d) return `<h1>Not found</h1><p>There is no debrief at this address.</p><p><a href="#/debriefs">All debriefs</a></p>`;
+   const org = orgOf(d), when = d.at ? `, ${hhmm(d.at)}` : '';
+@@ -142,7 +143,7 @@ export function debriefPage(v, date, slug, kind = 'person') {
+   const dt = dayTexts(v, d.date);
+   const map = isCo ? '' : d.map ? `<section aria-labelledby="map-h"><h2 id="map-h">From the day's map</h2>${hiddenNote(d.map)}<div class="debrief-text">${renderText(d.map)}</div></section>`
+     : `<p class="small muted">${typeof dt.map === 'string' ? 'Not in the day\'s map yet.' : 'This day has no map.md yet, so links are not shown. The analyses are still here to read.'}</p>`;
+-  return `${head}<section aria-labelledby="debrief-h"><h2 id="debrief-h">The debrief</h2>${body}</section>${questions}${memo}${sinceBlock(d)}${map}${links}${other}
+-  <p class="small muted">Read only. Nothing on this page changes the vault.</p>`;
++  return `${head}<section aria-labelledby="debrief-h"><h2 id="debrief-h">The debrief</h2>${body}</section>${questions}${memo}${sinceBlock(d)}${!isCo && typeof opts.add === 'string' ? opts.add : ''}${map}${links}${other}
++  <p class="small muted">${!isCo && opts.add ? 'Adding a detail makes one new file next to the debrief; nothing else on this page changes the vault.' : 'Read only. Nothing on this page changes the vault.'}</p>`;
+ }
+ export { allDebriefs };
+diff --git a/crm/site/me.js b/crm/site/me.js
+index 9805260..c3d9db7 100644
+--- a/crm/site/me.js
++++ b/crm/site/me.js
+@@ -476,6 +476,27 @@ export async function signKeyRecord(record) {
+   const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, id.sign, canonicalBytes(record)));
+   return { ...record, sig: b64(sig) };
+ }
++// R39-0c (crm.security C1, C4, C5): sign any record with this browser's key, in signKeyRecord's pattern: a passkey step each
++// time, refused unless the record names this browser's key as its signer, over keys.js canonicalBytes (trailing newline).
++export async function signRecord(record) {
++  if (!record || typeof record !== 'object' || 'sig' in record) throw new Error('nothing to sign, or it is signed already');
++  await unlock({ step: true });
++  const id = await existingIdentity(); if (!id) throw new Error('log in first, on the You page');
++  if (record.signer !== id.bundle.signing_fingerprint) throw new Error('the record names another signer');
++  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, id.sign, canonicalBytes(record)));
++  return { ...record, sig: b64(sig) };
++}
++// This browser's signing key, public half only: { fp, sign } or null (no log-in).
++export async function mySigner() { const id = await existingIdentity().catch(() => null); return id ? { fp: id.bundle.signing_fingerprint, sign: id.bundle.sign } : null; }
++// A key this browser already trusts for this fingerprint, never one carried in a record (C4): TRUSTED, or a crm.key/1
++// record it checked (knownSigner). { sign, label } or null.
++export async function signerKey(fp, knownKeys = []) {
++  const t = TRUSTED.find((x) => x.bundle?.signing_fingerprint === fp);
++  if (t) return { sign: t.bundle.sign, label: String(t.label || t.bundle.label || 'the CRM team').slice(0, 80) };
++  const k = await knownSigner(fp, knownKeys).catch(() => null);
++  return k ? { sign: k.bundle.sign, label: k.label } : null;
++}
++export const verifyRecord = (rec, signPem) => verifyStatement(rec, signPem);
+ export async function myVerifier() { const id = await existingIdentity(); return id ? { verifier: publicCode(id), verifier_fp: id.bundle.signing_fingerprint } : null; }
+ // Is this record's signature good, and by whom? { ok, mine, trusted, why }. The verifier's key comes from the record
+ // itself, so a good signature says the record is whole and who signed it; 'mine' and 'trusted' say whether we know them.
+diff --git a/crm/tests/browser-debriefs.cjs b/crm/tests/browser-debriefs.cjs
+index 69c314b..8f98842 100644
+--- a/crm/tests/browser-debriefs.cjs
++++ b/crm/tests/browser-debriefs.cjs
+@@ -66,6 +66,35 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
+       check(tag, 'nothing on these pages writes', writes.length === 0, writes.join('; '));
+       await ctx.close();
+     }
++    // R39-0c, Add a detail (demo: written in this tab's memory only): log in, add, confirm shows the text whole, then
++    // "You added" once the signature checks with this browser's own key. The text never reaches browser storage.
++    for (const width of [390, 1440]) {
++      const tag = `[${width} add]`, ctx = await browser.newContext({ viewport: { width, height: 800 } }), p = await ctx.newPage(), writes = [];
++      p.on('request', (r) => { if (r.method() !== 'GET') writes.push(`${r.method()} ${r.url()}`); });
++      await p.route('**/demo/twin.json', async (route) => { const res = await route.fetch(), b = await res.json(); b.files = { ...b.files, ...DAYS }; await route.fulfill({ response: res, body: JSON.stringify(b), headers: { ...res.headers(), 'content-type': 'application/json' } }); });
++      await p.goto(`${ORIGIN}/#/today`); await p.waitForSelector('#main h1');
++      await p.evaluate(async () => { const ME = await import('./me.js'); await ME.logIn('Made-up Owner'); });
++      await p.goto(`${ORIGIN}/#/debrief/2026-12-09/person/ana-a`); await p.waitForSelector('#add-detail');
++      check(tag, 'the block is on the page', (await p.locator('#add-h').textContent()) === 'Add a detail');
++      check(tag, 'an ask sits in the page, not over it (was class ask, the Ask drawer\'s fixed panel)', (await p.locator('li.research-ask').evaluate((e) => getComputedStyle(e).position)) === 'static');
++      check(tag, 'axe, add form', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
++      const TEXT = 'Met again at the stand.\nLikes <b>tea</b> ZZ-BROWSER-ADD-9917';
++      await p.fill('#add-text', TEXT); await p.click('#add-detail button[type=submit]');
++      await p.waitForSelector('#pending pre.add-text');
++      check(tag, 'confirm shows the text whole', (await p.locator('#pending pre.add-text').textContent()) === TEXT);
++      check(tag, 'axe, confirm', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
++      await p.click('#w-go');
++      await p.waitForFunction(() => [...document.querySelectorAll('[data-addhead]')].some((e) => e.textContent.startsWith('You added')), null, { timeout: 10000 }).catch(() => {});
++      const heads = await p.locator('[data-addhead]').allTextContents(), lines = await p.locator('[data-addcheck]').allTextContents();
++      check(tag, 'You added, checked', heads.some((h) => h.startsWith('You added')) && lines.some((l) => /signature checks/.test(l)), heads.join(' | ') + ' / ' + lines.join(' | '));
++      check(tag, 'the old unsigned addition stays not signed', /Not signed: who added this is not checked\./.test(await p.locator('#main').textContent()));
++      check(tag, 'markup in the detail stays text', (await p.locator('#main .added b').count()) === 0);
++      check(tag, 'the box is empty after the save', (await p.locator('#add-text').inputValue()) === '');
++      const stored = await p.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
++      check(tag, 'the text is in no browser storage', !stored.includes('ZZ-BROWSER-ADD-9917'));
++      check(tag, 'nothing leaves the page (demo)', writes.length === 0, writes.join('; '));
++      await ctx.close();
++    }
+   } finally { await browser.close(); server.kill(); }
+   console.log(bad ? `${bad} FAILED` : 'all passed');
+   process.exit(bad ? 1 : 0);
+diff --git a/crm/tests/debrief-add.test.mjs b/crm/tests/debrief-add.test.mjs
+new file mode 100644
+index 0000000..d6c45da
+--- /dev/null
++++ b/crm/tests/debrief-add.test.mjs
+@@ -0,0 +1,132 @@
++// R39-0c, "Add a detail" (crm/site/debrief-add.mjs) under cl-8.crm.security's A1 to A6 and C1 to C6 (Site__Agent__Security
++// a05c486). Made-up people at example domains only; keys made here for the test. By cl-8.crm.llm-dev@dinis gen 2,
++// 10 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import * as CRM from '../model/crm.mjs';
++import * as DB from '../model/debriefs.mjs';
++import * as ADD from '../site/debrief-add.mjs';
++import { canonicalBytes, verifyStatement, b64, pem, fingerprint } from '../vendor/pki/v0.2.28/keys.js';
++import { makeReadTools } from '../llm/tools.mjs';
++
++const j = (o) => JSON.stringify(o);
++const MARK = 'ZZ-ADD-MARKER-5521';
++const files = () => ({
++  'manifest.json': j({ schema: 'crm.vault/1', name: 'Made-up Conference week' }),
++  'crm/gatherings/made-up-2026.json': j({ schema: 'crm.gathering/1', id: 'made-up-2026', name: 'Made-up Conference 2026', starts: '2026-12-08', ends: '2026-12-10', added_by: 'day-agent', added_at: '2026-12-08T08:00:00Z' }),
++  'people/ana-a.json': j({ schema: 'crm.person/1', id: 'ana-a', name: 'Ana Example', emails: ['ana@acme.example'], added_at: '2026-12-09T10:00:00Z' }),
++  'days/2026-12-09/people/ana-a/record.json': j({ schema: 'bh.person/1', id: 'person:ana-a', day: '2026-12-09', name: 'Ana Example', added_at: '2026-12-09T10:00:00Z' }),
++  'days/2026-12-09/people/ana-a/notes.md': '# Who\n\nA made-up person.\n',
++  'days/2026-12-09/people/bo-b/record.json': j({ schema: 'bh.person/1', id: 'person:bo-b', day: '2026-12-09', name: 'Bo Example' }),
++});
++const read = (f) => CRM.readVault(f);
++async function keyPair() {
++  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
++  const der = new Uint8Array(await crypto.subtle.exportKey('spki', k.publicKey));
++  return { priv: k.privateKey, sign: pem(der, 'PUBLIC KEY'), fp: await fingerprint(der) };
++}
++const signWith = async (k, rec) => ({ ...rec, sig: b64(new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k.priv, canonicalBytes(rec)))) });
++const AT = '2026-12-11T09:12:00Z', STEM = '20261211t091200z-1a2b3c4d';
++
++test('R39-0c: the stem is the UTC time and 8 hex, lower case; the path comes from the reader\'s own list (A1, C2)', () => {
++  assert.equal(ADD.addStem(new Date('2026-12-11T09:12:00.456Z'), () => Uint8Array.from([0x1a, 0x2b, 0x3c, 0x4d])), STEM);
++  assert.match(ADD.addStem(), ADD.STEM);
++  const v = read(files());
++  const { path, record } = ADD.additionFile(v, { date: '2026-12-09', slug: 'ana-a', text: 'Met again.\r\nLikes tea.', by: 'Made-up Owner', at: AT, stem: STEM, signer: 'sha256:0123456789abcdef' });
++  assert.equal(path, `days/2026-12-09/people/ana-a/added/${STEM}.json`);
++  assert.deepEqual(record, { schema: 'bh.addition/1', id: STEM, debrief: 'days/2026-12-09/people/ana-a', by: 'Made-up Owner', at: AT, text: 'Met again.\nLikes tea.', signer: 'sha256:0123456789abcdef' });
++  for (const p of path.split('/')) assert.match(p.replace(/\.json$/, ''), /^[a-z0-9-]+$/, 'each part [a-z0-9-]');
++  const bad = (o, re) => assert.throws(() => ADD.additionFile(v, { date: '2026-12-09', slug: 'ana-a', text: 'x', by: 'O', at: AT, stem: STEM, signer: 'sha256:0123456789abcdef', ...o }), re);
++  bad({ slug: '../bo-b' }, /no debrief here/); bad({ slug: 'zz-z' }, /no debrief here/); bad({ date: '2026-12-9' }, /no debrief here/); bad({ slug: 'Ana-A' }, /no debrief here/);
++  bad({ stem: '20261211T091200Z' }, /not made by this page/); bad({ stem: '../x' }, /not made by this page/);
++  bad({ at: 'tomorrow' }, /clock/); bad({ signer: '' }, /Log in first/);
++  bad({ text: '   ' }, /Write the detail first/); bad({ text: 'é'.repeat(8193) }, /over 16 KB/);
++});
++
++test('R39-0c: create only: a detail never replaces a file, and one save is exactly one new path under added/ (A2)', () => {
++  const f = { ...files(), [`days/2026-12-09/people/ana-a/added/${STEM}.json`]: j({ schema: 'bh.addition/1', at: AT, text: 'there' }) };
++  assert.throws(() => ADD.additionFile(read(f), { date: '2026-12-09', slug: 'ana-a', text: 'x', by: 'O', at: AT, stem: STEM, signer: 'sha256:0123456789abcdef' }), /already here/);
++  const { path } = ADD.additionFile(read(files()), { date: '2026-12-09', slug: 'ana-a', text: 'x', by: 'O', at: AT, stem: STEM, signer: 'sha256:0123456789abcdef' });
++  const before = Object.keys(files()), after = Object.keys({ ...files(), [path]: '{}' });
++  assert.deepEqual(after.filter((p) => !before.includes(p)), [path]);
++  assert.ok(path.startsWith('days/2026-12-09/people/ana-a/added/') && path.split('/').length === 6);
++  // The app's write path refuses a file marked create that is already there (the guard's words are in app.js).
++  const app = readFileSync(new URL('../site/app.js', import.meta.url), 'utf8');
++  assert.match(app, /f\.create && FILES\[f\.path\] != null/); assert.match(app, /f\.create && fresh\.now\?\.\[f\.path\] != null/);
++});
++
++test('R39-0c: signatures: "You added" only on this browser\'s key with a passing check; others only against keys trusted here (A6, C1, C4)', async () => {
++  const me = await keyPair(), other = await keyPair(), stranger = await keyPair();
++  const base = { schema: 'bh.addition/1', id: STEM, debrief: 'days/2026-12-09/people/ana-a', by: 'Made-up Owner', at: AT, text: `Met again. ${MARK}` };
++  const ctx = (o = {}) => ({ stem: STEM, ref: 'days/2026-12-09/people/ana-a', mine: { fp: me.fp, sign: me.sign }, keyFor: async (fp) => (fp === other.fp ? { sign: other.sign, label: 'Made-up Teammate' } : null), verify: verifyStatement, ...o });
++  // C1: the one canonical form, trailing newline included.
++  assert.equal(new TextDecoder().decode(canonicalBytes(base)).slice(-1), '\n');
++  const mine = await signWith(me, { ...base, signer: me.fp });
++  assert.equal((await ADD.additionState(mine, ctx())).state, 'mine');
++  assert.equal(ADD.stateWords({ state: 'mine' }).head, 'You added');
++  // A changed text, a signer field naming my key over another key's signature, a stranger's key carried in the record.
++  assert.equal((await ADD.additionState({ ...mine, text: 'changed' }, ctx())).state, 'bad');
++  const forged = await signWith(stranger, { ...base, signer: me.fp });
++  assert.equal((await ADD.additionState(forged, ctx())).state, 'bad', 'naming my key is not enough (P4)');
++  const theirs = await signWith(other, { ...base, signer: other.fp });
++  assert.deepEqual(await ADD.additionState(theirs, ctx()), { state: 'checked', fp: other.fp, label: 'Made-up Teammate' });
++  const unknown = await signWith(stranger, { ...base, signer: stranger.fp, key: stranger.sign });
++  assert.deepEqual(await ADD.additionState(unknown, ctx()), { state: 'unchecked', fp: stranger.fp }, 'a key carried in the record is never used (C4)');
++  assert.match(ADD.stateWords({ state: 'unchecked', fp: stranger.fp }, 'X').line, /not checked/);
++  // C2, C6: id, debrief and signer must be in what was signed, and match the file.
++  assert.equal((await ADD.additionState(await signWith(me, { ...base, signer: me.fp, id: 'other' }), ctx())).state, 'bad');
++  assert.equal((await ADD.additionState(await signWith(me, { ...base, signer: me.fp, debrief: 'days/2026-12-09/people/bo-b' }), ctx())).state, 'bad');
++  assert.equal((await ADD.additionState({ ...base }, ctx())).state, 'unsigned');
++  // No log-in here: my own signature is then checked like anyone's, never "You added".
++  assert.equal((await ADD.additionState(mine, ctx({ mine: null }))).state, 'unchecked');
++});
++
++test('R39-0c: the reader says why a signed addition is refused (C2, C6) and never drops it', async () => {
++  const me = await keyPair();
++  const ref = 'days/2026-12-09/people/ana-a', P = `${ref}/added/`;
++  const ok = await signWith(me, { schema: 'bh.addition/1', id: STEM, debrief: ref, by: 'O', at: AT, text: 'good', signer: me.fp });
++  const f = { ...files(),
++    [`${P}${STEM}.json`]: j(ok),
++    [`${P}20261211t091300z-00000000.json`]: j(ok), // a copy under another name
++    [`${P}20261211t091400z-00000000.json`]: j(await signWith(me, { schema: 'bh.addition/1', id: '20261211t091400z-00000000', by: 'O', at: AT, text: 'no ref', signer: me.fp })),
++    [`${P}20261211t091500z-00000000.json`]: j({ schema: 'bh.addition/1', at: AT, text: 'old, unsigned' }),
++  };
++  const d = DB.debrief(read(f), '2026-12-09', 'ana-a');
++  assert.deepEqual(d.since.items.map((i) => [i.text, i.signed]).sort(), [['good', true], ['old, unsigned', false]]);
++  assert.deepEqual(d.since.bad.map((b) => b.why).sort(), ['it is signed, but what was signed does not name this debrief, its file and its signer', 'its id is not its file name']);
++  const DBV = await import('../site/debriefs-view.mjs');
++  const h = DBV.debriefPage(read(f), '2026-12-09', 'ana-a');
++  assert.match(h, new RegExp(`data-addcheck="${P}${STEM}\\.json"`)); assert.match(h, /checking the signature/);
++  assert.match(h, /Not signed: who added this is not checked\./); assert.doesNotMatch(h, /You added/, 'the page alone never says "You added"');
++  const shown = ADD.shownAdditions(read(f), [`${P}${STEM}.json`, '../x', `${P}missing.json`]);
++  assert.deepEqual(shown.map((s) => [s.stem, s.ref]), [[STEM, ref]]);
++});
++
++test('R39-0c: the form and the confirm step: text shown whole and escaped, hidden characters said, only on person pages', async () => {
++  const v = read(files()), DBV = await import('../site/debriefs-view.mjs');
++  const form = ADD.formFor(v, '2026-12-09', 'ana-a', '<b>kept</b>');
++  assert.match(form, /<h2 id="add-h">Add a detail<\/h2>/); assert.match(form, /&lt;b&gt;kept&lt;\/b&gt;<\/textarea>/);
++  assert.equal(ADD.formFor(v, '2026-12-09', 'zz-z'), ''); assert.equal(ADD.formFor(v, '../x', 'ana-a'), '');
++  assert.match(DBV.debriefPage(v, '2026-12-09', 'ana-a', 'person', { add: form }), /Add a detail/);
++  assert.doesNotMatch(DBV.debriefPage(v, '2026-12-09', 'ana-a'), /Add a detail/, 'no block unless the app gives one');
++  const c = ADD.confirmHtml({ text: 'line one\n<script>x</script>‮evil', signer: 'sha256:0123456789abcdef', at: AT });
++  assert.match(c, /<pre class="add-text" tabindex="0">line one\n&lt;script&gt;x&lt;\/script&gt;‮evil<\/pre>/);
++  assert.match(c, /1 character that do not show \(line 2\)/); assert.match(c, /sha256:0123456789abcdef at 09:12 UTC on 2026-12-11/);
++});
++
++test('R39-0c: the text stays out of storage, logs, the network, Ask and the agent (A5)', async () => {
++  const src = readFileSync(new URL('../site/debrief-add.mjs', import.meta.url), 'utf8').replace(/^\/\/.*$/gm, '');
++  assert.ok(!/\b(localStorage|sessionStorage|indexedDB|console|fetch|XMLHttpRequest|WebSocket|sendBeacon|postMessage|import\()\b/.test(src), 'debrief-add.mjs: no storage, log or network');
++  const app = readFileSync(new URL('../site/app.js', import.meta.url), 'utf8'), wire = app.slice(app.indexOf('function wireAdd()'), app.indexOf('function wireActions()'));
++  assert.ok(wire.length > 100 && !/\b(localStorage|sessionStorage|console)\b/.test(wire), 'wireAdd keeps the text in memory only');
++  const me = await keyPair();
++  const f = { ...files(), [`days/2026-12-09/people/ana-a/added/${STEM}.json`]: j(await signWith(me, { schema: 'bh.addition/1', id: STEM, debrief: 'days/2026-12-09/people/ana-a', by: 'O', at: AT, text: `Secret ${MARK}`, signer: me.fp })) };
++  const v = read(f), now = Date.parse('2026-12-11T12:00:00Z');
++  const tools = makeReadTools({ v, crm: CRM, now, hide: (x) => x, cap: (x) => x });
++  const args = { company: { name_or_id: 'acme' }, find_person: { name: 'ana' }, due: { days: 30 } };
++  for (const t of tools) assert.ok(!String(await t.run(args[t.name] || {})).includes(MARK), t.name);
++  for (const page of CRM.VIEW_PAGES) { let t = ''; try { t = CRM.viewMarkdown(CRM.pageView(v, page, { now })); } catch {} assert.ok(!t.includes(MARK), page); }
++  const EVV = await import('../site/events-view.mjs'), EV = await import('../model/events.mjs');
++  for (const g of EV.gatherings(v)) for (const o of [JSON.stringify(EVV.eventAskRecords(v, g.id)), EVV.eventPage(v, g.id, {}), EVV.eventPersonPage(v, g.id, 'ana-a', {})]) assert.ok(!String(o).includes(MARK), g.id);
++});
+-- 
+2.43.0
+
