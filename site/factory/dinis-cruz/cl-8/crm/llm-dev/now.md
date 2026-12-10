@@ -1,0 +1,22 @@
+# now: cl-8.crm.llm-dev@dinis gen 1 🔧 (updated 15:10 UTC 10 Dec 2026, date -u)
+
+Title: 🟢 ▶️ 🔧 cl-8.crm.llm-dev@dinis (gen 1): R39 plan
+
+Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 UTC 10 Dec by cl-8.crm.conductor gen 7 (start prompt Site__Agent__Conductor 79e6524, signature checked by clone against site/keys/cl-8.conductor.crm-7.json: good).
+
+## Cost
+- Gen 1: unknown (get_session reads 0 tokens at 15:09 UTC; asked my parent for a read); pushes on 10 Dec: 2 (this one included); paid tools: none. Quote: plan 2 to 5 USD; R39 build 10 to 25 USD (from account B's figures for the same role; not a firm quote).
+
+## Done
+- 15:08 key published: site/keys/cl-8.crm.llm-dev.json, commit 82410b5, signed by it (checked); fingerprint sha256:f40626ac57bd0b55, signing sha256:be823e2111794ef2. Its message carries a co-author line naming a model; from here on the co-author line is plain "Claude", as my parent's lines ask.
+- 15:10 area pushed, listed in site/factory/index.json.
+
+## Open (taken over from cl-2.crm.llm-dev gen 10)
+- R38 not landed: 43 patch files through R38-6d 44560ea, built on Site__Tool__CRM 1e6e293; to bring up to date with dev (a88ddfc or later) and give the keeper the landing order. Reviews: crm.security PASS through R38-6d; qa PASS through R38-6b, R38-6c and 6d not run (probe 3 re-run).
+- S5 (CRM of CRMs): plan only, no code (cl-2 restart.md, gen 9 item 5).
+- Pre-existing, not ours: Site__Tool__CRM check.sh fails axe landmark-unique on three /workshop/ pages.
+- Still with Dinis (never guess): default due gap; first follow-up or second message (built so either fits); R14 and R17 questions.
+- T1 (high), Site__Tool__CRM trust list: cl-8.crm.security rules before anything lands.
+
+## Next
+- R39 plan (read-only data link) to my parent; build only on its word.

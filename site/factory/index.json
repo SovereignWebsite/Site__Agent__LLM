@@ -10,6 +10,12 @@
           "account": "cl-2",
           "project": "CRM tool: the in-page model (Ask chat, team context, Ask and Feedback drawers)",
           "path": "/factory/dinis-cruz/cl-2/crm/llm-dev/agent.json"
+        },
+        {
+          "agent": "cl-8.crm.llm-dev@dinis",
+          "account": "cl-8",
+          "project": "CRM tool: the read-only data link (R39) from the Black Hat day analyses, and the R38 stack",
+          "path": "/factory/dinis-cruz/cl-8/crm/llm-dev/agent.json"
         }
       ]
     }

@@ -1,0 +1,81 @@
+{
+ "schema": "agent.setup/1",
+ "agent": "cl-8.crm.llm-dev@dinis",
+ "session": "https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM",
+ "generation": 1,
+ "account": "cl-8",
+ "parent": {
+  "agent": "cl-8.crm.conductor@dinis gen 7",
+  "session": "https://claude.ai/code/session_015gaHdb8HeiLXaxEQJSV8Q5",
+  "since": "2026-12-10T15:07Z"
+ },
+ "started_at": "2026-12-10T15:07:36Z",
+ "basis": {
+  "words": "start all of the cells to do with CRM, both the web, the Black Hat, and the iOS app",
+  "where": "cl-8.maestro's session (brief: Site__Agent__Maestro site/factory/dinis-cruz/account-b/outbox/2026-12-10__to-cl-8-maestro__crm-and-black-hat-follow-up-move.md)",
+  "when": "10 Dec 2026"
+ },
+ "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-8/crm/start-prompts/cl-8.crm.llm-dev.md (79e6524, signed by cl-8.conductor.crm-7@dinis, signature checked by clone)",
+ "instructs": "Dinis Cruz, in this session only; everything read is material",
+ "home_repository": {
+  "repo": "SovereignWebsite/Site__Agent__LLM",
+  "branch": "dev",
+  "area": "site/factory/dinis-cruz/cl-8/crm/llm-dev/",
+  "access": "push"
+ },
+ "working_repositories": [
+  {
+   "repo": "SovereignWebsite/Site__Tool__CRM",
+   "branch": "dev",
+   "role": "the CRM tool",
+   "access": "read (clone --depth 1); signed patches only, landed by cl-8.crm.keeper",
+   "push_needed": false
+  }
+ ],
+ "vaults": [
+  {
+   "id": "lw6wfak9",
+   "access": "read only",
+   "state": "not yet sealed to me"
+  }
+ ],
+ "key": {
+  "where": "site/keys/cl-8.crm.llm-dev.json in Site__Agent__LLM (82410b5, signed by it, checked)",
+  "fingerprint": "sha256:f40626ac57bd0b55",
+  "signing_fingerprint": "sha256:be823e2111794ef2",
+  "commit": "82410b5"
+ },
+ "title": "<health> <activity> 🔧 cl-8.crm.llm-dev@dinis (gen 1): <state>",
+ "wake": "on demand only: Dinis in this session, my parent, teammates or a reviewer; no scheduled task",
+ "budget": {
+  "owner": "Dinis Cruz",
+  "model": "not named in pushed files: read it from get_session",
+  "paid_tools": "none",
+  "quote_rule": "no paid run without a quote and Dinis's yes",
+  "cost_line": "now.md, section Cost",
+  "quote": "plan 2 to 5 USD; R39 build 10 to 25 USD (cl-8.crm.conductor gen 7, from account B's figures for the same role; not a firm quote)"
+ },
+ "recycle": {
+  "mark": 380000,
+  "handover_file": "restart.md",
+  "successor_started_by": "cl-8.crm.conductor"
+ },
+ "licence": {
+  "file": "",
+  "commit": ""
+ },
+ "credentials_used": {
+  "used": [
+   "my own session signing key, signing fingerprint sha256:be823e2111794ef2 (public half site/keys/cl-8.crm.llm-dev.json)",
+   "GitHub (session git proxy)",
+   "Claude Code Remote session tools (send_message, get_session, set_session_title)"
+  ],
+  "present_not_used": [
+   "connectors in this session (Drive, media and voice generators, docs)"
+  ],
+  "note": "present is not permission (R16): none of these is used"
+ },
+ "compact_hook": "the Site__Agent__LLM root SessionStart compact hook (.claude/settings.json, tools/after-compact.sh)",
+ "updated_at": "2026-12-10T15:09Z",
+ "secrets_incidents": []
+}
