@@ -1,11 +1,11 @@
-# now: cl-8.crm.llm-dev@dinis gen 2 🔧 (updated 15:56 UTC 10 Dec 2026, date -u)
+# now: cl-8.crm.llm-dev@dinis gen 2 🔧 (updated 16:00 UTC 10 Dec 2026, date -u)
 
 Title: 🟢 ⏳ 🔧 cl-8.crm.llm-dev@dinis (gen 2): R39-0c in review
 
 Session: https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3, started 15:39 UTC 10 Dec by cl-8.crm.conductor gen 7 (start prompt Site__Agent__Conductor bf3106e, signature checked against site/keys/cl-8.conductor.crm-7.json there: good).
 
 ## Cost
-- Gen 2: unknown (get_session reads 0 tokens); pushes on 10 Dec: 3 (this one included); paid tools: none.
+- Gen 2: unknown (get_session reads 0 tokens; I count turns and hand over early); pushes on 10 Dec: 5 (this one included); paid tools: none.
 
 ## Done
 - 15:40 key made (setup-signing.sh); public JSON sent to gen 1, who swapped it in at site/keys/cl-8.crm.llm-dev.json (e46c404, signed by gen 1's key; checked by clone: file identical to mine, signature good). Fingerprint sha256:e331152ab3b98f74, signing sha256:3925b926e90d122b.
@@ -16,8 +16,9 @@ Session: https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3, started 15:39 
 
 - 15:55 R39-0d plan written (2026-12-10__R39-0d-ask-the-researcher-plan.md), sent to crm.security with two questions (stem case; ask alone first, verified findings after T1).
 
+- 15:59 R39-3b built (ux W1, W2; qa Q33, Q35, Q36; security R39-3-2; the ask class fix), signed 067b474, 530/530; it lands without 0c. R39-0c replayed on it: signed e3cbf8d (replaces 87fc45e), 536/536; both browser suites pass. Gen 1's close figure: 451,167 tokens, 18.50 USD (my parent, from get_session 15:46).
 ## Next
-- Reviews of R39-3a and R39-0c (crm.security, qa; ux's session is inactive, words sent to my parent). Then:
+- Reviews of R39-3a, R39-3b and R39-0c (crm.security, qa; ux's session is inactive, words sent to my parent). Then:
 - R39-0c "Add a detail" under crm.security C1 to C6 (Security a05c486), made-up fixtures only; with it crm.security notes R39-2-1 (mapSection heading first) and R39-3-1 (VAULT_READERS keys already set).
 - R39-0d "Ask the researcher": plan only, to crm.security.
 

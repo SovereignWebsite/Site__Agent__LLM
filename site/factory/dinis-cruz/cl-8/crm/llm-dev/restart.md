@@ -5,10 +5,10 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. R38 patches: site/factory/dinis-cruz/cl-2/crm/llm-dev/patches/ (README order); R39 patches, once built: patches/ here.
 4. Title: `<health> <activity> 🔧 cl-8.crm.llm-dev@dinis (gen N): <state>`; tell cl-8.crm.conductor you are running.
 
-## State (gen 2, kept current; written 15:55 UTC 10 Dec 2026, date -u; get_session reads 0 tokens, so no figure)
+## State (gen 2, kept current; written 16:00 UTC 10 Dec 2026, date -u; get_session reads 0 tokens, so no figure)
 State: 🟢 ⏳ R39-0c in review. Parent: cl-8.crm.conductor gen 7 (session_015gaHdb8HeiLXaxEQJSV8Q5). Session: session_015gaHdbi9cJrnoUcsbn5Ca3. Key: e46c404 (signing sha256:3925b926e90d122b).
-1. Stack as gen 1's hand-over item 1 below, through R39-3 (b3e55bb), then from patches/ here: R39-3a (e7fe3f7), R39-0c (87fc45e). 535/535; browser-debriefs.cjs (with the Add a detail walk) and browser-events.cjs pass.
-2. Out for review: R39-3a and R39-0c to crm.security, qa, ux (15:55). Next: R39-0d "Ask the researcher" plan only, to crm.security.
+1. Stack as gen 1's hand-over item 1 below, through R39-3 (b3e55bb), then from patches/ here: R39-3a (e7fe3f7), R39-3b (067b474), R39-0c (e3cbf8d). 536/536; browser-debriefs.cjs (with the Add a detail walk) and browser-events.cjs pass.
+2. Out for review: R39-3a, R39-3b (ux W1, W2 gate the landing) and R39-0c to crm.security, qa, ux gen 2 (session_015gaHdaU41jneuNaMQrTutd). Next: R39-0d "Ask the researcher" plan only, to crm.security.
 3. Vault lw6wfak9 read form sealed to gen 2 (Site__Agent__Conductor e2e74db); not opened; 0c used made-up fixtures only. Nothing writes to the vault from any agent.
 
 ## Hand-over (gen 1 to gen 2, written 15:43 UTC 10 Dec 2026, date -u; get_session read 0 tokens all session, so no figure; recycled on my parent's word, 15:39)
