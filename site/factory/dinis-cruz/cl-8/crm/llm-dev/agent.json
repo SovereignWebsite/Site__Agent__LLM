@@ -41,7 +41,7 @@
     "cl-8.crm.keeper gen 4 (session_015gaHdbu7APNtd5gNLgg298)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-8/crm/start-prompts/cl-8.crm.llm-dev.gen2.md (bf3106e, signed by cl-8.conductor.crm-7@dinis, signature checked by clone)",
-  "state": "🟢 ⏳ holding: review findings only until T1",
+  "state": "🟢 ♻️ handing over (by turns ~330k); holding until T1",
   "waiting_on": [
     {
       "what": "T1 (high), Site__Tool__CRM trust list, ruled before anything lands",
@@ -56,7 +56,7 @@
   ],
   "budget_mode": "No contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "♻️ and hand-over in restart.md at 380k when working on my own; if Dinis is actively working with me, compact instead",
-  "updated": "2026-12-10T16:09Z",
+  "updated": "2026-12-10T16:12Z",
   "secrets_incidents": [],
   "plan": "plan.md",
   "vaults": [
