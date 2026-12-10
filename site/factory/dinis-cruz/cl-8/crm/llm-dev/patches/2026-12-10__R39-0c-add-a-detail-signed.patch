@@ -1,8 +1,8 @@
-From e3cbf8d06e5d9342a63c2633b558f254c12dbc30 Mon Sep 17 00:00:00 2001
+From ae3ac1bb06a8276907eddb3821e805c2953e7649 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 10 Dec 2026 15:54:46 +0000
 Subject: [PATCH] crm: R39-0c "Add a detail" on a person's debrief, signed, one
- new file, create only (on R39-3b)
+ new file, create only (on R39-3c)
 
 Under cl-8.crm.security's A1 to A6 and C1 to C6 (Site__Agent__Security a05c486); made-up fixtures only.
 - crm/site/debrief-add.mjs (new): the path days/<date>/people/<slug>/added/<stem>.json from the reader's own
@@ -23,7 +23,7 @@ Under cl-8.crm.security's A1 to A6 and C1 to C6 (Site__Agent__Security a05c486);
 - A browser check that an ask sits in the page (the class fix is in R39-3b). The footer says what Add a
   detail changes.
 
-node --test 536/536 (debrief-add.test.mjs +6); browser-debriefs.cjs (Add a detail walked at 390 and 1440:
+node --test 538/538 (debrief-add.test.mjs +6); browser-debriefs.cjs (Add a detail walked at 390 and 1440:
 confirm shows the text whole, "You added" after the check, no storage, axe clean) and browser-events.cjs all
 passed; tools/check.sh only the pre-existing axe landmark-unique on three /workshop/ pages.
 
@@ -43,10 +43,10 @@ Co-Authored-By: Claude <noreply@anthropic.com>
  create mode 100644 crm/tests/debrief-add.test.mjs
 
 diff --git a/crm/model/debriefs.mjs b/crm/model/debriefs.mjs
-index 87522f9..285bf94 100644
+index c428992..50230c4 100644
 --- a/crm/model/debriefs.mjs
 +++ b/crm/model/debriefs.mjs
-@@ -172,9 +172,12 @@ function addedSince(v, d) {
+@@ -176,9 +176,12 @@ function addedSince(v, d) {
      const rel = p.slice(pre.length);
      let m;
      if ((m = /^added\/([^/]+)\.json$/.exec(rel))) {
@@ -62,19 +62,19 @@ index 87522f9..285bf94 100644
        const r = read(p);
        if (!r) { bad.push({ path: p, why: 'it could not be read' }); continue; }
 diff --git a/crm/site/app.js b/crm/site/app.js
-index f1cef33..e9c07bd 100644
+index 1d3b655..f769e6b 100644
 --- a/crm/site/app.js
 +++ b/crm/site/app.js
-@@ -33,6 +33,8 @@ import * as TK from './token.mjs'; // the access token: asked once, then kept se
- import { setHTML, addHTML } from './tt.mjs'; // every HTML write goes through one Trusted Types policy (R2-1)
+@@ -34,6 +34,8 @@ import { setHTML, addHTML } from './tt.mjs'; // every HTML write goes through on
  import * as CRUD from './crud.mjs'; // create, edit, delete (a tombstone) and restore on task and initiative pages (slice 2)
  import qrcode from './vendor/qrcode-generator/2.0.4/qrcode.mjs'; // a shared vault's picture at level L when M is too small (create.mjs) // make a vault, then share it: #/create (org-task0081)
+ import './debriefs.mjs'; // qa Q38: loaded here by name, before any readVault call, so v.day_text is there (it registers its reader on load)
 +import * as ADD from './debrief-add.mjs'; // R39-0c: Add a detail, signed, one new file (crm.security A1 to A6, C1 to C6)
 +let ADD_KEEP = { ref: '', text: '' }; // the detail being added, in this tab's memory only (A5)
  import * as DBV from './debriefs-view.mjs'; // R39-1: the mini debriefs, read only (never given to Ask)
  import * as EV from './events.mjs'; import * as EVV from './events-view.mjs'; // R38: events, the batch view and one person's Communication block, read only
  const safeDecode = (s) => { try { return decodeURIComponent(s || ''); } catch { return ''; } }; // a malformed escape reads as no id (security R38-a)
-@@ -865,6 +867,7 @@ const askUnlink = (thread) => ask('Remove this link?', () => [{ path: `crm/links
+@@ -866,6 +868,7 @@ const askUnlink = (thread) => ask('Remove this link?', () => [{ path: `crm/links
  async function doPending() {
    const st = (t, bad) => { $('#w-status').textContent = t; $('#w-status').className = bad ? 'warn' : 'muted'; };
    const p = PENDING;
@@ -82,7 +82,7 @@ index f1cef33..e9c07bd 100644
    if (MODE === 'vault') {
      const { token, source } = TK.pickToken({ held: TOKEN, saved: TOKEN ? '' : await ME.savedToken().catch(() => ''), typed: $('#w-token')?.value });
      if (!token) return st('Not written. ' + CV_.READ_ONLY_LINE, true);
-@@ -875,6 +878,7 @@ async function doPending() {
+@@ -876,6 +879,7 @@ async function doPending() {
      const paths = [...p.files.map((f) => f.path), ...watch];
      let fresh;
      try { fresh = await freshen(CRMV, paths, token); } catch (e) { $('#w-go').disabled = false; return st(STALE.checkFailedText(e), true); }
@@ -90,7 +90,7 @@ index f1cef33..e9c07bd 100644
      const stop = EV.watchStop(p.files, fresh.now);
      if (stop) { for (const w of watch) if (fresh.now[w] != null) FILES[w] = fresh.now[w]; V = readVault(FILES, { vault_id: V?.vault_id }); return st(stop, true); }
      if (fresh.behind) {
-@@ -902,6 +906,7 @@ async function doPending() {
+@@ -903,6 +907,7 @@ async function doPending() {
      TOKEN = token; TOKEN_NOTE = TK.KEPT_NOTE[plan] || '';
    }
    for (const f of p.files) { if (f.text == null) delete FILES[f.path]; else FILES[f.path] = f.text; }
@@ -98,7 +98,7 @@ index f1cef33..e9c07bd 100644
    // In the demo's member view Sam's leads stay Sam's after a write (the overlay is laid again; the files stay as written).
    V = readVault(MODE === 'demo' && demoMemberOn() ? demoMemberFiles(FILES) : FILES, { vault_id: V?.vault_id });
    // The member did it (design, walk 18): say once, on the page where it was done, that the demo keeps nothing.
-@@ -1448,6 +1453,35 @@ async function copyPicture(imgEl) {
+@@ -1449,6 +1454,35 @@ async function copyPicture(imgEl) {
    const png = await new Promise((ok, no) => { const img = new Image(); img.onload = () => { const m = 48, c = document.createElement('canvas'); c.width = img.width * 2 + 2 * m; c.height = img.height * 2 + 2 * m; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, m, m, img.width * 2, img.height * 2); c.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'); }; img.onerror = () => no(new Error('no image')); img.src = URL.createObjectURL(new Blob([bytes], { type })); });
    await navigator.clipboard.write([new ClipboardItem({ [png.type || 'image/png']: png })]);
  }
@@ -134,7 +134,7 @@ index f1cef33..e9c07bd 100644
  function wireActions() {
    if ($('.give img.qr')) OBS.record('key-shown', { page: 'me' });
    document.querySelectorAll('.send-key a').forEach((a) => a.addEventListener('click', () => { OBS.record('share-opened', { page: 'me' }); try { localStorage.setItem(SENT_KEY, '1'); } catch {} setTimeout(route, 300); }));
-@@ -1728,7 +1762,7 @@ function wireActions() {
+@@ -1729,7 +1763,7 @@ function wireActions() {
    $('#add-hot')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Start a case?', () => onboardingFile(V, newCaseId(), { stage: 'invited', org: $('#h-org').value || null, by: me(), at: nowIso() })); });
    $('#welcome-hide')?.addEventListener('click', () => { try { localStorage.setItem(WELCOME_KEY, '1'); } catch {} $('.welcome')?.remove(); });
    $('#decide')?.addEventListener('submit', (ev) => { ev.preventDefault(); const option = ev.submitter?.value; if (!option) return; askAnswer(ev.target.dataset.org, option, ($('#d-note')?.value || '').trim()); });
@@ -143,7 +143,7 @@ index f1cef33..e9c07bd 100644
    $('#edit-lead')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Change this lead?', () => leadEditFile(V, ev.target.dataset.org, { stage: $('#l-stage').value, owner: $('#l-owner').value.trim(), next_step: $('#l-next').value.trim(), next_step_due: $('#l-due').value, links: $('#l-links')?.value, at: nowIso() })); });
    $('#add-org')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Add this company?', () => companyFiles(V, { id: newId('o'), name: $('#o-name').value, domain: $('#o-domain').value, kind: $('#o-kind').value, next_step: $('#o-next').value.trim(), owner: me(), at: nowIso() })); });
    checkKeys();
-@@ -2106,7 +2140,9 @@ function debriefsRoute(date) {
+@@ -2107,7 +2141,9 @@ function debriefsRoute(date) {
  }
  function debriefRoute(date, kind, slug) {
    if (!V) return '<h1>Debriefs</h1><p class="muted">Open a vault first.</p>';

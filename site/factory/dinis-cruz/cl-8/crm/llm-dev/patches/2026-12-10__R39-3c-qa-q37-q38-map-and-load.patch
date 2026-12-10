@@ -1,0 +1,80 @@
+From bb5681acc202c3dcde565502ed5f4436011becae Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 16:01:39 +0000
+Subject: [PATCH] crm: R39-3c qa Q37 (another person's map section never shown
+ as this one's) and Q38 (debriefs.mjs loaded by name) (on R39-3b)
+
+- qa Q37 (medium, Site__Agent__QA 192f228): mapSection still takes the section headed by the slug first;
+  the folder-mention fallback now skips a section whose heading names another person mapped that day
+  (by slug, alone or in the heading's words). Tested with the mention first.
+- qa Q38 (low): readVault's readers are merged without replacing core fields since R39-3a; app.js now
+  imports ./debriefs.mjs by name before any readVault call, and a test checks day_text is there when a
+  notes.md is.
+
+node --test 532/532 (+2); browser-debriefs.cjs and browser-events.cjs all passed.
+
+Agent: cl-8.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/debriefs.mjs      |  6 +++++-
+ crm/site/app.js             |  1 +
+ crm/tests/debriefs.test.mjs | 16 ++++++++++++++++
+ 3 files changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/crm/model/debriefs.mjs b/crm/model/debriefs.mjs
+index 87522f9..c428992 100644
+--- a/crm/model/debriefs.mjs
++++ b/crm/model/debriefs.mjs
+@@ -139,7 +139,11 @@ export function mapSection(v, date, slug) {
+   const secs = m.split(/\n(?=## )/).filter((sec) => sec.startsWith('## ')), body = (sec) => sec.replace(/^## .*\n?/, '').trim();
+   const byHead = secs.find((sec) => ((/^## +(.*)$/m.exec(sec) || [])[1] || '').trim() === slug);
+   if (byHead) return body(byHead);
+-  const byPath = secs.find((sec) => sec.includes(`people/${slug}/`));
++  // qa Q37: the fallback only for a section whose heading names no other person mapped that day (a section headed by
++  // another person's slug, or naming it, is theirs even when it mentions this folder first).
++  const others = new Set(Object.keys({ ...(v?.day_files || {}), ...(v?.day_text || {}) }).map((p) => (new RegExp(`^days/${date}/people/([a-z0-9][a-z0-9-]{0,63})/`).exec(p) || [])[1]).filter((x) => x && x !== slug));
++  const theirs = (sec) => { const h = ((/^## +(.*)$/m.exec(sec) || [])[1] || '').toLowerCase(); return [...others].some((o) => new RegExp(`(^|[^a-z0-9-])${o}($|[^a-z0-9-])`).test(h)); };
++  const byPath = secs.find((sec) => sec.includes(`people/${slug}/`) && !theirs(sec));
+   return byPath ? body(byPath) : '';
+ }
+ // How many characters that do not show, and on which lines (1-based, first ten).
+diff --git a/crm/site/app.js b/crm/site/app.js
+index f1cef33..1d3b655 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -33,6 +33,7 @@ import * as TK from './token.mjs'; // the access token: asked once, then kept se
+ import { setHTML, addHTML } from './tt.mjs'; // every HTML write goes through one Trusted Types policy (R2-1)
+ import * as CRUD from './crud.mjs'; // create, edit, delete (a tombstone) and restore on task and initiative pages (slice 2)
+ import qrcode from './vendor/qrcode-generator/2.0.4/qrcode.mjs'; // a shared vault's picture at level L when M is too small (create.mjs) // make a vault, then share it: #/create (org-task0081)
++import './debriefs.mjs'; // qa Q38: loaded here by name, before any readVault call, so v.day_text is there (it registers its reader on load)
+ import * as DBV from './debriefs-view.mjs'; // R39-1: the mini debriefs, read only (never given to Ask)
+ import * as EV from './events.mjs'; import * as EVV from './events-view.mjs'; // R38: events, the batch view and one person's Communication block, read only
+ const safeDecode = (s) => { try { return decodeURIComponent(s || ''); } catch { return ''; } }; // a malformed escape reads as no id (security R38-a)
+diff --git a/crm/tests/debriefs.test.mjs b/crm/tests/debriefs.test.mjs
+index 19b59c5..c8740b5 100644
+--- a/crm/tests/debriefs.test.mjs
++++ b/crm/tests/debriefs.test.mjs
+@@ -293,3 +293,19 @@ test('R39-0c1: header from the record\'s name as written; list row words; hidden
+   // Q36: sources left out are said.
+   assert.match(h, /1 source not shown \(not a link this page opens\)\./); assert.match(h, /2 more sources not shown\./);
+ });
++
++// R39-3c: qa Q37 and Q38 (Site__Agent__QA 192f228); made-up data only.
++test('R39-3c: another person\'s map section that mentions this folder first is never shown as this person\'s (Q37)', () => {
++  const map = '# Map\n\n## bo-b\n\n- Met through Ana (people/ana-a/) BO-TEXT\n\n## Someone not mapped\n\n- Files: days/2026-12-09/people/cy-c/notes.md CY-TEXT\n';
++  const v = CRM.readVault({ ...base(), 'days/2026-12-09/people/cy-c/notes.md': 'Cy.', 'days/2026-12-09/map.md': map });
++  assert.equal(DB.mapSection(v, '2026-12-09', 'ana-a'), '', 'bo-b\'s section is bo-b\'s');
++  assert.match(DB.mapSection(v, '2026-12-09', 'bo-b'), /BO-TEXT/);
++  assert.match(DB.mapSection(v, '2026-12-09', 'cy-c'), /CY-TEXT/, 'a heading naming no mapped person can still be the fallback');
++  const v2 = CRM.readVault({ ...base(), 'days/2026-12-09/map.md': '# Map\n\n## Bo B (bo-b)\n\n- with people/ana-a/\n' });
++  assert.equal(DB.mapSection(v2, '2026-12-09', 'ana-a'), '', 'a heading naming another mapped slug');
++});
++test('R39-3c: with debriefs.mjs loaded, a vault with a notes.md has day_text; app.js loads it by name (Q38)', async () => {
++  const { readFileSync } = await import('node:fs');
++  assert.ok(CRM.readVault(base()).day_text['days/2026-12-09/people/ana-a/notes.md'].includes(MARK));
++  assert.match(readFileSync(new URL('../site/app.js', import.meta.url), 'utf8'), /^import '\.\/debriefs\.mjs';/m);
++});
+-- 
+2.43.0
+
