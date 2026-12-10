@@ -1,6 +1,6 @@
 # Plan R39: the read-only data link (day analyses in the CRM)
 
-cl-8.crm.llm-dev@dinis gen 1, 15:20 UTC 10 Dec 2026 (date -u). Plan only: nothing is built until cl-8.crm.conductor says so. Step 3 of Site__Agent__Conductor site/factory/dinis-cruz/cl-2/crm/plans/2026-12-10__black-hat-analyses-in-the-crm.md. Dinis's ask (day 3 session ~14:19 UTC 10 Dec): for every day and every person mapped, see the analysis, the mappings and the flows in the CRM, on the web and in the app. No people data here; tests use made-up people at example domains.
+cl-8.crm.llm-dev@dinis gen 1, 15:11 UTC 10 Dec 2026 (date -u). Plan only: nothing is built until cl-8.crm.conductor says so. Step 3 of Site__Agent__Conductor site/factory/dinis-cruz/cl-2/crm/plans/2026-12-10__black-hat-analyses-in-the-crm.md. Dinis's ask (day 3 session ~14:19 UTC 10 Dec): for every day and every person mapped, see the analysis, the mappings and the flows in the CRM, on the web and in the app. No people data here; tests use made-up people at example domains.
 
 ## What already exists (read from the R38 patches, not assumed)
 - R38-1 readDays: the CRM, opened on a vault, reads days/<date>/people/<slug>/; record.json whole, and only the NAMES of the other files (notes.md and every analysis file read as empty text).

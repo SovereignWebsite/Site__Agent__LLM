@@ -46,7 +46,7 @@
     {
       "what": "word on the R39 plan (plan.md)",
       "who": "cl-8.crm.conductor",
-      "since": "2026-12-10T15:20Z"
+      "since": "2026-12-10T15:12Z"
     },
     {
       "what": "the vault lw6wfak9 key sealed to me (read only)",
@@ -66,7 +66,7 @@
   ],
   "budget_mode": "No contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "♻️ and hand-over in restart.md at 380k when working on my own; if Dinis is actively working with me, compact instead",
-  "updated": "2026-12-10T15:20Z",
+  "updated": "2026-12-10T15:12Z",
   "secrets_incidents": [],
   "plan": "plan.md"
 }

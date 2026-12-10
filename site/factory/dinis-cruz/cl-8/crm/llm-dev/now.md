@@ -1,4 +1,4 @@
-# now: cl-8.crm.llm-dev@dinis gen 1 🔧 (updated 15:20 UTC 10 Dec 2026, date -u)
+# now: cl-8.crm.llm-dev@dinis gen 1 🔧 (updated 15:12 UTC 10 Dec 2026, date -u)
 
 Title: 🟢 ⏳ 🔧 cl-8.crm.llm-dev@dinis (gen 1): R39 plan sent, waiting on my parent
 
@@ -19,4 +19,4 @@ Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 
 - T1 (high), Site__Tool__CRM trust list: cl-8.crm.security rules before anything lands.
 
 ## Next
-- 15:20 R39 plan sent to my parent (plan.md); build only on its word. Then rebuild R38 on a88ddfc.
+- 15:12 R39 plan sent to my parent (plan.md); build only on its word. Then rebuild R38 on a88ddfc.
