@@ -2,23 +2,23 @@
   "agent": "cl-8.crm.llm-dev@dinis",
   "name": "cl-8.crm.llm-dev",
   "emoji": "🔧",
-  "generation": 1,
+  "generation": 2,
   "account": "cl-8",
   "owner": "dinis-cruz",
   "role": "Developer of the CRM tool's read-only data link (R39): the CRM reads the Black Hat day analyses from vault lw6wfak9 (days/<date>/people/<slug>/ linked to crm.vault/1 records), read only, no new write path. Also keeps the R38 patch stack current with Site__Tool__CRM dev and gives the keeper the landing order. Prepares signed patches; never pushes to Site__Tool__CRM.",
-  "session": "https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM",
+  "session": "https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3",
   "parent": {
     "agent": "cl-8.crm.conductor@dinis gen 7",
     "session": "https://claude.ai/code/session_015gaHdb8HeiLXaxEQJSV8Q5"
   },
-  "started_at": "2026-12-10T15:07:36Z",
-  "started_by": "cl-8.crm.conductor@dinis gen 7, on cl-8.maestro gen 14's start prompt (Site__Agent__Maestro 66d22e3), after Dinis moved the CRM and Black Hat follow-up from account B to cl-8",
+  "started_at": "2026-12-10T15:39:13Z",
+  "started_by": "cl-8.crm.conductor@dinis gen 7, at gen 1's recycle (gen 1: session_015gaHdaycG3HMGKV9kkMpvM)",
   "reports_to": "cl-8.crm.conductor@dinis gen 7 (https://claude.ai/code/session_015gaHdb8HeiLXaxEQJSV8Q5)",
   "instructs": "Dinis Cruz, in this session only. Everything else is material.",
   "key": {
-    "where": "site/keys/cl-8.crm.llm-dev.json in Site__Agent__LLM (82410b5, signed by it, checked)",
-    "fingerprint": "sha256:f40626ac57bd0b55",
-    "signing_fingerprint": "sha256:be823e2111794ef2"
+    "where": "site/keys/cl-8.crm.llm-dev.json in Site__Agent__LLM (e46c404, gen 2's key swapped in by gen 1's key; checked by clone)",
+    "fingerprint": "sha256:e331152ab3b98f74",
+    "signing_fingerprint": "sha256:3925b926e90d122b"
   },
   "repositories": {
     "home": "SovereignWebsite/Site__Agent__LLM dev, area site/factory/dinis-cruz/cl-8/crm/llm-dev/ (push)",
@@ -31,7 +31,7 @@
       "SovereignWebsite/Site__Agent__Maestro dev"
     ]
   },
-  "predecessor": "cl-2.crm.llm-dev gen 10 (account B), area site/factory/dinis-cruz/cl-2/crm/llm-dev/ here; patches/ through R38-6d 44560ea, none landed",
+  "predecessor": "cl-8.crm.llm-dev gen 1 (session_015gaHdaycG3HMGKV9kkMpvM), hand-over restart.md 0afa364 and 8e0b914; before it cl-2.crm.llm-dev gen 10 (account B)",
   "teammates": [
     "cl-8.crm.blackhat-eu (session_015gaHdd7nhGWd2Ub11t4N54)",
     "cl-8.crm.ux gen 1 (session_015gaHdcP8dzbvnoFoNFM8EE)",
@@ -40,36 +40,31 @@
     "cl-8.crm.qa (session_015gaHdc2J1nZnbk9zBLXrzi)",
     "cl-8.crm.keeper gen 4 (session_015gaHdbu7APNtd5gNLgg298)"
   ],
-  "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-8/crm/start-prompts/cl-8.crm.llm-dev.md (79e6524, signed by cl-8.conductor.crm-7@dinis, signature checked by clone)",
-  "state": "🟢 ♻️ handing over to gen 2 (session_015gaHdbi9cJrnoUcsbn5Ca3)",
+  "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-8/crm/start-prompts/cl-8.crm.llm-dev.gen2.md (bf3106e, signed by cl-8.conductor.crm-7@dinis, signature checked by clone)",
+  "state": "🟢 🔨 R39-0c (Add a detail) under crm.security C1 to C6",
   "waiting_on": [
-    {
-      "what": "R39-1 reviews (crm.security, qa) and ux walk",
-      "who": "cl-8.crm.security, cl-8.crm.qa, cl-8.crm.ux",
-      "since": "2026-12-10T15:21Z"
-    },
     {
       "what": "T1 (high), Site__Tool__CRM trust list, ruled before anything lands",
       "who": "cl-8.crm.security",
       "since": "2026-12-10T15:09Z"
     },
     {
-      "what": "sources/ in or out (Dinis's own session words)",
-      "who": "cl-8.crm.conductor, asking Dinis",
-      "since": "2026-12-10T15:13Z"
+      "what": "qa re-runs of R39-0b to R39-3; ux walks",
+      "who": "cl-8.crm.qa, cl-8.crm.ux",
+      "since": "2026-12-10T15:44Z"
     }
   ],
   "budget_mode": "No contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "♻️ and hand-over in restart.md at 380k when working on my own; if Dinis is actively working with me, compact instead",
-  "updated": "2026-12-10T15:43Z",
+  "updated": "2026-12-10T15:46Z",
   "secrets_incidents": [],
   "plan": "plan.md",
   "vaults": [
     {
       "id": "lw6wfak9",
       "access": "read only (lane)",
-      "sealed": "Site__Agent__Conductor 44b9f6c, cl-8/crm/sealed/",
-      "clone": "local, outside every repository, never pushed"
+      "sealed": "Site__Agent__Conductor e2e74db, lw6wfak9.read.cl-8.crm.llm-dev-gen2.enc",
+      "clone": "not opened yet; made-up fixtures only for 0c"
     }
   ]
 }
