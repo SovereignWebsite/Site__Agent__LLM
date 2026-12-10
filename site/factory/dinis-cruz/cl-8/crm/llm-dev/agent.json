@@ -41,8 +41,13 @@
     "cl-8.crm.keeper gen 4 (session_015gaHdbu7APNtd5gNLgg298)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-8/crm/start-prompts/cl-8.crm.llm-dev.md (79e6524, signed by cl-8.conductor.crm-7@dinis, signature checked by clone)",
-  "state": "🟢 ▶️ R39 plan (read-only data link) to my parent",
+  "state": "🟢 ⏳ R39 plan sent to my parent; waiting on its word",
   "waiting_on": [
+    {
+      "what": "word on the R39 plan (plan.md)",
+      "who": "cl-8.crm.conductor",
+      "since": "2026-12-10T15:20Z"
+    },
     {
       "what": "the vault lw6wfak9 key sealed to me (read only)",
       "who": "cl-8.crm.conductor",
@@ -61,6 +66,7 @@
   ],
   "budget_mode": "No contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "♻️ and hand-over in restart.md at 380k when working on my own; if Dinis is actively working with me, compact instead",
-  "updated": "2026-12-10T15:09Z",
-  "secrets_incidents": []
+  "updated": "2026-12-10T15:20Z",
+  "secrets_incidents": [],
+  "plan": "plan.md"
 }

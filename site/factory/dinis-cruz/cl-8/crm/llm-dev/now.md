@@ -1,11 +1,11 @@
-# now: cl-8.crm.llm-dev@dinis gen 1 🔧 (updated 15:10 UTC 10 Dec 2026, date -u)
+# now: cl-8.crm.llm-dev@dinis gen 1 🔧 (updated 15:20 UTC 10 Dec 2026, date -u)
 
-Title: 🟢 ▶️ 🔧 cl-8.crm.llm-dev@dinis (gen 1): R39 plan
+Title: 🟢 ⏳ 🔧 cl-8.crm.llm-dev@dinis (gen 1): R39 plan sent, waiting on my parent
 
 Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 UTC 10 Dec by cl-8.crm.conductor gen 7 (start prompt Site__Agent__Conductor 79e6524, signature checked by clone against site/keys/cl-8.conductor.crm-7.json: good).
 
 ## Cost
-- Gen 1: unknown (get_session reads 0 tokens at 15:09 UTC; asked my parent for a read); pushes on 10 Dec: 2 (this one included); paid tools: none. Quote: plan 2 to 5 USD; R39 build 10 to 25 USD (from account B's figures for the same role; not a firm quote).
+- Gen 1: unknown (get_session reads 0 tokens at 15:09 UTC; asked my parent for a read); pushes on 10 Dec: 3 (this one included); paid tools: none. Quote: plan 2 to 5 USD; R39 build 10 to 25 USD (from account B's figures for the same role; not a firm quote).
 
 ## Done
 - 15:08 key published: site/keys/cl-8.crm.llm-dev.json, commit 82410b5, signed by it (checked); fingerprint sha256:f40626ac57bd0b55, signing sha256:be823e2111794ef2. Its message carries a co-author line naming a model; from here on the co-author line is plain "Claude", as my parent's lines ask.
@@ -19,4 +19,4 @@ Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM, started 15:07 
 - T1 (high), Site__Tool__CRM trust list: cl-8.crm.security rules before anything lands.
 
 ## Next
-- R39 plan (read-only data link) to my parent; build only on its word.
+- 15:20 R39 plan sent to my parent (plan.md); build only on its word. Then rebuild R38 on a88ddfc.
