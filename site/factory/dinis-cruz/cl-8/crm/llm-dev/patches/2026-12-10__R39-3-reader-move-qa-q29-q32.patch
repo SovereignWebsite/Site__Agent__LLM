@@ -1,0 +1,331 @@
+From b3e55bbdcf3157e70582465bd4250aeea27e4b59 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 15:41:32 +0000
+Subject: [PATCH] crm: R39-3 reader out of crm.mjs; qa Q29 to Q32; crm.security
+ R39-0b-1, 0b-3; ux words (on R39-2)
+
+cl-8.crm.conductor (15:36 UTC 10 Dec): the notes reader moves from crm.mjs to crm/model/debriefs.mjs (iOS reuses it), no
+baseline raise: crm.mjs gains VAULT_READERS on two existing lines (3,252 lines, as on R38-6d) and debriefs.mjs registers
+readNotes on load. crm.security R39-0b-1 (low): an addition's signer field is unchecked, so it now reads "Says it was
+signed by <fp>; not checked." (never "signed by"); 0b-3: the event Ask records and both event pages in the leak test.
+qa (QA f6b2dd4): Q29 dates that are not real are not listed and a day address that is not one is Not found; Q30 the
+record's own error is shown; Q31 an uncovered day's date once; Q32 "The debrief is empty." ux gen 1: "Not signed:
+who added this is not checked.", "Answered by N findings, shown above.", "Could not show N files:", and on page D
+"This day's map has no section per person yet, so the links are not shown."
+
+Agent: cl-8.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_015gaHdaycG3HMGKV9kkMpvM
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs           | 16 ++---------
+ crm/model/debriefs.mjs      | 37 ++++++++++++++++++++------
+ crm/site/debriefs-view.mjs  | 19 +++++++------
+ crm/tests/debriefs.test.mjs | 53 ++++++++++++++++++++++++++++++++-----
+ crm/tests/events.test.mjs   |  1 +
+ 5 files changed, 89 insertions(+), 37 deletions(-)
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 84879b0..378e4b8 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -197,18 +197,7 @@ export function checkLink(raw) {
+   if (/^[0-9.]+$/.test(u.hostname) || !/[a-z0-9-]\.[a-z]{2,}\.?$/.test(u.hostname)) return { error: 'its link goes to a host that is not a public name' };
+   return { url: u.href, host: u.hostname };
+ }
+-export const DRAFT_MAX = 65536;
+-// R39-1 (cl-8.crm.llm-dev, 10 Dec 2026): the mini debrief an event agent wrote from Dinis's memo about a person,
+-// days/<date>/people/<slug>/notes.md, kept as its text (256 KB at most, no NUL; else "\u0000" and why) in v.day_text,
+-// apart from day_files so no R38 rule changes. Read only: nothing writes it. Never given to Ask, the agent or the build.
+-// R39-2: also the day's own map.md, wrap.md and ideas.md, and a company's debrief days/<date>/orgs/<slug>.md, under the
+-// same cap and rules (crm.security R39-1-2).
+-export const NOTES_RE = /^days\/\d{4}-\d{2}-\d{2}\/(people\/[a-z0-9][a-z0-9-]{0,63}\/notes|map|wrap|ideas|orgs\/[a-z0-9][a-z0-9-]{0,63})\.md$/;
+-export const NOTES_MAX = 262144;
+-function notesText(t) {
+-  t = typeof t === 'string' ? t : '';
+-  return new TextEncoder().encode(t).length > NOTES_MAX ? '\u0000too long' : t.includes('\u0000') ? '\u0000unreadable' : t;
+-}
++export const DRAFT_MAX = 65536, VAULT_READERS = []; // VAULT_READERS: (files) => extra fields, registered by other modules (R39: crm/model/debriefs.mjs)
+ function dayFileText(p, t) {
+   t = typeof t === 'string' ? t : '';
+   if (p.endsWith('.json')) return t;
+@@ -251,8 +240,7 @@ export function readVault(files, { vault_id = null } = {}) {
+     // never changes; agreed by cl-2.crm.gmail and outreach gen 2, 8 Dec 2026).
+     // Only when there are any, so /api/v1's frozen readVault answers stay the same for vaults without them.
+     // R38: event records and day folders as found (.json text kept, other files by name only), only when a vault has them; crm/model/events.mjs reads them.
+-    ...(Object.keys(files).some((p) => /^(days|crm\/gatherings|crm\/follow-up|crm\/materials)\//.test(p)) ? { day_files: Object.fromEntries(Object.keys(files).filter((p) => /^(days|crm\/gatherings|crm\/follow-up|crm\/materials)\//.test(p)).sort().map((p) => [p, dayFileText(p, files[p])])) } : {}),
+-    ...(Object.keys(files).some((p) => NOTES_RE.test(p)) ? { day_text: Object.fromEntries(Object.keys(files).filter((p) => NOTES_RE.test(p)).sort().map((p) => [p, notesText(files[p])])) } : {}),
++    ...(Object.keys(files).some((p) => /^(days|crm\/gatherings|crm\/follow-up|crm\/materials)\//.test(p)) ? { day_files: Object.fromEntries(Object.keys(files).filter((p) => /^(days|crm\/gatherings|crm\/follow-up|crm\/materials)\//.test(p)).sort().map((p) => [p, dayFileText(p, files[p])])) } : {}), ...Object.assign({}, ...VAULT_READERS.map((r) => r(files))),
+     ...(Object.keys(files).some((p) => /^drafts\/[^/]+\.placed\.json$/.test(p)) ? { placements: Object.keys(files).filter((p) => /^drafts\/[^/]+\.placed\.json$/.test(p)).sort().map((p) => json(files[p])) } : {}),
+     sent: under(files, 'sent/'),
+     threads: under(files, 'mail/threads/'),
+diff --git a/crm/model/debriefs.mjs b/crm/model/debriefs.mjs
+index 8ef1d21..a3e9c4e 100644
+--- a/crm/model/debriefs.mjs
++++ b/crm/model/debriefs.mjs
+@@ -3,7 +3,22 @@
+ // One debrief per person per day: the event agent's days/<date>/people/<slug>/record.json (bh.person/1) for the header and
+ // its notes.md (readVault's v.day_text) for the text. Read only: nothing here writes, reads the page or the network.
+ // Runs the same in Node and the browser (build-site copies it next to crm.mjs). By cl-8.crm.llm-dev@dinis gen 1. Apache-2.0.
++import { VAULT_READERS } from './crm.mjs';
+ const DAY = /^\d{4}-\d{2}-\d{2}$/;
++// qa Q29: a date that is real (not 2026-13-45, not 2026-02-30), as R38's Q14.
++export const realDay = (x) => { if (!DAY.test(String(x || ''))) return false; const t = Date.parse(`${x}T00:00:00Z`); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === x; };
++// R39-1, moved here from crm.mjs (cl-8.crm.conductor, 15:36 UTC: the notes reader lives with the debriefs, iOS reuses it;
++// crm.mjs keeps its line baseline). readVault keeps, as text in v.day_text, the person's notes.md, the day's map.md,
++// wrap.md and ideas.md and a company's days/<date>/orgs/<slug>.md: 256 KB at most, no NUL (else "\u0000" and why).
++// Registered on load through crm.mjs VAULT_READERS, so a vault read before this module loads has no day_text.
++export const NOTES_RE = /^days\/\d{4}-\d{2}-\d{2}\/(people\/[a-z0-9][a-z0-9-]{0,63}\/notes|map|wrap|ideas|orgs\/[a-z0-9][a-z0-9-]{0,63})\.md$/;
++export const NOTES_MAX = 262144;
++const notesText = (t) => { t = typeof t === 'string' ? t : ''; return new TextEncoder().encode(t).length > NOTES_MAX ? '\u0000too long' : t.includes('\u0000') ? '\u0000unreadable' : t; };
++export function readNotes(files) {
++  const ps = Object.keys(files || {}).filter((p) => NOTES_RE.test(p)).sort();
++  return ps.length ? { day_text: Object.fromEntries(ps.map((p) => [p, notesText(files[p])])) } : {};
++}
++if (!VAULT_READERS.includes(readNotes)) VAULT_READERS.push(readNotes);
+ const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/; // also the shared people/<slug>.json id
+ const REC = /^days\/(\d{4}-\d{2}-\d{2})\/people\/([a-z0-9][a-z0-9-]{0,63})\/record\.json$/;
+ const NOTES = /^days\/(\d{4}-\d{2}-\d{2})\/people\/([a-z0-9][a-z0-9-]{0,63})\/notes\.md$/;
+@@ -44,7 +59,7 @@ export function allDebriefs(v) {
+   const by = new Map(), files = v.day_files || {}, text = v.day_text || {};
+   const at = (date, slug, kind = 'person') => { const k = `${kind}/${date}/${slug}`; if (!by.has(k)) by.set(k, { date, slug, kind, record: null, error: '', text: null, textError: '' }); return by.get(k); };
+   for (const p of Object.keys(files)) {
+-    const m = REC.exec(p); if (!m) continue;
++    const m = REC.exec(p); if (!m || !realDay(m[1])) continue;
+     const d = at(m[1], m[2]);
+     let r = null; try { r = JSON.parse(files[p]); } catch { d.error = 'it is not valid JSON'; continue; }
+     if (!r || typeof r !== 'object' || Array.isArray(r)) d.error = 'it is not a record';
+@@ -52,7 +67,7 @@ export function allDebriefs(v) {
+     else d.record = r;
+   }
+   for (const [p, t] of Object.entries(text)) {
+-    const m = NOTES.exec(p) || ORG.exec(p); if (!m) continue;
++    const m = NOTES.exec(p) || ORG.exec(p); if (!m || !realDay(m[1])) continue;
+     const d = at(m[1], m[2], NOTES.test(p) ? 'person' : 'company');
+     if (typeof t === 'string' && t.startsWith('\u0000')) d.textError = t === '\u0000too long' ? 'It is too long to show here (over 256 KB).' : 'It could not be read.';
+     else d.text = String(t ?? '');
+@@ -84,14 +99,14 @@ function row(v, d) {
+ }
+ 
+ // The days that hold debriefs, oldest first.
+-export const debriefDays = (v) => [...new Set([...allDebriefs(v).map((d) => d.date), ...Object.keys(v?.day_text || {}).map((p) => (/^days\/(\d{4}-\d{2}-\d{2})\/(wrap|ideas|map)\.md$/.exec(p) || [])[1]).filter(Boolean)])].sort();
++export const debriefDays = (v) => [...new Set([...allDebriefs(v).map((d) => d.date), ...Object.keys(v?.day_text || {}).map((p) => (/^days\/(\d{4}-\d{2}-\d{2})\/(wrap|ideas|map)\.md$/.exec(p) || [])[1]).filter(realDay)])].sort();
+ // One day's debriefs, newest memo first (by the record's added_at), then by name (ux section 7: no "New" mark yet).
+ export function debriefsOn(v, date, kind = 'person') {
+-  if (!DAY.test(String(date || ''))) return [];
++  if (!realDay(date)) return [];
+   return allDebriefs(v).filter((d) => d.date === date && d.kind === kind).sort((a, b) => (b.at || '').localeCompare(a.at || '') || a.name.localeCompare(b.name));
+ }
+ export function debrief(v, date, slug, kind = 'person') {
+-  if (!DAY.test(String(date || '')) || !SLUG.test(String(slug || ''))) return null;
++  if (!realDay(date) || !SLUG.test(String(slug || ''))) return null;
+   return allDebriefs(v).find((d) => d.date === date && d.slug === slug && d.kind === kind) || null;
+ }
+ // The other days this person (or company) has a debrief on (same slug and kind), for "Also met on".
+@@ -107,10 +122,16 @@ function companyRow(v, d) {
+ // R39-2: the day's own texts (wrap.md, ideas.md, map.md), each as kept by readVault: text, or null, or { error }.
+ export function dayTexts(v, date) {
+   const t = v?.day_text || {}, one = (n) => { const x = t[`days/${date}/${n}.md`]; return x === undefined ? null : String(x).startsWith('\u0000') ? { error: x === '\u0000too long' ? 'too long' : 'unreadable' } : String(x); };
+-  return DAY.test(String(date || '')) ? { wrap: one('wrap'), ideas: one('ideas'), map: one('map') } : { wrap: null, ideas: null, map: null };
++  return realDay(date) ? { wrap: one('wrap'), ideas: one('ideas'), map: one('map') } : { wrap: null, ideas: null, map: null };
+ }
+ // R39-2: this person's own section of the day's map.md (ux gen 1, 15:19 UTC): the "## " section whose heading is their
+ // slug, or names their folder (people/<slug>/); '' when the day has no map or no section for them.
++// ux gen 1 (15:38 UTC): whether the day's map has any per-person section (a "## " heading that is a slug of that day, or
++// a section naming a person folder), so page D can say once that it has none.
++export function mapHasPeople(v, date) {
++  const m = dayTexts(v, date).map;
++  return typeof m === 'string' && allDebriefs(v).some((d) => d.kind === 'person' && d.date === date && mapSection(v, date, d.slug));
++}
+ export function mapSection(v, date, slug) {
+   const m = dayTexts(v, date).map;
+   if (typeof m !== 'string') return '';
+@@ -167,8 +188,8 @@ function addedSince(v, d) {
+     if (r.schema !== 'bh.research-ask/1' || !refOk(r)) { bad.push({ path, why: r.schema !== 'bh.research-ask/1' ? 'it is not bh.research-ask/1' : 'it names another debrief' }); continue; }
+     const what = typeof r.what === 'string' ? r.what : '';
+     if (!what.trim() || bytes(what) > ASK_MAX) { bad.push({ path, why: !what.trim() ? 'it has no question' : 'its question is over 1 KB' }); continue; }
+-    const rep = replies.get(stem)?.r, answered = items.some((i) => i.kind === 'finding' && i.ask === stem) || (Array.isArray(rep?.answer_findings) && rep.answer_findings.length > 0);
+-    items.push({ kind: 'ask', at: ISO.test(String(r.created || r.at || '')) ? String(r.created || r.at) : '', by: str(r.by, 100), what, state: answered ? 'answered' : rep ? 'taken' : 'waiting', stem, path });
++    const rep = replies.get(stem)?.r, byAsk = items.filter((i) => i.kind === 'finding' && i.ask === stem).length, listed = Array.isArray(rep?.answer_findings) ? rep.answer_findings.length : 0, answers = Math.max(byAsk, listed), answered = answers > 0;
++    items.push({ kind: 'ask', answers, at: ISO.test(String(r.created || r.at || '')) ? String(r.created || r.at) : '', by: str(r.by, 100), what, state: answered ? 'answered' : rep ? 'taken' : 'waiting', stem, path });
+   }
+   for (const [stem, { path }] of replies) if (!asks.has(stem)) bad.push({ path, why: 'there is no ask beside it' });
+   items.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+diff --git a/crm/site/debriefs-view.mjs b/crm/site/debriefs-view.mjs
+index 31ad8aa..d76d16c 100644
+--- a/crm/site/debriefs-view.mjs
++++ b/crm/site/debriefs-view.mjs
+@@ -2,7 +2,7 @@
+ // as written). app.js routes #/debriefs, #/debriefs/<date> and #/debrief/<date>/person/<slug> here. Vault text goes into
+ // the page only escaped (esc), the same as every R38 view; links only through checkLink (https, plain public host, shown).
+ // Nothing here writes, reads the page or the network; nothing here is given to Ask. By cl-8.crm.llm-dev@dinis gen 1. Apache-2.0.
+-import { allDebriefs, debriefDays, debriefsOn, debrief, otherDays, hiddenChars, splitQuestions, dayTexts } from './debriefs.mjs';
++import { allDebriefs, debriefDays, debriefsOn, debrief, otherDays, hiddenChars, splitQuestions, dayTexts, mapHasPeople, realDay } from './debriefs.mjs';
+ import { gatherings } from './events.mjs';
+ import { checkLink } from './crm.mjs';
+ 
+@@ -71,12 +71,12 @@ function sinceBlock(d) {
+   const { items, bad } = d.since;
+   if (!items.length && !bad.length) return '';
+   const one = (i) => i.kind === 'addition'
+-    ? `<li class="added"><p><strong>Added by ${esc(i.by)}, ${esc(when(i.at))}</strong> <span class="small muted">(${i.signer ? `signed by ${esc(i.signer)}` : 'not signed'})</span></p>${hiddenNote(i.text)}<div class="debrief-text">${renderText(i.text)}</div></li>`
++    ? `<li class="added"><p><strong>Added by ${esc(i.by)}, ${esc(when(i.at))}</strong></p><p class="small muted">${i.signer ? `Says it was signed by ${esc(i.signer)}; not checked.` : 'Not signed: who added this is not checked.'}</p>${hiddenNote(i.text)}<div class="debrief-text">${renderText(i.text)}</div></li>`
+     : i.kind === 'finding'
+     ? `<li class="finding"><p><strong>Research by ${esc(i.by)}, ${esc(when(i.at))}</strong> <span class="small warn">Not from a known researcher</span></p>${i.field ? `<p class="small muted">${esc(i.field)}${i.confidence ? `, ${esc(i.confidence)}` : ''}</p>` : ''}${hiddenNote(i.claim)}<p>${esc(i.claim)}</p>${sourcesHtml(i.sources)}</li>`
+-    : `<li class="ask"><p><strong>Asked ${esc(when(i.at))}${i.by ? ` by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p><p class="small muted">${i.state === 'answered' ? 'Answered: see the research here.' : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
++    : `<li class="ask"><p><strong>Asked ${esc(when(i.at))}${i.by ? ` by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p><p class="small muted">${i.state === 'answered' ? `Answered by ${i.answers} ${i.answers === 1 ? 'finding' : 'findings'}, shown above.` : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
+   return `<section aria-labelledby="since-h"><h2 id="since-h">Added since</h2>${items.length ? `<ul class="since">${items.map(one).join('')}</ul>` : ''}
+-  ${bad.length ? `<p class="small warn">Could not use ${bad.length} ${bad.length === 1 ? 'file' : 'files'} here:</p><ul class="small">${bad.map((b) => `<li><code>${esc(b.path)}</code>: ${esc(b.why)}</li>`).join('')}</ul>` : ''}</section>`;
++  ${bad.length ? `<p class="small warn">Could not show ${bad.length} ${bad.length === 1 ? 'file' : 'files'}:</p><ul class="small">${bad.map((b) => `<li><code>${esc(b.path)}</code>: ${esc(b.why)}</li>`).join('')}</ul>` : ''}</section>`;
+ }
+ const pagePath = (d) => `#/debrief/${enc(d.date)}/${d.kind === 'company' ? 'company' : 'person'}/${enc(d.slug)}`;
+ const orgOf = (d) => d.links.org?.name || d.org_text;
+@@ -86,13 +86,13 @@ export function debriefDaysPage(v) {
+   const ds = debriefDays(v);
+   if (!ds.length) return `<h1>Debriefs</h1><p class="muted">No debriefs in this vault yet. An event agent's day folders (days/&lt;date&gt;/people/&lt;slug&gt;/notes.md) show here.</p>`;
+   return `<h1>Debriefs</h1>
+-  <ul class="debrief-days">${ds.map((x) => { const n = debriefsOn(v, x).length; return `<li><a href="#/debriefs/${enc(x)}">${esc(dayName(v, x))} (${esc(day(x))})</a>: ${n} ${n === 1 ? 'debrief' : 'debriefs'}</li>`; }).join('')}</ul>`;
++  <ul class="debrief-days">${ds.map((x) => { const n = debriefsOn(v, x).length; const nm = dayName(v, x); return `<li><a href="#/debriefs/${enc(x)}">${esc(nm)}${nm === day(x) ? '' : ` (${esc(day(x))})`}</a>: ${n} ${n === 1 ? 'debrief' : 'debriefs'}</li>`; }).join('')}</ul>`;
+ }
+ 
+ // #/debriefs/<date>, the day page (ux page D, R39-2): the day in short (wrap.md, folded after 12 lines), its people and
+ // companies (one row per memo, newest first), then ideas from the day (ideas.md). Read only.
+ const rowHtml = (d) => `<li class="debrief-row"><a href="${pagePath(d)}"><strong>${esc(d.name)}</strong>${d.kind === 'person' && orgOf(d) ? `, ${esc(orgOf(d))}` : ''}</a> <span class="small muted">${d.kind === 'company' ? 'Company' : 'Person'}</span>
+-    <p class="small">${d.error ? esc('This file could not be read.') : d.textError ? esc(d.textError) : d.text === null ? 'Your memo is here; the debrief is not written yet.' : esc(firstLine(d.kind === 'company' ? String(d.text).replace(/^#\s+.*\n?/, '') : d.text))}</p></li>`;
++    <p class="small">${d.error ? esc(`This file could not be used: ${d.error}.`) : d.textError ? esc(d.textError) : d.text === null ? 'Your memo is here; the debrief is not written yet.' : !String(d.text).trim() ? 'The debrief is empty.' : esc(firstLine(d.kind === 'company' ? String(d.text).replace(/^#\s+.*\n?/, '') : d.text))}</p></li>`;
+ function dayTextBlock(id, title, t, { fold = 0 } = {}) {
+   if (t === null) return '';
+   if (typeof t !== 'string') return `<section aria-labelledby="${id}"><h2 id="${id}">${title}</h2><p class="warn">${t.error === 'too long' ? 'This file is too long to show here.' : 'This file could not be read.'}</p></section>`;
+@@ -100,11 +100,13 @@ function dayTextBlock(id, title, t, { fold = 0 } = {}) {
+   return `<section aria-labelledby="${id}"><h2 id="${id}">${title}</h2>${hiddenNote(t)}<div class="debrief-text">${renderText(long ? lines.slice(0, fold).join('\n') : t)}</div>${long ? `<details><summary>Read the whole ${title === 'The day in short' ? 'wrap' : 'text'}</summary><div class="debrief-text">${renderText(t)}</div></details>` : ''}</section>`;
+ }
+ export function debriefListPage(v, date) {
++  if (!realDay(date)) return `<h1>Not found</h1><p>There is no day at this address.</p><p><a href="#/debriefs">All days</a></p>`;
+   const rows = debriefsOn(v, date), cos = debriefsOn(v, date, 'company'), dt = dayTexts(v, date);
+   const title = `Debriefs, ${esc(dayName(v, date))} (${rows.length + cos.length})`;
+   const people = `<section aria-labelledby="ppl-h"><h2 id="ppl-h">People (${rows.length})</h2>${rows.length ? `<ul class="debrief-list">${rows.map(rowHtml).join('')}</ul>` : '<p class="muted">No people mapped for this day yet.</p>'}</section>`;
+   const companies = cos.length ? `<section aria-labelledby="co-h"><h2 id="co-h">Companies (${cos.length})</h2><ul class="debrief-list">${cos.map(rowHtml).join('')}</ul></section>` : '';
+-  return `<h1>${title}</h1>${dayTextBlock('wrap-h', 'The day in short', dt.wrap, { fold: 12 })}${people}${companies}${dayTextBlock('ideas-h', 'Ideas from the day', dt.ideas)}<p><a href="#/debriefs">All days</a></p>`;
++  const mapNote = typeof dt.map === 'string' && !mapHasPeople(v, date) ? '<p class="small muted">This day\'s map has no section per person yet, so the links are not shown.</p>' : '';
++  return `<h1>${title}</h1>${mapNote}${dayTextBlock('wrap-h', 'The day in short', dt.wrap, { fold: 12 })}${people}${companies}${dayTextBlock('ideas-h', 'Ideas from the day', dt.ideas)}<p><a href="#/debriefs">All days</a></p>`;
+ }
+ 
+ // #/debrief/<date>/person/<slug>: page MD blocks 1 to 3 and 6 (ux section 7), read only.
+@@ -120,10 +122,11 @@ export function debriefPage(v, date, slug, kind = 'person') {
+   <p class="lead">${d.role ? `${esc(d.role)}. ` : ''}${isCo ? '' : 'From your memo, '}${esc(dayName(v, d.date))}${esc(when)}. <span class="small muted">${isCo ? 'Company' : 'Person'}</span></p>
+   ${also.length ? `<p class="small">Also met on ${also.map((x) => `<a href="#/debrief/${enc(x)}/${isCo ? 'company' : 'person'}/${enc(d.slug)}">${esc(dayShort(v, x))}</a>`).join(', ')}.</p>` : ''}
+   ${statusLine(d)}
+-  ${d.error ? `<p class="warn">This file could not be read: <span class="small"><code>${esc(recPath)}</code></span>.</p>` : ''}`;
++  ${d.error ? `<p class="warn">This file could not be used (${esc(d.error)}): <span class="small"><code>${esc(recPath)}</code></span>.</p>` : ''}`;
+   const sp = d.text === null ? { debrief: '', questions: '' } : splitQuestions(d.text);
+   const body = d.textError ? (d.textError.startsWith('It is too long') ? `<p class="warn">This debrief is too long to show here. Open the file: <span class="small"><code>${esc(notesPath)}</code></span>.</p>` : `<p class="warn">This file could not be read: <span class="small"><code>${esc(notesPath)}</code></span>.</p>`)
+     : d.text === null ? `<p class="muted">Your memo is here; the debrief is not written yet.</p>`
++    : !String(d.text).trim() ? `<p class="muted">The debrief is empty.</p>`
+     : `${hiddenNote(d.text)}<div class="debrief-text">${renderText(sp.debrief)}</div>${d.by ? `<p class="small muted">Written by ${esc(d.by)} from your memo${d.at ? ` at ${esc(hhmm(d.at))} on ${esc(dayLong(d.at))}` : ''}.</p>` : ''}`;
+   const questions = sp.questions ? `<section aria-labelledby="oq-h"><h2 id="oq-h">Open questions for you</h2><div class="debrief-text">${renderText(sp.questions)}</div></section>` : '';
+   const lines = d.memo?.lines.length ? `, line${d.memo.lines.length > 1 ? 's' : ''} ${d.memo.lines.join(' to ')}` : '';
+diff --git a/crm/tests/debriefs.test.mjs b/crm/tests/debriefs.test.mjs
+index 58bbadd..92ee69d 100644
+--- a/crm/tests/debriefs.test.mjs
++++ b/crm/tests/debriefs.test.mjs
+@@ -24,7 +24,7 @@ const base = () => ({
+ });
+ 
+ test('readVault keeps notes.md text in day_text only, capped, and leaves R38 day_files as they were', () => {
+-  const f = { ...base(), 'days/2026-12-09/people/cy-c/notes.md': 'x'.repeat(CRM.NOTES_MAX + 1), 'days/2026-12-09/people/dee-d/notes.md': 'a\u0000b', 'days/2026-12-09/people/ana-a/other.md': 'not kept', 'days/2026-12-09/notes.md': 'not a person' };
++  const f = { ...base(), 'days/2026-12-09/people/cy-c/notes.md': 'x'.repeat(DB.NOTES_MAX + 1), 'days/2026-12-09/people/dee-d/notes.md': 'a\u0000b', 'days/2026-12-09/people/ana-a/other.md': 'not kept', 'days/2026-12-09/notes.md': 'not a person' };
+   const v = CRM.readVault(f);
+   assert.match(v.day_text['days/2026-12-09/people/ana-a/notes.md'], new RegExp(MARK));
+   assert.equal(v.day_text['days/2026-12-09/people/cy-c/notes.md'], '\u0000too long');
+@@ -74,7 +74,7 @@ test('the page renders vault text escaped, links only through checkLink, and the
+   assert.match(DBV.debriefListPage(v, '2026-12-09'), /<h1>Debriefs, Made-up Conference 2026, day 2 \(3\)<\/h1>/);
+   assert.match(DBV.debriefListPage(v, '2026-12-10'), /No people mapped for this day yet\./);
+   assert.match(DBV.debriefPage(v, '2026-12-09', 'zz-z'), /Not found/);
+-  assert.match(DBV.debriefPage(CRM.readVault({ ...base(), 'days/2026-12-09/people/ana-a/notes.md': 'x'.repeat(CRM.NOTES_MAX + 1) }), '2026-12-09', 'ana-a'), /This debrief is too long to show here\. Open the file: /);
++  assert.match(DBV.debriefPage(CRM.readVault({ ...base(), 'days/2026-12-09/people/ana-a/notes.md': 'x'.repeat(DB.NOTES_MAX + 1) }), '2026-12-09', 'ana-a'), /This debrief is too long to show here\. Open the file: /);
+ });
+ 
+ test('a debrief never reaches the agent: read tools and every agent view leave its text out', async () => {
+@@ -137,12 +137,13 @@ test('R39-0b: additions, findings and asks read newest first; never "You added",
+   assert.ok(!d.other.some((o) => /^(added|research)\//.test(o.name)), 'not listed under Other files');
+   const h = DBV.debriefPage(v, '2026-12-09', 'ana-a');
+   assert.ok(!/You added/.test(h), 'no signature is checked yet');
+-  assert.match(h, /Added by Dinis, 11 Dec 09:12<\/strong> <span class="small muted">\(signed by sha256:0123456789abcdef\)<\/span>/);
+-  assert.match(h, /\(not signed\)/);
++  assert.match(h, /Added by Dinis, 11 Dec 09:12<\/strong><\/p><p class="small muted">Says it was signed by sha256:0123456789abcdef; not checked\.<\/p>/);
++  assert.ok(!/signed by sha256:0123456789abcdef\)/.test(h), 'an unchecked signer never reads as signed (crm.security R39-0b-1)');
++  assert.match(h, /Not signed: who added this is not checked\./);
+   assert.match(h, /Research by made-up-researcher, 11 Dec 10:30<\/strong> <span class="small warn">Not from a known researcher<\/span>/);
+   assert.match(h, /<a href="https:\/\/news.example.com\/a" rel="noopener noreferrer" target="_blank">A story<\/a>/); assert.ok(!/javascript:/.test(h));
+-  assert.match(h, /Waiting for the researcher\./); assert.match(h, /Answered: see the research here\./);
+-  assert.match(h, /Could not use 5 files here:/);
++  assert.match(h, /Waiting for the researcher\./); assert.match(h, /Answered by 1 finding, shown above\./);
++  assert.match(h, /Could not show 5 files:/);
+   assert.deepEqual(EV.gatheringWarnings(v).filter((w) => /\/(added|research)\//.test(w)), [], 'R38 does not call them nested');
+ });
+ 
+@@ -165,7 +166,7 @@ const day2 = () => ({ ...base(),
+ });
+ 
+ test('R39-2: readVault keeps the day texts and company debriefs, capped; nothing else at the day level', () => {
+-  const v = CRM.readVault({ ...day2(), 'days/2026-12-09/sessions.md': 'no', 'days/2026-12-09/orgs/x/deep.md': 'no', 'days/2026-12-09/ideas.md': 'x'.repeat(CRM.NOTES_MAX + 1) });
++  const v = CRM.readVault({ ...day2(), 'days/2026-12-09/sessions.md': 'no', 'days/2026-12-09/orgs/x/deep.md': 'no', 'days/2026-12-09/ideas.md': 'x'.repeat(DB.NOTES_MAX + 1) });
+   assert.ok(v.day_text['days/2026-12-09/wrap.md'].includes('WRAP-')); assert.ok(v.day_text['days/2026-12-09/orgs/acme.md'].includes('ORG-'));
+   assert.equal(v.day_text['days/2026-12-09/ideas.md'], '\u0000too long');
+   assert.equal(v.day_text['days/2026-12-09/sessions.md'], undefined); assert.equal(v.day_text['days/2026-12-09/orgs/x/deep.md'], undefined);
+@@ -208,3 +209,41 @@ test('R39-2: day texts and company debriefs never reach the agent', async () =>
+   for (const t of tools) { const out = String(await t.run(args[t.name] || {})); assert.ok(!out.includes(MARK), t.name); }
+   for (const page of CRM.VIEW_PAGES) { let t = ''; try { t = CRM.viewMarkdown(CRM.pageView(v, page, { now: Date.parse('2026-12-11T12:00:00Z') })); } catch {} assert.ok(!t.includes(MARK), page); }
+ });
++
++// R39-3: qa Q29 to Q32 (Site__Agent__QA f6b2dd4), the reader out of crm.mjs (cl-8.crm.conductor), ux gen 1's page D note,
++// crm.security 0b-3 (the event Ask records and the two event pages in the leak test).
++test('R39-3: qa Q29 to Q32', async () => {
++  const DBV = await import('../site/debriefs-view.mjs');
++  const f = { ...base(), 'days/2026-13-45/people/odd-o/record.json': rec('odd-o', '2026-13-45'), 'days/2026-02-30/people/odd-p/notes.md': 'x',
++    'days/2026-12-09/people/ed-e/record.json': j({ schema: 'other/1' }), 'days/2026-12-09/people/em-e/record.json': rec('em-e', '2026-12-09'), 'days/2026-12-09/people/em-e/notes.md': '  \n' };
++  const v = CRM.readVault(f);
++  assert.deepEqual(DB.debriefDays(v), ['2026-12-08', '2026-12-09'], 'Q29: dates that are not real are not listed');
++  assert.match(DBV.debriefListPage(v, 'garbage'), /Not found/); assert.match(DBV.debriefListPage(v, '2026-02-30'), /Not found/);
++  assert.match(DBV.debriefPage(v, '2026-12-09', 'ed-e'), /could not be used \(its schema is other\/1, not bh.person\/1\)/, 'Q30');
++  assert.match(DBV.debriefListPage(v, '2026-12-09'), /This file could not be used: its schema is other\/1, not bh.person\/1\./);
++  const u = CRM.readVault({ ...base(), 'days/2026-12-11/people/zz-z/record.json': rec('zz-z', '2026-12-11') });
++  const days = DBV.debriefDaysPage(u); assert.ok(/Fri 11 Dec<\/a>/.test(days) && !/Fri 11 Dec \(Fri 11 Dec\)/.test(days), 'Q31: the date once');
++  assert.match(DBV.debriefPage(v, '2026-12-09', 'em-e'), /The debrief is empty\./, 'Q32'); assert.match(DBV.debriefListPage(v, '2026-12-09'), /The debrief is empty\./);
++});
++
++test('R39-3: crm.mjs holds no notes reader; it registers from debriefs.mjs; page D says once when its map has no person sections', async () => {
++  const { readFileSync } = await import('node:fs');
++  const src = readFileSync(new URL('../model/crm.mjs', import.meta.url), 'utf8');
++  assert.ok(!/NOTES_RE|notesText|day_text/.test(src), 'the reader lives in debriefs.mjs');
++  assert.ok(CRM.VAULT_READERS.includes(DB.readNotes));
++  const DBV = await import('../site/debriefs-view.mjs');
++  const v = CRM.readVault({ ...base(), 'days/2026-12-09/map.md': '# Map\n\n## The day\n\n- people met: two\n' });
++  assert.match(DBV.debriefListPage(v, '2026-12-09'), /This day's map has no section per person yet, so the links are not shown\./);
++  assert.ok(!/no section per person/.test(DBV.debriefListPage(CRM.readVault({ ...base(), 'days/2026-12-09/map.md': '## ana-a\n- x' }), '2026-12-09')));
++});
++
++test('R39-3 (crm.security 0b-3): the event Ask records and the two event pages carry no debrief text', async () => {
++  const EVV = await import('../site/events-view.mjs');
++  const f = { ...base(), [`${P}added/20261211T091200Z.json`]: j({ schema: 'bh.addition/1', by: 'Dinis', at: '2026-12-11T09:12:00Z', text: `ADD-${MARK}` }) };
++  const v = CRM.readVault(f);
++  for (const g of EV.gatherings(v)) {
++    assert.ok(!JSON.stringify(EVV.eventAskRecords(v, g.id)).includes(MARK));
++    assert.ok(!EVV.eventPage(v, g.id).includes(MARK));
++    for (const m of EV.gatheringPeople(v, g.id)) assert.ok(!EVV.eventPersonPage(v, g.id, m.slug).includes(MARK), m.slug);
++  }
++});
+diff --git a/crm/tests/events.test.mjs b/crm/tests/events.test.mjs
+index 768f115..3f6a3e3 100644
+--- a/crm/tests/events.test.mjs
++++ b/crm/tests/events.test.mjs
+@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
+ import { readFileSync } from 'node:fs';
+ import * as CRM from '../model/crm.mjs';
+ import * as EV from '../model/events.mjs';
++import '../model/debriefs.mjs'; // R39: registers the notes reader with readVault (VAULT_READERS)
+ 
+ const j = (o) => JSON.stringify(o);
+ const rec = (slug, day, extra = {}) => j({ schema: 'bh.person/1', id: `person:${slug}`, day, name: `${slug} Example`, role: 'not listed', org: 'Example Org', source: { file: 'x' }, status: 'met', added_by: 'day-agent', added_at: `${day}T12:00:00Z`, ...extra });
+-- 
+2.43.0
+
