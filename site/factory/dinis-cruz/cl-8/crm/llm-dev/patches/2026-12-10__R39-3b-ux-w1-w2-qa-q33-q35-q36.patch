@@ -1,0 +1,160 @@
+From 067b47436ba8c095daa92bcfb2283e67f7bac2b0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 15:58:54 +0000
+Subject: [PATCH] crm: R39-3b ux W1, W2 and qa Q33, Q35, Q36; an ask no longer
+ takes the Ask drawer's style (on R39-3a)
+
+- ux W1 (Site__Agent__UX 52aa111): the header is the record's name as written (a test with "Ana van
+  Example"); the browser test's made-up names now start with a capital, as real ones do.
+- ux W2: the day list row says "Too long to show here. Open the debrief to see why." and "Could not be
+  read. Open the debrief to see why."
+- qa Q33 (Site__Agent__QA d33b605), crm.security R39-3-2 (8e16d14): an ask's question gets the
+  hidden-character note (U+202E tested).
+- qa Q35: a time must be real as well as ISO-shaped (2026-99-99T99:99Z is refused and said).
+- qa Q36: sources left out are said: "N sources not shown (not a link this page opens)." and
+  "N more sources not shown." past the first 20.
+- qa Q34 was already met by R39-3 ("Says it was signed by ...; not checked.").
+- R39-0b's ask item had class "ask", the Ask drawer's position:fixed panel, and covered the page;
+  now class research-ask.
+
+node --test 530/530 (+1); browser-debriefs.cjs and browser-events.cjs all passed.
+
+Agent: cl-8.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_015gaHdbi9cJrnoUcsbn5Ca3
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/debriefs.mjs         |  8 +++++---
+ crm/site/debriefs-view.mjs     | 14 ++++++++------
+ crm/tests/browser-debriefs.cjs |  4 ++--
+ crm/tests/debriefs.test.mjs    | 28 ++++++++++++++++++++++++++++
+ 4 files changed, 43 insertions(+), 11 deletions(-)
+
+diff --git a/crm/model/debriefs.mjs b/crm/model/debriefs.mjs
+index caa7392..87522f9 100644
+--- a/crm/model/debriefs.mjs
++++ b/crm/model/debriefs.mjs
+@@ -156,7 +156,9 @@ export function hiddenChars(t) {
+ // B3): an addition shows who it says added it and its signer fingerprint, or "not signed"; every finding says "Not from a
+ // known researcher". Anything that cannot be used is said under the block, never dropped.
+ export const ADDITION_MAX = 16384, ASK_MAX = 1024, CLAIM_MAX = 4096;
+-const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?Z$/;
++const ISO_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?Z$/;
++// qa Q35: the shape and a real time (2026-99-99T99:99Z is no time): Date.parse must give back the same date, hour and minute.
++const ISO = { test: (x) => { const t = String(x); if (!ISO_SHAPE.test(t)) return false; const d = Date.parse(t.replace(/(\.\d{3})\d+Z$/, '$1Z')); return Number.isFinite(d) && new Date(d).toISOString().slice(0, 16) === t.slice(0, 16); } };
+ const UTC = /^\d{8}T\d{6}Z$|^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}(-\d{2})?Z$/;
+ const FP = /^sha256:[0-9a-f]{16,64}$/;
+ const bytes = (t) => new TextEncoder().encode(String(t)).length;
+@@ -178,11 +180,11 @@ function addedSince(v, d) {
+       if (!r) { bad.push({ path: p, why: 'it could not be read' }); continue; }
+       (m[2] ? replies : asks).set(m[1], { r, path: p });
+     } else if ((m = /^research\/([^/]+)\.json$/.exec(rel))) {
+-      const r = read(p), srcs = Array.isArray(r?.sources) ? r.sources.slice(0, 20) : [];
++      const r = read(p), all = Array.isArray(r?.sources) ? r.sources : [], srcs = all.slice(0, 20);
+       const why = !r ? 'it could not be read' : r.schema !== 'bh.finding/1' ? 'it is not bh.finding/1' : !refOk(r) ? 'it names another debrief' : typeof r.claim !== 'string' || !r.claim.trim() ? 'it has no claim' : bytes(r.claim) > CLAIM_MAX ? 'its claim is over 4 KB' : !ISO.test(String(r.written_at || '')) ? 'its time is not an ISO time' : '';
+       if (why) { bad.push({ path: p, why }); continue; }
+       items.push({ kind: 'finding', at: r.written_at, by: str(r.researcher, 100) || 'a researcher not named', field: str(r.field, 100), claim: r.claim, confidence: ['confirmed', 'single-source'].includes(r.confidence) ? r.confidence : '',
+-        sources: srcs.map((x) => ({ url: str(x?.url, 2048), title: str(x?.title, 200) })), ask: typeof r.ask === 'string' ? r.ask.slice(0, 40) : '', known: false, path: p });
++        sources: srcs.map((x) => ({ url: str(x?.url, 2048), title: str(x?.title, 200) })), sources_over: Math.max(0, all.length - 20), ask: typeof r.ask === 'string' ? r.ask.slice(0, 40) : '', known: false, path: p });
+     } else if (rel !== 'research/summary.md') bad.push({ path: p, why: 'it is not an addition, a finding or an ask' });
+   }
+   for (const [stem, { r, path }] of asks) {
+diff --git a/crm/site/debriefs-view.mjs b/crm/site/debriefs-view.mjs
+index d76d16c..8453135 100644
+--- a/crm/site/debriefs-view.mjs
++++ b/crm/site/debriefs-view.mjs
+@@ -63,9 +63,11 @@ function statusLine(d) {
+ // R39-0b, block 4 "Added since" (ux section 7; P3 words): additions, findings and asks together, newest first, read only.
+ // No signature is checked yet, so never "You added" and never a known researcher (crm.security A6, B3).
+ const when = (iso) => (iso ? `${dayLong(iso)} ${hhmm(iso)}` : 'time not given');
+-function sourcesHtml(list) {
+-  const ok = list.map((x) => ({ c: checkLink(x.url), t: x.title })).filter((x) => !x.c.error);
+-  return ok.length ? `<ul class="small">${ok.map((x) => `<li><a href="${esc(x.c.url)}" rel="noopener noreferrer" target="_blank">${esc(x.t || x.c.host)}</a> <span class="muted">(${esc(x.c.host)})</span></li>`).join('')}</ul>` : '';
++// qa Q36: sources left out are said: past the first 20, and those that are not a link this page opens.
++function sourcesHtml(list, over = 0) {
++  const all = list.map((x) => ({ c: checkLink(x.url), t: x.title })), ok = all.filter((x) => !x.c.error), no = all.length - ok.length;
++  const said = [no ? `${no} ${no === 1 ? 'source' : 'sources'} not shown (not a link this page opens).` : '', over ? `${over} more ${over === 1 ? 'source' : 'sources'} not shown.` : ''].filter(Boolean).map((t) => `<p class="small muted">${t}</p>`).join('');
++  return (ok.length ? `<ul class="small">${ok.map((x) => `<li><a href="${esc(x.c.url)}" rel="noopener noreferrer" target="_blank">${esc(x.t || x.c.host)}</a> <span class="muted">(${esc(x.c.host)})</span></li>`).join('')}</ul>` : '') + said;
+ }
+ function sinceBlock(d) {
+   const { items, bad } = d.since;
+@@ -73,8 +75,8 @@ function sinceBlock(d) {
+   const one = (i) => i.kind === 'addition'
+     ? `<li class="added"><p><strong>Added by ${esc(i.by)}, ${esc(when(i.at))}</strong></p><p class="small muted">${i.signer ? `Says it was signed by ${esc(i.signer)}; not checked.` : 'Not signed: who added this is not checked.'}</p>${hiddenNote(i.text)}<div class="debrief-text">${renderText(i.text)}</div></li>`
+     : i.kind === 'finding'
+-    ? `<li class="finding"><p><strong>Research by ${esc(i.by)}, ${esc(when(i.at))}</strong> <span class="small warn">Not from a known researcher</span></p>${i.field ? `<p class="small muted">${esc(i.field)}${i.confidence ? `, ${esc(i.confidence)}` : ''}</p>` : ''}${hiddenNote(i.claim)}<p>${esc(i.claim)}</p>${sourcesHtml(i.sources)}</li>`
+-    : `<li class="ask"><p><strong>Asked ${esc(when(i.at))}${i.by ? ` by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p><p class="small muted">${i.state === 'answered' ? `Answered by ${i.answers} ${i.answers === 1 ? 'finding' : 'findings'}, shown above.` : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
++    ? `<li class="finding"><p><strong>Research by ${esc(i.by)}, ${esc(when(i.at))}</strong> <span class="small warn">Not from a known researcher</span></p>${i.field ? `<p class="small muted">${esc(i.field)}${i.confidence ? `, ${esc(i.confidence)}` : ''}</p>` : ''}${hiddenNote(i.claim)}<p>${esc(i.claim)}</p>${sourcesHtml(i.sources, i.sources_over)}</li>`
++    : `<li class="research-ask"><p><strong>Asked ${esc(when(i.at))}${i.by ? ` by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p>${hiddenNote(i.what)}<p class="small muted">${i.state === 'answered' ? `Answered by ${i.answers} ${i.answers === 1 ? 'finding' : 'findings'}, shown above.` : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
+   return `<section aria-labelledby="since-h"><h2 id="since-h">Added since</h2>${items.length ? `<ul class="since">${items.map(one).join('')}</ul>` : ''}
+   ${bad.length ? `<p class="small warn">Could not show ${bad.length} ${bad.length === 1 ? 'file' : 'files'}:</p><ul class="small">${bad.map((b) => `<li><code>${esc(b.path)}</code>: ${esc(b.why)}</li>`).join('')}</ul>` : ''}</section>`;
+ }
+@@ -92,7 +94,7 @@ export function debriefDaysPage(v) {
+ // #/debriefs/<date>, the day page (ux page D, R39-2): the day in short (wrap.md, folded after 12 lines), its people and
+ // companies (one row per memo, newest first), then ideas from the day (ideas.md). Read only.
+ const rowHtml = (d) => `<li class="debrief-row"><a href="${pagePath(d)}"><strong>${esc(d.name)}</strong>${d.kind === 'person' && orgOf(d) ? `, ${esc(orgOf(d))}` : ''}</a> <span class="small muted">${d.kind === 'company' ? 'Company' : 'Person'}</span>
+-    <p class="small">${d.error ? esc(`This file could not be used: ${d.error}.`) : d.textError ? esc(d.textError) : d.text === null ? 'Your memo is here; the debrief is not written yet.' : !String(d.text).trim() ? 'The debrief is empty.' : esc(firstLine(d.kind === 'company' ? String(d.text).replace(/^#\s+.*\n?/, '') : d.text))}</p></li>`;
++    <p class="small">${d.error ? esc(`This file could not be used: ${d.error}.`) : d.textError ? (d.textError.startsWith('It is too long') ? 'Too long to show here. Open the debrief to see why.' : 'Could not be read. Open the debrief to see why.') : d.text === null ? 'Your memo is here; the debrief is not written yet.' : !String(d.text).trim() ? 'The debrief is empty.' : esc(firstLine(d.kind === 'company' ? String(d.text).replace(/^#\s+.*\n?/, '') : d.text))}</p></li>`;
+ function dayTextBlock(id, title, t, { fold = 0 } = {}) {
+   if (t === null) return '';
+   if (typeof t !== 'string') return `<section aria-labelledby="${id}"><h2 id="${id}">${title}</h2><p class="warn">${t.error === 'too long' ? 'This file is too long to show here.' : 'This file could not be read.'}</p></section>`;
+diff --git a/crm/tests/browser-debriefs.cjs b/crm/tests/browser-debriefs.cjs
+index 69c314b..e933da4 100644
+--- a/crm/tests/browser-debriefs.cjs
++++ b/crm/tests/browser-debriefs.cjs
+@@ -12,7 +12,7 @@ const BUILD = 'crm/_build/site', PORT = 8772, ORIGIN = `http://localhost:${PORT}
+ if (!fs.existsSync(path.join(BUILD, 'debriefs-view.mjs'))) { console.log(`NOT RUN: no built site with debriefs-view.mjs at ${BUILD}`); process.exit(2); }
+ const server = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: BUILD, stdio: 'ignore' });
+ const j = (o) => JSON.stringify(o);
+-const rec = (slug, day, extra = {}) => j({ schema: 'bh.person/1', id: `person:${slug}`, day, name: `${slug.split('-')[0]} Example`, role: 'Engineer', org: 'Example Org', source: { file: `days/${day}/sources/memo.md`, lines: [3, 7] }, status: 'met', added_by: 'made-up-day-agent', added_at: `${day}T16:40:00Z`, ...extra });
++const rec = (slug, day, extra = {}) => j({ schema: 'bh.person/1', id: `person:${slug}`, day, name: `${slug[0].toUpperCase()}${slug.split('-')[0].slice(1)} Example`, role: 'Engineer', org: 'Example Org', source: { file: `days/${day}/sources/memo.md`, lines: [3, 7] }, status: 'met', added_by: 'made-up-day-agent', added_at: `${day}T16:40:00Z`, ...extra });
+ const DAYS = {
+   'crm/gatherings/made-up-2026.json': j({ schema: 'crm.gathering/1', id: 'made-up-2026', name: 'Made-up Conference 2026', starts: '2026-12-08', ends: '2026-12-10', added_by: 'made-up-day-agent', added_at: '2026-12-08T08:00:00Z' }),
+   'days/2026-12-09/people/ana-a/record.json': rec('ana-a', '2026-12-09'), 'days/2026-12-09/people/ana-a/notes.md': '# Who\n\nAna runs **platform** work.\n\n- likes [the talk](https://talks.example.com/one)\n',
+@@ -47,7 +47,7 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
+       check(tag, 'axe, list', (await axeIds(p)).length === 0, (await axeIds(p)).join(', '));
+       await p.goto(`${ORIGIN}/#/debrief/2026-12-09/person/ana-a`); await p.waitForSelector('#main h1');
+       const t = await p.locator('#main').innerText();
+-      check(tag, 'header', (await p.locator('#main h1').textContent()) === 'Debrief: ana Example, Example Org');
++      check(tag, 'header', (await p.locator('#main h1').textContent()) === 'Debrief: Ana Example, Example Org');
+       check(tag, 'from your memo', /From your memo, Made-up Conference 2026, day 2, 16:40\./.test(t), t.slice(0, 300));
+       check(tag, 'the text as reading text', await p.locator('.debrief-text h3').count() === 1 && await p.locator('.debrief-text strong').count() === 1);
+       check(tag, 'the link is https with its host', (await p.locator('.debrief-text a').getAttribute('href')) === 'https://talks.example.com/one' && /talks\.example\.com/.test(t));
+diff --git a/crm/tests/debriefs.test.mjs b/crm/tests/debriefs.test.mjs
+index ca21b2e..19b59c5 100644
+--- a/crm/tests/debriefs.test.mjs
++++ b/crm/tests/debriefs.test.mjs
+@@ -265,3 +265,31 @@ test('R39-3a: a vault reader never replaces a field readVault sets; the map sect
+   const v2 = CRM.readVault({ ...base(), 'days/2026-12-09/map.md': '# Map\n\n## Someone else\n\n- Files: days/2026-12-09/people/ana-a/notes.md\n- FALLBACK\n' });
+   assert.match(DB.mapSection(v2, '2026-12-09', 'ana-a'), /FALLBACK/);
+ });
++
++// R39-0c1: ux W1, W2 (Site__Agent__UX 52aa111) and qa Q33, Q35, Q36 (Site__Agent__QA d33b605); made-up data only.
++test('R39-0c1: header from the record\'s name as written; list row words; hidden characters in an ask; real times; sources said', async () => {
++  const DBV = await import('../site/debriefs-view.mjs');
++  const P = 'days/2026-12-09/people/ana-a/';
++  const f = { ...base(),
++    [P + 'record.json']: j({ schema: 'bh.person/1', id: 'person:ana-a', day: '2026-12-09', name: 'Ana van Example', added_at: '2026-12-09T10:00:00Z' }),
++    'days/2026-12-09/people/cy-c/notes.md': 'x'.repeat(DB.NOTES_MAX + 1), 'days/2026-12-09/people/dee-d/notes.md': 'a\u0000b',
++    [P + 'research/asks/20261211T120000Z.json']: j({ schema: 'bh.research-ask/1', by: 'O', created: '2026-12-11T12:00:00Z', what: 'Is ‮this right?' }),
++    [P + 'added/20261211t091200z-00000000.json']: j({ schema: 'bh.addition/1', by: 'O', at: '2026-99-99T99:99Z', text: 'unreal time' }),
++    [P + 'research/1.json']: j({ schema: 'bh.finding/1', claim: 'A made-up claim.', researcher: 'r', written_at: '2026-12-11T10:30:00Z',
++      sources: [{ url: 'javascript:alert(1)', title: 'bad' }, ...Array.from({ length: 21 }, (_, i) => ({ url: `https://news.example.com/${i}`, title: `s${i}` }))] }),
++  };
++  const v = CRM.readVault(f);
++  // W1: the record's name as written, never the slug.
++  assert.match(DBV.debriefPage(v, '2026-12-09', 'ana-a'), /<h1>Debrief: Ana van Example/);
++  // W2: the list row's words.
++  const list = DBV.debriefListPage(v, '2026-12-09');
++  assert.match(list, /Too long to show here\. Open the debrief to see why\./); assert.match(list, /Could not be read\. Open the debrief to see why\./);
++  assert.doesNotMatch(list, /over 256 KB/);
++  const h = DBV.debriefPage(v, '2026-12-09', 'ana-a'), d = DB.debrief(v, '2026-12-09', 'ana-a');
++  // Q33: the ask's question gets the hidden-character note.
++  assert.match(h.slice(h.indexOf('research-ask')), /This text has 1 character that do not show, on line 1\. Read it with care\./);
++  // Q35: an unreal time is refused and said.
++  assert.ok(d.since.bad.some((b) => b.path.endsWith('20261211t091200z-00000000.json') && b.why === 'its time is not an ISO time'));
++  // Q36: sources left out are said.
++  assert.match(h, /1 source not shown \(not a link this page opens\)\./); assert.match(h, /2 more sources not shown\./);
++});
+-- 
+2.43.0
+

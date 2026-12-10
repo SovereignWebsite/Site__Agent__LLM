@@ -1,8 +1,8 @@
-From 87fc45ef78b13436c597cf6de78f1d1e51bebfb8 Mon Sep 17 00:00:00 2001
+From e3cbf8d06e5d9342a63c2633b558f254c12dbc30 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 10 Dec 2026 15:54:46 +0000
 Subject: [PATCH] crm: R39-0c "Add a detail" on a person's debrief, signed, one
- new file, create only (on R39-3a)
+ new file, create only (on R39-3b)
 
 Under cl-8.crm.security's A1 to A6 and C1 to C6 (Site__Agent__Security a05c486); made-up fixtures only.
 - crm/site/debrief-add.mjs (new): the path days/<date>/people/<slug>/added/<stem>.json from the reader's own
@@ -20,10 +20,10 @@ Under cl-8.crm.security's A1 to A6 and C1 to C6 (Site__Agent__Security a05c486);
   only against a trusted key, else "not checked"; a failing one "The signature does not check". The reader
   refuses (and lists) an addition whose id is not its file name, or a signed one whose signed body does not
   name this debrief, its file and its signer.
-- Found on the way (R39-0b): an ask's <li class="ask"> took the Ask drawer's fixed-panel style and covered
-  the page; now class research-ask (browser check added). The footer says what Add a detail changes.
+- A browser check that an ask sits in the page (the class fix is in R39-3b). The footer says what Add a
+  detail changes.
 
-node --test 535/535 (debrief-add.test.mjs +6); browser-debriefs.cjs (Add a detail walked at 390 and 1440:
+node --test 536/536 (debrief-add.test.mjs +6); browser-debriefs.cjs (Add a detail walked at 390 and 1440:
 confirm shows the text whole, "You added" after the check, no storage, axe clean) and browser-events.cjs all
 passed; tools/check.sh only the pre-existing axe landmark-unique on three /workshop/ pages.
 
@@ -34,19 +34,19 @@ Co-Authored-By: Claude <noreply@anthropic.com>
  crm/model/debriefs.mjs         |   7 +-
  crm/site/app.js                |  40 +++++++++-
  crm/site/debrief-add.mjs       |  96 ++++++++++++++++++++++++
- crm/site/debriefs-view.mjs     |  11 +--
+ crm/site/debriefs-view.mjs     |   9 ++-
  crm/site/me.js                 |  21 ++++++
  crm/tests/browser-debriefs.cjs |  29 ++++++++
  crm/tests/debrief-add.test.mjs | 132 +++++++++++++++++++++++++++++++++
- 7 files changed, 327 insertions(+), 9 deletions(-)
+ 7 files changed, 326 insertions(+), 8 deletions(-)
  create mode 100644 crm/site/debrief-add.mjs
  create mode 100644 crm/tests/debrief-add.test.mjs
 
 diff --git a/crm/model/debriefs.mjs b/crm/model/debriefs.mjs
-index caa7392..9618766 100644
+index 87522f9..285bf94 100644
 --- a/crm/model/debriefs.mjs
 +++ b/crm/model/debriefs.mjs
-@@ -170,9 +170,12 @@ function addedSince(v, d) {
+@@ -172,9 +172,12 @@ function addedSince(v, d) {
      const rel = p.slice(pre.length);
      let m;
      if ((m = /^added\/([^/]+)\.json$/.exec(rel))) {
@@ -257,23 +257,19 @@ index 0000000..f4013be
 +  return out;
 +}
 diff --git a/crm/site/debriefs-view.mjs b/crm/site/debriefs-view.mjs
-index d76d16c..d132e61 100644
+index 8453135..a8288f9 100644
 --- a/crm/site/debriefs-view.mjs
 +++ b/crm/site/debriefs-view.mjs
-@@ -71,10 +71,10 @@ function sinceBlock(d) {
+@@ -73,7 +73,7 @@ function sinceBlock(d) {
    const { items, bad } = d.since;
    if (!items.length && !bad.length) return '';
    const one = (i) => i.kind === 'addition'
 -    ? `<li class="added"><p><strong>Added by ${esc(i.by)}, ${esc(when(i.at))}</strong></p><p class="small muted">${i.signer ? `Says it was signed by ${esc(i.signer)}; not checked.` : 'Not signed: who added this is not checked.'}</p>${hiddenNote(i.text)}<div class="debrief-text">${renderText(i.text)}</div></li>`
 +    ? `<li class="added"><p><strong${i.signed ? ` data-addhead="${esc(i.path)}" data-when="${esc(when(i.at))}"` : ''}>Added by ${esc(i.by)}, ${esc(when(i.at))}</strong></p><p class="small muted"${i.signed ? ` data-addcheck="${esc(i.path)}"` : ''}>${i.signed ? `Says it was signed by ${esc(i.signer)}; checking the signature.` : i.signer ? `Says it was signed by ${esc(i.signer)}; not checked.` : 'Not signed: who added this is not checked.'}</p>${hiddenNote(i.text)}<div class="debrief-text">${renderText(i.text)}</div></li>`
      : i.kind === 'finding'
-     ? `<li class="finding"><p><strong>Research by ${esc(i.by)}, ${esc(when(i.at))}</strong> <span class="small warn">Not from a known researcher</span></p>${i.field ? `<p class="small muted">${esc(i.field)}${i.confidence ? `, ${esc(i.confidence)}` : ''}</p>` : ''}${hiddenNote(i.claim)}<p>${esc(i.claim)}</p>${sourcesHtml(i.sources)}</li>`
--    : `<li class="ask"><p><strong>Asked ${esc(when(i.at))}${i.by ? ` by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p><p class="small muted">${i.state === 'answered' ? `Answered by ${i.answers} ${i.answers === 1 ? 'finding' : 'findings'}, shown above.` : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
-+    : `<li class="research-ask"><p><strong>Asked ${esc(when(i.at))}${i.by ? ` by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p><p class="small muted">${i.state === 'answered' ? `Answered by ${i.answers} ${i.answers === 1 ? 'finding' : 'findings'}, shown above.` : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
-   return `<section aria-labelledby="since-h"><h2 id="since-h">Added since</h2>${items.length ? `<ul class="since">${items.map(one).join('')}</ul>` : ''}
-   ${bad.length ? `<p class="small warn">Could not show ${bad.length} ${bad.length === 1 ? 'file' : 'files'}:</p><ul class="small">${bad.map((b) => `<li><code>${esc(b.path)}</code>: ${esc(b.why)}</li>`).join('')}</ul>` : ''}</section>`;
- }
-@@ -110,7 +110,8 @@ export function debriefListPage(v, date) {
+     ? `<li class="finding"><p><strong>Research by ${esc(i.by)}, ${esc(when(i.at))}</strong> <span class="small warn">Not from a known researcher</span></p>${i.field ? `<p class="small muted">${esc(i.field)}${i.confidence ? `, ${esc(i.confidence)}` : ''}</p>` : ''}${hiddenNote(i.claim)}<p>${esc(i.claim)}</p>${sourcesHtml(i.sources, i.sources_over)}</li>`
+     : `<li class="research-ask"><p><strong>Asked ${esc(when(i.at))}${i.by ? ` by ${esc(i.by)}` : ''}</strong>: ${esc(i.what)}</p>${hiddenNote(i.what)}<p class="small muted">${i.state === 'answered' ? `Answered by ${i.answers} ${i.answers === 1 ? 'finding' : 'findings'}, shown above.` : i.state === 'taken' ? 'The researcher has taken it.' : 'Waiting for the researcher.'}</p></li>`;
+@@ -112,7 +112,8 @@ export function debriefListPage(v, date) {
  }
  
  // #/debrief/<date>/person/<slug>: page MD blocks 1 to 3 and 6 (ux section 7), read only.
@@ -283,7 +279,7 @@ index d76d16c..d132e61 100644
    const d = debrief(v, date, slug, kind);
    if (!d) return `<h1>Not found</h1><p>There is no debrief at this address.</p><p><a href="#/debriefs">All debriefs</a></p>`;
    const org = orgOf(d), when = d.at ? `, ${hhmm(d.at)}` : '';
-@@ -142,7 +143,7 @@ export function debriefPage(v, date, slug, kind = 'person') {
+@@ -144,7 +145,7 @@ export function debriefPage(v, date, slug, kind = 'person') {
    const dt = dayTexts(v, d.date);
    const map = isCo ? '' : d.map ? `<section aria-labelledby="map-h"><h2 id="map-h">From the day's map</h2>${hiddenNote(d.map)}<div class="debrief-text">${renderText(d.map)}</div></section>`
      : `<p class="small muted">${typeof dt.map === 'string' ? 'Not in the day\'s map yet.' : 'This day has no map.md yet, so links are not shown. The analyses are still here to read.'}</p>`;
@@ -326,7 +322,7 @@ index 9805260..c3d9db7 100644
  // Is this record's signature good, and by whom? { ok, mine, trusted, why }. The verifier's key comes from the record
  // itself, so a good signature says the record is whole and who signed it; 'mine' and 'trusted' say whether we know them.
 diff --git a/crm/tests/browser-debriefs.cjs b/crm/tests/browser-debriefs.cjs
-index 69c314b..8f98842 100644
+index e933da4..6a29d2d 100644
 --- a/crm/tests/browser-debriefs.cjs
 +++ b/crm/tests/browser-debriefs.cjs
 @@ -66,6 +66,35 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
