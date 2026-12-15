@@ -1,0 +1,61 @@
+From 3fd22842bbb608397dfee159ca189bcd7248384a Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 15:44:18 +0000
+Subject: [PATCH] crm/workshop: the frame's "Version and source" bar gets its
+ own name, so axe's landmark-unique passes (on 28c73af)
+
+The deploy's build (.github/ci/build.mjs, from SovereignWebsite__IaC)
+adds <nav class="sws-top" aria-label="Version and source"> to every
+page, so the workshop page and the frame inside it both carry one; axe
+reads them as one page and fails landmark-unique on /workshop/decisions/,
+/the-board/ and /welcome-next/, which stops every Pages deploy. The
+frame's boot script (crm/workshop/frame.js, and its built copy
+site/workshop/frame.js) renames its own copy "Version and source, inside
+the live experiment". No other change; the CI build file is untouched.
+
+Asked by cl-2.crm.conductor gen 12 (15:26 UTC 15 Dec 2026), to land
+through cl-2.infra gen 2 on Dinis's word.
+
+Tests: tools/check.sh: all checks passed (was 3 axe errors); 544/544
+unit; browser-workshop passes at 390 and 1440 (42 combinations, axe);
+no drift.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/workshop/frame.js  | 3 +++
+ site/workshop/frame.js | 3 +++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/crm/workshop/frame.js b/crm/workshop/frame.js
+index d57c58c..a08ab14 100644
+--- a/crm/workshop/frame.js
++++ b/crm/workshop/frame.js
+@@ -3,6 +3,9 @@
+ // experiment's piece, named at build time on <html data-experiment>, never from the address. A piece exports
+ // render(main, { design, theme, mode }) and draws made-up data only, as text, never the address's words as HTML.
+ // By cl-1.crm.admin-dev@SovereignWebsite.dinis, 1 Dec 2026. Apache-2.0.
++// The deploy's build adds the same "Version and source" bar to the workshop page and to this frame inside it, and axe reads both
++// as one page (landmark-unique failed on decisions, the-board, welcome-next, 15 Dec 2026): the frame's copy gets its own name.
++document.querySelector('nav.sws-top')?.setAttribute('aria-label', 'Version and source, inside the live experiment');
+ const LISTS = { design: ['day', 'board'], theme: ['auto', 'day', 'board', 'ledger', 'map', 'night'], mode: ['light', 'dark'] };
+ const q = new URLSearchParams(location.search);
+ const pick = (k) => (LISTS[k].includes(q.get(k)) ? q.get(k) : LISTS[k][0]);
+diff --git a/site/workshop/frame.js b/site/workshop/frame.js
+index d57c58c..a08ab14 100644
+--- a/site/workshop/frame.js
++++ b/site/workshop/frame.js
+@@ -3,6 +3,9 @@
+ // experiment's piece, named at build time on <html data-experiment>, never from the address. A piece exports
+ // render(main, { design, theme, mode }) and draws made-up data only, as text, never the address's words as HTML.
+ // By cl-1.crm.admin-dev@SovereignWebsite.dinis, 1 Dec 2026. Apache-2.0.
++// The deploy's build adds the same "Version and source" bar to the workshop page and to this frame inside it, and axe reads both
++// as one page (landmark-unique failed on decisions, the-board, welcome-next, 15 Dec 2026): the frame's copy gets its own name.
++document.querySelector('nav.sws-top')?.setAttribute('aria-label', 'Version and source, inside the live experiment');
+ const LISTS = { design: ['day', 'board'], theme: ['auto', 'day', 'board', 'ledger', 'map', 'night'], mode: ['light', 'dark'] };
+ const q = new URLSearchParams(location.search);
+ const pick = (k) => (LISTS[k].includes(q.get(k)) ? q.get(k) : LISTS[k][0]);
+-- 
+2.43.0
+
