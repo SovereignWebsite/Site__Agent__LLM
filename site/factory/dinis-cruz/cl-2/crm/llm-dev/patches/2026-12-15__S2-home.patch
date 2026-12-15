@@ -1,0 +1,222 @@
+From 94d9ad9cbd40b30426e78a620e5c631a0a4bdc1e Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 15:59:38 +0000
+Subject: [PATCH] crm: S2, the CRM mark goes home: #/home, the whole vault at a
+ glance (F2; on S1)
+
+Dinis, 15 Dec 2026 (F2): "the top icon should go to the home page ...
+the page that contains the whole view for [the vault]".
+
+- The header's CRM mark is a link to #/home ("CRM, home: the whole vault").
+- crm/site/home-view.mjs: the vault's name; its search, large; tiles with
+  how many people (Contacts and the day folders), companies, days
+  captured, debriefs, events and emails not sent yet, each a link to its
+  list; the days, each a link to its debriefs; the latest 5 changes as on
+  Today (What changed's lines, now one helper recentList for both).
+  Ask on it gets the counts only. Read only.
+- Today stays the landing page (conductor gen 12: unless Dinis says
+  otherwise).
+- crm.mjs +0.
+
+Tests: search.test.mjs (+1, homeCounts and escaping); 568/568 after
+build-site; browser-search (+ the mark opens home, tiles, links, home's
+search, axe, no sideways scroll) at 390, 900, 1440; browser-person,
+routes, ux, firstvisit, coldwalk, drawers, outbox, feedback pass; no
+drift.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/app.js              | 10 +++++----
+ crm/site/home-view.mjs       | 43 ++++++++++++++++++++++++++++++++++++
+ crm/site/index.html          |  2 +-
+ crm/site/style.css           |  8 +++++++
+ crm/tests/browser-search.cjs | 10 +++++++++
+ crm/tests/search.test.mjs    | 10 +++++++++
+ 6 files changed, 78 insertions(+), 5 deletions(-)
+ create mode 100644 crm/site/home-view.mjs
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index a9483f0..9248c46 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -38,7 +38,7 @@ import * as ADD from './debrief-add.mjs'; // R39-0c: Add a detail, signed, one n
+ let ADD_KEEP = { ref: '', text: '' }, ASK_KEEP = { ref: '', text: '' }; // the detail or question being made, in this tab's memory only (A5, D5)
+ import * as DBV from './debriefs-view.mjs'; // R39-1: the mini debriefs, read only (never given to Ask)
+ import * as PD from './person.mjs'; import * as PV from './person-view.mjs'; import * as PP from './person-photos.mjs'; // F5: one person's page, everything captured, read only; P2 its pictures, on opening it only
+-import * as SV from './search-view.mjs'; // S1: the header search, live, and #/search
++import * as SV from './search-view.mjs'; import * as HV from './home-view.mjs'; // S2: #/home, the whole vault at a glance // S1: the header search, live, and #/search
+ let BQ_LIVE = null, BQ_TIMER = null; // F13 (Dinis 15 Dec 2026: the Lead board's search "needs to be in real time"): the caret to put back after the board redraws
+ let PICTURE_URLS = []; // blob: URLs of the person page's pictures, revoked on every route (P2)
+ import * as EV from './events.mjs'; import * as EVV from './events-view.mjs'; // R38: events, the batch view and one person's Communication block, read only
+@@ -498,6 +498,7 @@ function recentHref(e) {
+   if (e.what === 'lead') { const r = outbox(V, e.org).find((x) => x.state !== 'sent'); if (r) return `#/outbox#ob-${encodeURIComponent(r.draft.id)}`; }
+   return '';
+ }
++const recentList = (rs) => `<ol class="recent">${rs.map((e) => `<li><span class="small muted">${esc(when(e.at))}</span> <a href="#/company/${esc(e.org)}">${esc(e.name)}</a>: ${recentWhat(e)}${e.simulated ? ' <span class="badge">simulated</span>' : ''}${e.by ? ` <span class="small muted">by ${esc(e.by)}</span>` : ''}</li>`).join('')}</ol>`; // S2: Today and Home
+ function recentWhat(e) {
+   const words = esc(e.what === 'added' ? 'added' : e.what === 'lead' ? e.text : `${e.what}${e.text ? ', ' + e.text : ''}`), href = recentHref(e);
+   return href ? `<a href="${esc(href)}">${words}</a>` : words;
+@@ -2106,7 +2107,7 @@ function dashboardPanel() {
+     <div><h2>By stage</h2><ul class="bars">${d.stages.map((st) => `<li><a href="#/board?stage=${esc(st.id)}"><span class="bar-label">${esc(st.name)}</span><span class="bar-track"><span class="bar-fill w${Math.round((st.count / Math.max(1, s.companies)) * 10)}"></span></span><strong>${st.count}</strong></a></li>`).join('')}</ul>
+       ${d.owners.length ? `<h2>By owner</h2><ul class="bars">${d.owners.map((o) => `<li><a href="#/board?owner=${esc(encodeURIComponent(o.owner))}"><span class="bar-label">${esc(o.owner)}</span><span class="bar-track"><span class="bar-fill w${Math.round((o.count / Math.max(1, s.companies)) * 10)}"></span></span><strong>${o.count}</strong></a></li>`).join('')}</ul>` : ''}
+       <p class="small muted">People: ${['team', 'agent', 'synthetic', 'contact'].filter((k) => s.types[k]).map((k) => `<a href="${k === 'contact' ? '#/contacts' : '#/people'}">${s.types[k]} ${k === 'contact' ? (s.types[k] === 1 ? 'contact' : 'contacts') : k === 'synthetic' ? 'synthetic' : k + (s.types[k] === 1 ? '' : 's')}</a>`).join(' · ') || 'none yet'}</p></div>
+-    <div><h2>What changed</h2>${d.recent.length ? `<ol class="recent">${d.recent.map((e) => `<li><span class="small muted">${esc(when(e.at))}</span> <a href="#/company/${esc(e.org)}">${esc(e.name)}</a>: ${recentWhat(e)}${e.simulated ? ' <span class="badge">simulated</span>' : ''}${e.by ? ` <span class="small muted">by ${esc(e.by)}</span>` : ''}</li>`).join('')}</ol>` : '<p class="muted">Nothing yet.</p>'}
++    <div><h2>What changed</h2>${d.recent.length ? recentList(d.recent) : '<p class="muted">Nothing yet.</p>'}
+       ${d.stale.length ? `<h2>Gone quiet</h2><ul class="recent">${d.stale.slice(0, 6).map((r) => `<li><a href="#/company/${esc(r.org)}">${esc(r.name)}</a> <span class="small muted">untouched ${r.days} days · ${esc(stageName(r.stage))}</span></li>`).join('')}</ul>` : ''}</div>
+   </div>
+   </section>`;
+@@ -2149,6 +2150,7 @@ function askView() {
+   if (page === 'event' && id) return { title: 'Event', vault, confidential, records: EVV.eventAskRecords(V, safeDecode(id), { now: NOW }) };
+   // R39-1: a debrief's text is never given to Ask or the agent (cl-8.crm.security's R38 rule kept): these pages give no records.
+   if (page === 'debriefs' || page === 'debrief') return { title: 'Debriefs', vault, confidential, records: [] };
++  if (page === 'home') { const c = HV.homeCounts(V); return { title: 'Home', vault, confidential, records: [rec('numbers', { people: c.people, companies: c.companies, days: c.days, debriefs: c.debriefs, events: c.events, emails_not_sent: c.emails.draft + c.emails.approved, emails_sent: c.emails.sent })] }; } // counts only
+   if (page === 'thread' && id) { const r = PD.threadAskRecord(V, safeDecode(id)); return { title: 'Thread', vault, confidential, records: r ? [rec('thread', r)] : [] }; } // headers only, never mail text
+   if (page === 'person' && id) { const r = PD.personAskRecord(V, safeDecode(id)); return { title: 'Person', vault, confidential, records: r ? [rec('person', r)] : [] }; } // counts only, never a day file's text
+   if (page === 'board') return { title: 'Lead board', vault, confidential, records: filterBoard(leadBoard(CV(), NOW), boardQuery(), NOW).map((r) => rec('lead', { ...r, stage: stageName(r.stage) })) };
+@@ -2247,7 +2249,7 @@ async function agentView(page, query, kind) {
+ const agentViewLinks = (page) => ((VIEW_PAGES.includes(page) || AGENT_ONLY(page)) && !NO_HUMAN_PAGE.includes(page) ? `<p class="agent-view-links muted small">For agents: this page as <a href="#/${page}?view=agent">JSON</a> or <a href="#/${page}?view=md">Markdown</a>.</p>` : '');
+ 
+ // The pages a route can name; anything else is "That page is not here", never a silent Lead board.
+-const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread', 'search'];
++const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread', 'search', 'home'];
+ const knownPage = (page) => KNOWN_PAGES.includes(page || '') || AV.AGENT_PAGES.includes(page) || NO_HUMAN_PAGE.includes(page);
+ const notHerePage = (path) => { const shown = path.length > 40 ? path.slice(0, 39) + '…' : path;
+   return `<h1>That page is not here</h1>
+@@ -2280,7 +2282,7 @@ async function route() {
+   if (page && demoMemberOn()) { const st = dmStore(); if (st && page !== 'me') FV.noteSeen(st, DM_SEEN, 'visited', '#' + path); }
+   else if (page && !(page === 'me' && demoMember(query))) FV.noteSeen(store(), VAULT_ID, 'visited', '#' + path); // for done_when visited (Next for you); never from the demo member's You
+   if (!page || page === 'today' || page === 'welcome') SEEN_VAULT_CREATED = (await ME.vaults().catch(() => [])).some((x) => x.role === 'crm' || x.role === 'personal');
+-  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
++  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'home' ? (V ? HV.homePage(V, { name: VAULT_NAME, recent: (() => { const r = dashboard(CV(), NOW, { me: me() }).recent.slice(0, 5); return r.length ? recentList(r) : ''; })() }) : '<h1>Home</h1><p class="muted">Open a vault first.</p>') : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
+   setHTML($('#main'), newKeyPanel() + pendingPanel() + body + (knownPage(page) ? agentViewLinks(page || 'today') : ''));
+   if (PENDING && !$('#pending')) ($('#main h1') ? addHTML($('#main h1'), 'afterend', pendingAway()) : addHTML($('#main'), 'afterbegin', pendingAway()));
+   // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
+diff --git a/crm/site/home-view.mjs b/crm/site/home-view.mjs
+new file mode 100644
+index 0000000..8a0e01c
+--- /dev/null
++++ b/crm/site/home-view.mjs
+@@ -0,0 +1,43 @@
++// S2 (F2, Dinis 15 Dec 2026: "the top icon should go to the home page ... the page that contains the whole view for [the
++// vault]"): #/home, the whole vault at a glance: how many people, companies, days, events and emails, each a link to its list;
++// the days captured, each a link; the latest changes (the app passes What changed's lines, E2's links); the search, large.
++// Read only. Today stays the landing page unless Dinis says otherwise. By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026.
++// Apache-2.0.
++import { outbox } from './crm.mjs';
++import { gatherings } from './events.mjs';
++import { allDebriefs, debriefDays } from './debriefs.mjs';
++import { dayName } from './debriefs-view.mjs';
++
++const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
++const enc = encodeURIComponent;
++const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
++
++// The numbers on the page, from the vault only.
++export function homeCounts(v) {
++  const people = new Set((v.people || []).map((p) => p.id));
++  for (const d of allDebriefs(v)) if (d.kind === 'person') people.add(d.slug);
++  const mails = outbox(v), by = (s) => mails.filter((r) => r.state === s).length;
++  return {
++    people: people.size, companies: (v.orgs || []).length, days: debriefDays(v).length, events: gatherings(v).length,
++    debriefs: allDebriefs(v).filter((d) => d.kind === 'person' && typeof d.text === 'string').length,
++    emails: { draft: by('draft'), approved: by('approved'), sent: by('sent') },
++  };
++}
++
++export function homePage(v, { name = '', recent = '' } = {}) {
++  const c = homeCounts(v), days = debriefDays(v).slice().sort();
++  const tile = (n, label, href) => `<a class="home-tile" href="${href}"><b>${n}</b> <span>${esc(label)}</span></a>`;
++  return `<h1>${esc(name || 'Your vault')}</h1>
++  <form class="board-search home-search" id="page-search" role="search"><label for="sq">Find a person, company, day or lead</label> <input id="sq" name="q" type="search"> <button type="submit">Search</button></form>
++  <section aria-labelledby="home-h"><h2 id="home-h">In this vault</h2><div class="home-tiles">
++    ${tile(c.people, c.people === 1 ? 'person' : 'people', '#/contacts')}
++    ${tile(c.companies, c.companies === 1 ? 'company' : 'companies', '#/board')}
++    ${tile(c.days, c.days === 1 ? 'day captured' : 'days captured', '#/debriefs')}
++    ${tile(c.debriefs, c.debriefs === 1 ? 'debrief' : 'debriefs', '#/debriefs')}
++    ${tile(c.events, c.events === 1 ? 'event' : 'events', '#/events')}
++    ${tile(c.emails.draft + c.emails.approved, 'emails not sent yet', '#/outbox')}
++  </div><p class="small muted">${plural(c.emails.draft, 'email waits', 'emails wait')} for your sign-off, ${plural(c.emails.approved, 'is', 'are')} signed off and not sent, ${c.emails.sent} sent.</p></section>
++  ${days.length ? `<section aria-labelledby="home-days"><h2 id="home-days">The days</h2><ul class="home-days">${days.map((d) => `<li><a href="#/debriefs/${enc(d)}">${esc(dayName(v, d))}</a></li>`).join('')}</ul></section>` : ''}
++  ${recent ? `<section aria-labelledby="home-recent"><h2 id="home-recent">Latest changes</h2>${recent}<p class="small"><a href="#/today">More on Today</a></p></section>` : ''}
++  <p class="small muted">Read only: nothing on this page changes the vault.</p>`;
++}
+diff --git a/crm/site/index.html b/crm/site/index.html
+index 80f9117..4e69096 100644
+--- a/crm/site/index.html
++++ b/crm/site/index.html
+@@ -11,7 +11,7 @@
+ </head>
+ <body>
+ <header class="bar">
+-  <strong>CRM</strong>
++  <a class="home-mark" href="#/home" aria-label="CRM, home: the whole vault"><strong>CRM</strong></a>
+   <button type="button" id="menu-toggle" class="menu-toggle" aria-label="Menu">Menu</button>
+   <nav class="main-nav">
+     <a href="#/today">Today</a>
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 7b714aa..34890fa 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -120,6 +120,7 @@ h1, h2 { font-family: var(--serif); }
+ :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+ 
+ /* 2. The header: the mark before "CRM", the vault switcher as a pill. */
++.home-mark { color: inherit; text-decoration: none; display: inline-flex; } .home-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+ .bar strong:first-child { display: inline-flex; align-items: center; gap: 8px; font-family: var(--serif); font-size: 21px; min-height: 44px; }
+ .bar strong:first-child::before { content: ""; width: 32px; height: 32px; background: url(brand/mark.svg) center / contain no-repeat; }
+ .bar nav a { min-height: 40px; display: inline-flex; align-items: center; color: var(--fg); font-weight: 600; }
+@@ -755,3 +756,10 @@ details.strand summary { cursor: pointer; }
+ .tq-list .tq-all { border-top: 1px solid var(--line); margin-top: 4px; }
+ @media (max-width: 640px) { .bar .top-search { display: none; order: 7; flex: 1 1 100%; margin: 0; } body.menu-open .bar .top-search { display: block; } } /* S1: on a phone the search sits in the open Menu, above the links */
+ .top-search + #me { margin-left: 0; }
++
++/* S2: #/home (cl-2.crm.llm-dev gen 11). */
++.home-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
++.home-tile { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: inherit; }
++.home-tile b { display: block; font-size: 28px; } .home-tile span { color: var(--muted); }
++.home-days { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; padding: 0; }
++.home-search input { min-width: min(320px, 60vw); }
+diff --git a/crm/tests/browser-search.cjs b/crm/tests/browser-search.cjs
+index 879e6db..480c65c 100644
+--- a/crm/tests/browser-search.cjs
++++ b/crm/tests/browser-search.cjs
+@@ -45,6 +45,16 @@ const axeIds = async (page, sel) => (await new AxeBuilder({ page }).include(sel)
+       check(tag, 'Enter with no pick opens the results page', /^#\/search\?q=example$/.test(await p.evaluate(() => location.hash)) && (await p.locator('#main h1').textContent()) === 'Search');
+       const a2 = await axeIds(p, '#main'); check(tag, 'axe: nothing on the results page', !a2.length, a2.join(', '));
+       check(tag, 'no page scrolls sideways', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
++      // S2: the CRM mark goes home; home shows the vault's numbers, links and the search.
++      await p.goto(`${ORIGIN}/#/today`); await p.waitForSelector('#main h1');
++      await p.click('header .home-mark'); await p.waitForFunction(() => location.hash === '#/home' && document.querySelector('#main .home-tiles'), null, { timeout: 5000 }).catch(() => {});
++      check(tag, 'S2: the CRM mark opens home', (await p.evaluate(() => location.hash)) === '#/home' && await p.locator('#main .home-tile').count() === 6);
++      check(tag, 'S2: home links to Contacts and the Outbox', await p.locator('#main a.home-tile[href="#/contacts"]').count() === 1 && await p.locator('#main a.home-tile[href="#/outbox"]').count() === 1);
++      const a3 = await axeIds(p, '#main'); check(tag, 'S2: axe on home', !a3.length, a3.join(', '));
++      check(tag, 'S2: home does not scroll sideways', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
++      await p.fill('#sq', 'tom'); await p.click('#page-search button[type=submit]');
++      await p.waitForFunction(() => location.hash === '#/search?q=tom', null, { timeout: 5000 }).catch(() => {});
++      check(tag, 'S2: home\'s search opens the results', (await p.evaluate(() => location.hash)) === '#/search?q=tom');
+       // F13: the Lead board's search as you type.
+       await p.goto(`${ORIGIN}/#/board`); await p.waitForSelector('#bq');
+       await p.click('#bq'); await p.keyboard.type('acm', { delay: 30 });
+diff --git a/crm/tests/search.test.mjs b/crm/tests/search.test.mjs
+index 47e4850..f85d365 100644
+--- a/crm/tests/search.test.mjs
++++ b/crm/tests/search.test.mjs
+@@ -50,3 +50,13 @@ test('S1: the results page escapes what it shows and says what is not searched',
+   assert.ok(!h.includes('<img'), 'escaped'); assert.match(h, /&lt;img/);
+   assert.match(SV.searchPage(CRM.readVault(f), 'nothing-here'), /notes and emails are not/);
+ });
++
++test('S2: home counts people (day folders too), companies, days, debriefs, events and emails, and escapes the vault name', async () => {
++  const HV = await import('../site/home-view.mjs');
++  const f = files();
++  f['drafts/d1.json'] = j({ v: 1, id: 'd1', crm: { org: 'acme', person: 'tom-q' }, to: ['tq@acme.example'], subject: 's', text: 't', created_at: '2026-12-11T09:00:00Z', created_by: 'x' });
++  const v = CRM.readVault(f), c = HV.homeCounts(v);
++  assert.deepEqual(c, { people: 3, companies: 2, days: 1, events: 1, debriefs: 1, emails: { draft: 1, approved: 0, sent: 0 } });
++  const h = HV.homePage(v, { name: '<b>Made-up</b>' });
++  assert.ok(!h.includes('<b>Made-up'), 'escaped'); assert.match(h, /href="#\/debriefs\/2026-12-09"/); assert.match(h, /<b>3<\/b> <span>people<\/span>/);
++});
+-- 
+2.43.0
+

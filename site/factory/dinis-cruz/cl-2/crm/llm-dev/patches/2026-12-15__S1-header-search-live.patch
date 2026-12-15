@@ -1,0 +1,406 @@
+From 82644fbe169c4c65d92576718ad81f1e371d726b Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 15:57:05 +0000
+Subject: [PATCH] crm: S1, one search in the header, live as you type; the Lead
+ board's search live too (F3, F13; on F5-3)
+
+Dinis, 15 Dec 2026 (F3): "I want to find somebody, a name ... I want to
+find a company"; (F13) the board's search "needs to be in real time".
+
+- crm/model/search.mjs searchVault: people (Contacts and people only the
+  day folders know), companies, the days captured and leads, from the
+  vault in memory; names, roles, companies, email addresses, domains and
+  next steps, accents ignored, best match first (the name counts most),
+  8 of each with the rest counted. Never notes or mail text.
+- crm/site/search-view.mjs: the header box is a combobox (results as you
+  type after 150 ms, grouped, arrows, Enter, Escape, the count said),
+  drawn with DOM calls only; "See all" or Enter with no pick opens
+  #/search?q= with up to 50 of each. On a phone the box sits in the
+  opened Menu, above the links; from 641 px it sits at the right of the
+  bar, so the nav and its More panel keep their place.
+- F13: the Lead board's search filters as you type (300 ms) and the
+  caret stays where it was.
+- crm.mjs +0.
+
+Tests: search.test.mjs (4); 567/567 after build-site; browser-search
+(new, port 8775) at 390, 900, 1440 with axe on the header with results
+open and the results page; browser-person, events, routes, ux,
+firstvisit, coldwalk, drawers, outbox, feedback pass; no drift.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/search.mjs         | 38 ++++++++++++++++++++
+ crm/scripts/build-site.mjs   |  1 +
+ crm/site/app.js              | 11 ++++--
+ crm/site/index.html          |  1 +
+ crm/site/search-view.mjs     | 70 ++++++++++++++++++++++++++++++++++++
+ crm/site/search.mjs          |  3 ++
+ crm/site/style.css           | 12 +++++++
+ crm/tests/browser-search.cjs | 60 +++++++++++++++++++++++++++++++
+ crm/tests/search.test.mjs    | 52 +++++++++++++++++++++++++++
+ 9 files changed, 245 insertions(+), 3 deletions(-)
+ create mode 100644 crm/model/search.mjs
+ create mode 100644 crm/site/search-view.mjs
+ create mode 100644 crm/site/search.mjs
+ create mode 100644 crm/tests/browser-search.cjs
+ create mode 100644 crm/tests/search.test.mjs
+
+diff --git a/crm/model/search.mjs b/crm/model/search.mjs
+new file mode 100644
+index 0000000..f07d8cc
+--- /dev/null
++++ b/crm/model/search.mjs
+@@ -0,0 +1,38 @@
++// S1 (F3, Dinis 15 Dec 2026: "I want to find somebody, a name ... I want to find a company"): one search across what the CRM
++// already shows: people (Contacts and the people only the day folders know), companies, the days captured and leads. Read only,
++// from the vault already in memory; it searches names, roles, companies, email addresses, domains and next steps, never notes
++// or mail text. Runs the same in Node and the browser (build-site copies it next to crm.mjs).
++// By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++import { allDebriefs, debriefDays } from './debriefs.mjs';
++
++export const SEARCH_MAX = 8;
++// Lower case, accents off (Tomás finds tomas), spaces squeezed.
++export const fold = (s) => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
++// How well one text matches: 3 the whole text starts with it, 2 a word starts with it, 1 it is inside, 0 not at all.
++function score(text, q) {
++  const t = fold(text);
++  if (!t || !q) return 0;
++  if (t.startsWith(q)) return 3;
++  if (t.split(/[\s@.,()/-]+/).some((w) => w.startsWith(q))) return 2;
++  return t.includes(q) ? 1 : 0;
++}
++const best = (fields, q) => Math.max(0, ...fields.map((f, i) => score(f, q) * (i === 0 ? 10 : 1))); // the name counts most
++const rank = (rows, q) => rows.map((r) => ({ ...r, s: best(r.fields, q) })).filter((r) => r.s > 0)
++  .sort((a, b) => b.s - a.s || a.label.localeCompare(b.label)).map(({ fields, s, ...r }) => r);
++
++// { q, people, companies, days, leads, more: { people, ... } }: at most `max` of each, best first; `more` counts the rest.
++export function searchVault(v, query, { max = SEARCH_MAX, dayName = (d) => d } = {}) {
++  const q = fold(query).slice(0, 100), out = { q, people: [], companies: [], days: [], leads: [], more: { people: 0, companies: 0, days: 0, leads: 0 } };
++  if (!v || q.length < 1) return out;
++  const orgName = new Map((v.orgs || []).map((o) => [o.id, String(o.name || o.id)]));
++  const people = new Map((v.people || []).map((p) => [p.id, { href: `#/person/${encodeURIComponent(p.id)}`, label: String(p.name || p.id), sub: [p.role, orgName.get(p.org)].filter(Boolean).join(', '), fields: [p.name, p.role, orgName.get(p.org), ...(p.emails || [])] }]));
++  for (const d of allDebriefs(v).filter((x) => x.kind === 'person' && !people.has(x.slug))) people.set(d.slug, { href: `#/person/${encodeURIComponent(d.slug)}`, label: d.name, sub: [d.role, d.org_text, 'from the day folders'].filter(Boolean).join(', '), fields: [d.name, d.role, d.org_text] });
++  const companies = (v.orgs || []).map((o) => ({ href: `#/company/${encodeURIComponent(o.id)}`, label: String(o.name || o.id), sub: String(o.domain || ''), fields: [o.name, o.domain] }));
++  const days = debriefDays(v).map((d) => ({ href: `#/debriefs/${encodeURIComponent(d)}`, label: dayName(d), sub: d, fields: [dayName(d), d] }));
++  const leads = (v.leads || []).filter((l) => orgName.has(l.org)).map((l) => ({ href: `#/company/${encodeURIComponent(l.org)}`, label: orgName.get(l.org), sub: [l.stage, l.next_step].filter(Boolean).join(': '), fields: [orgName.get(l.org), l.next_step, l.owner] }));
++  for (const [k, rows] of [['people', [...people.values()]], ['companies', companies], ['days', days], ['leads', leads]]) {
++    const r = rank(rows, q);
++    out[k] = r.slice(0, max); out.more[k] = Math.max(0, r.length - max);
++  }
++  return out;
++}
+diff --git a/crm/scripts/build-site.mjs b/crm/scripts/build-site.mjs
+index fc1cd85..b4eb1fc 100644
+--- a/crm/scripts/build-site.mjs
++++ b/crm/scripts/build-site.mjs
+@@ -21,6 +21,7 @@ export function buildSite(out = join(ROOT, 'crm/_build/site')) {
+   cpSync(join(ROOT, 'crm/site'), out, { recursive: true });
+   cpSync(join(ROOT, 'crm/model/crm.mjs'), join(out, 'crm.mjs'));
+   cpSync(join(ROOT, 'crm/model/path.mjs'), join(out, 'path.mjs')); // priority and the eight-step path (imports ./crm.mjs)
++  cpSync(join(ROOT, 'crm/model/search.mjs'), join(out, 'search.mjs')); // S1: the header search (imports ./debriefs.mjs)
+   cpSync(join(ROOT, 'crm/model/person.mjs'), join(out, 'person.mjs')); // F5: one person's page (imports ./crm.mjs, ./events.mjs, ./debriefs.mjs)
+   cpSync(join(ROOT, 'crm/model/events.mjs'), join(out, 'events.mjs')); // R38 events, day folders and strands (imports ./crm.mjs, ./path.mjs)
+   cpSync(join(ROOT, 'crm/model/debriefs.mjs'), join(out, 'debriefs.mjs')); // R39-1 the mini debriefs, read only (no imports)
+diff --git a/crm/site/app.js b/crm/site/app.js
+index c0b318e..a9483f0 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -38,6 +38,8 @@ import * as ADD from './debrief-add.mjs'; // R39-0c: Add a detail, signed, one n
+ let ADD_KEEP = { ref: '', text: '' }, ASK_KEEP = { ref: '', text: '' }; // the detail or question being made, in this tab's memory only (A5, D5)
+ import * as DBV from './debriefs-view.mjs'; // R39-1: the mini debriefs, read only (never given to Ask)
+ import * as PD from './person.mjs'; import * as PV from './person-view.mjs'; import * as PP from './person-photos.mjs'; // F5: one person's page, everything captured, read only; P2 its pictures, on opening it only
++import * as SV from './search-view.mjs'; // S1: the header search, live, and #/search
++let BQ_LIVE = null, BQ_TIMER = null; // F13 (Dinis 15 Dec 2026: the Lead board's search "needs to be in real time"): the caret to put back after the board redraws
+ let PICTURE_URLS = []; // blob: URLs of the person page's pictures, revoked on every route (P2)
+ import * as EV from './events.mjs'; import * as EVV from './events-view.mjs'; // R38: events, the batch view and one person's Communication block, read only
+ const safeDecode = (s) => { try { return decodeURIComponent(s || ''); } catch { return ''; } }; // a malformed escape reads as no id (security R38-a)
+@@ -2245,7 +2247,7 @@ async function agentView(page, query, kind) {
+ const agentViewLinks = (page) => ((VIEW_PAGES.includes(page) || AGENT_ONLY(page)) && !NO_HUMAN_PAGE.includes(page) ? `<p class="agent-view-links muted small">For agents: this page as <a href="#/${page}?view=agent">JSON</a> or <a href="#/${page}?view=md">Markdown</a>.</p>` : '');
+ 
+ // The pages a route can name; anything else is "That page is not here", never a silent Lead board.
+-const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread'];
++const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread', 'search'];
+ const knownPage = (page) => KNOWN_PAGES.includes(page || '') || AV.AGENT_PAGES.includes(page) || NO_HUMAN_PAGE.includes(page);
+ const notHerePage = (path) => { const shown = path.length > 40 ? path.slice(0, 39) + '…' : path;
+   return `<h1>That page is not here</h1>
+@@ -2278,7 +2280,7 @@ async function route() {
+   if (page && demoMemberOn()) { const st = dmStore(); if (st && page !== 'me') FV.noteSeen(st, DM_SEEN, 'visited', '#' + path); }
+   else if (page && !(page === 'me' && demoMember(query))) FV.noteSeen(store(), VAULT_ID, 'visited', '#' + path); // for done_when visited (Next for you); never from the demo member's You
+   if (!page || page === 'today' || page === 'welcome') SEEN_VAULT_CREATED = (await ME.vaults().catch(() => [])).some((x) => x.role === 'crm' || x.role === 'personal');
+-  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
++  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
+   setHTML($('#main'), newKeyPanel() + pendingPanel() + body + (knownPage(page) ? agentViewLinks(page || 'today') : ''));
+   if (PENDING && !$('#pending')) ($('#main h1') ? addHTML($('#main h1'), 'afterend', pendingAway()) : addHTML($('#main'), 'afterbegin', pendingAway()));
+   // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
+@@ -2313,6 +2315,7 @@ async function route() {
+   else if (page === 'contacts' && /(^|&)add=1(&|$)/.test(query || '')) { const d = $('#add-one'); if (d) { d.open = true; d.scrollIntoView(); $('#ap-name')?.focus(); } }
+   else if (page === 'board' && /(^|&)add=1(&|$)/.test(query || '')) { const d = $('#add-org')?.closest('details'); if (d) { d.open = true; d.scrollIntoView(); $('#o-name')?.focus(); } }
+   else if (moved) { window.scrollTo(0, 0); const h = $('#main h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
++  if (BQ_LIVE !== null && page === 'board' && $('#bq')) { const i = $('#bq'); i.focus(); i.setSelectionRange(BQ_LIVE, BQ_LIVE); } BQ_LIVE = null; // F13: typing goes on where it was
+   document.body.classList.remove('menu-open');
+   for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.getAttribute('href') === `#/${page || 'today'}`);
+   ASK?.refresh();
+@@ -2321,7 +2324,8 @@ async function route() {
+ $('#me')?.addEventListener('click', askName); showName();
+ applyTheme(savedTheme());
+ document.addEventListener('change', (e) => { if (e.target.id !== 'theme') return; const t = THEMES.includes(e.target.value) ? e.target.value : 'auto'; try { localStorage.setItem(THEME_KEY, t); } catch {} applyTheme(t); });
+-document.addEventListener('submit', (e) => { if (e.target.id !== 'board-search') return; e.preventDefault(); location.hash = boardHref({ ...boardQuery(), q: e.target.q.value.trim() }); });
++document.addEventListener('input', (e) => { if (e.target.id !== 'bq') return; clearTimeout(BQ_TIMER); const t = e.target; BQ_TIMER = setTimeout(() => { const href = boardHref({ ...boardQuery(), q: t.value.trim() }); if (location.hash === href) return; BQ_LIVE = t.selectionStart ?? t.value.length; location.hash = href; }, 300); });
++document.addEventListener('submit', (e) => { if (e.target.id === 'page-search') { e.preventDefault(); location.hash = `#/search?q=${encodeURIComponent(e.target.q.value.trim())}`; return; } if (e.target.id !== 'board-search') return; e.preventDefault(); location.hash = boardHref({ ...boardQuery(), q: e.target.q.value.trim() }); });
+ // Next for you (org-task0064, 0076): its button acts on the queue's first item; a press on any button with an id counts
+ // for done_when clicked. A decision card's option goes through the usual confirm.
+ document.addEventListener('click', (e) => {
+@@ -2353,6 +2357,7 @@ document.addEventListener('click', (e) => {
+ });
+ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.nav-more-btn[aria-expanded="true"]')) moreOpen(false, { focus: true }); });
+ $('#mode')?.addEventListener('click', () => { location.hash = '#/me'; });
++SV.wireTopSearch($('#top-search'), { getV: () => V, dayName: (v, d) => DBV.dayName(v, d) });
+ loadDemo().then(async () => {
+   addEventListener('hashchange', route);
+   // Reopen the vault this browser last had open: at once if the session is unlocked, else on an Unlock press; the demo stays one press away.
+diff --git a/crm/site/index.html b/crm/site/index.html
+index ad457ea..80f9117 100644
+--- a/crm/site/index.html
++++ b/crm/site/index.html
+@@ -27,6 +27,7 @@
+     <a href="send/">Requests</a>
+   </nav>
+   <button type="button" id="ask-toggle" class="quiet small ask-btn" aria-controls="ask" aria-expanded="false">Ask</button>
++  <form id="top-search" class="top-search" role="search" autocomplete="off"><label for="tq" class="vh">Find a person or company</label><input id="tq" type="search" placeholder="Find a person or company" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tq-list"><ul id="tq-list" class="tq-list" role="listbox" aria-label="Results" hidden></ul><p class="vh" aria-live="polite"></p></form>
+   <button type="button" id="me" class="quiet small">Set your name</button>
+   <button type="button" id="mode" class="mode">Vault: Demo ▾</button>
+ </header>
+diff --git a/crm/site/search-view.mjs b/crm/site/search-view.mjs
+new file mode 100644
+index 0000000..7196e66
+--- /dev/null
++++ b/crm/site/search-view.mjs
+@@ -0,0 +1,70 @@
++// S1 (F3, F13; Dinis 15 Dec 2026): the header's search, live as you type, and #/search?q= with the full lists. The box is a
++// combobox (arrows move, Enter opens, Escape closes; the count is said); results are drawn with DOM calls only (Trusted Types),
++// from the vault in memory (crm/model/search.mjs), nothing sent anywhere. By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026.
++// Apache-2.0.
++import { searchVault } from './search.mjs';
++
++const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
++export const GROUPS = [['people', 'People'], ['companies', 'Companies'], ['days', 'Days'], ['leads', 'Leads']];
++const total = (r) => GROUPS.reduce((n, [k]) => n + r[k].length + r.more[k], 0);
++
++// The full results page.
++export function searchPage(v, q, { dayName } = {}) {
++  const r = searchVault(v, q, { max: 50, dayName });
++  const head = `<h1>Search</h1><form class="board-search" id="page-search" role="search"><label for="sq">Find a person, company, day or lead</label> <input id="sq" name="q" type="search" value="${esc(q || '')}"> <button type="submit" class="quiet">Search</button></form>`;
++  if (!r.q) return `${head}<p class="muted">Type a name, a company, an email address or a day.</p>`;
++  const n = total(r);
++  const group = ([k, label]) => (r[k].length ? `<section aria-labelledby="sr-${k}"><h2 id="sr-${k}">${label} <span class="muted small">(${r[k].length + r.more[k]})</span></h2><ul class="list">${r[k].map((x) => `<li><a href="${esc(x.href)}">${esc(x.label)}</a>${x.sub ? ` <span class="small muted">${esc(x.sub)}</span>` : ''}</li>`).join('')}</ul>${r.more[k] ? `<p class="small muted">${r.more[k]} more not shown: add a word to narrow it.</p>` : ''}</section>` : '');
++  return `${head}<p role="status">${n ? `${n} found for "${esc(q)}".` : `Nothing found for "${esc(q)}". Names, companies, roles, email addresses and days are searched; notes and emails are not.`}</p>${GROUPS.map(group).join('')}`;
++}
++
++// Wire the header box once. getV() gives the vault read now (null before one is open); dayName(v, date) names a day.
++export function wireTopSearch(form, { getV, dayName, go = (h) => { location.hash = h; } } = {}) {
++  if (!form || form.dataset.wired) return;
++  form.dataset.wired = '1';
++  const input = form.querySelector('input'), list = form.querySelector('[role="listbox"]'), count = form.querySelector('[aria-live]');
++  let items = [], active = -1, timer = null;
++  const close = () => { list.hidden = true; list.replaceChildren(); input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); items = []; active = -1; };
++  const mark = (i) => {
++    active = i;
++    items.forEach((li, j) => li.setAttribute('aria-selected', j === i ? 'true' : 'false'));
++    if (i >= 0) { input.setAttribute('aria-activedescendant', items[i].id); items[i].scrollIntoView?.({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
++  };
++  const open = (href) => { close(); input.value = ''; go(href); };
++  const draw = () => {
++    const v = getV(), q = input.value;
++    if (!v || !q.trim()) { close(); count.textContent = ''; return; }
++    const r = searchVault(v, q, { dayName: (d) => dayName(v, d) });
++    list.replaceChildren(); items = []; active = -1;
++    for (const [k, label] of GROUPS) {
++      if (!r[k].length) continue;
++      const h = document.createElement('li'); h.setAttribute('role', 'presentation'); h.className = 'tq-group'; h.textContent = label; list.append(h);
++      for (const x of r[k]) {
++        const li = document.createElement('li'); li.setAttribute('role', 'option'); li.id = `tq-o${items.length}`; li.dataset.href = x.href; li.setAttribute('aria-selected', 'false');
++        const b = document.createElement('span'); b.className = 'tq-label'; b.textContent = x.label; li.append(b);
++        if (x.sub) { const s = document.createElement('span'); s.className = 'tq-sub'; s.textContent = ` ${x.sub}`; li.append(s); }
++        li.addEventListener('mousedown', (e) => { e.preventDefault(); open(x.href); });
++        list.append(li); items.push(li);
++      }
++    }
++    const n = total(r);
++    const all = document.createElement('li'); all.setAttribute('role', 'option'); all.id = `tq-o${items.length}`; all.className = 'tq-all'; all.dataset.href = `#/search?q=${encodeURIComponent(q.trim())}`; all.setAttribute('aria-selected', 'false');
++    all.textContent = n ? `See all ${n} results` : `Nothing found for "${q.trim()}"`;
++    all.addEventListener('mousedown', (e) => { e.preventDefault(); open(all.dataset.href); });
++    list.append(all); items.push(all);
++    list.hidden = false; input.setAttribute('aria-expanded', 'true');
++    count.textContent = n ? `${n} ${n === 1 ? 'result' : 'results'}. Use the arrow keys to choose.` : 'Nothing found.';
++  };
++  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 150); });
++  input.addEventListener('keydown', (e) => {
++    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (list.hidden) draw(); if (!items.length) return; e.preventDefault(); mark(e.key === 'ArrowDown' ? (active + 1) % items.length : (active <= 0 ? items.length : active) - 1); }
++    else if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); close(); } }
++  });
++  form.addEventListener('submit', (e) => {
++    e.preventDefault(); clearTimeout(timer);
++    const q = input.value.trim();
++    if (active >= 0 && items[active]) return open(items[active].dataset.href);
++    if (q) open(`#/search?q=${encodeURIComponent(q)}`);
++  });
++  input.addEventListener('blur', () => setTimeout(close, 150));
++}
+diff --git a/crm/site/search.mjs b/crm/site/search.mjs
+new file mode 100644
+index 0000000..5e5b9a5
+--- /dev/null
++++ b/crm/site/search.mjs
+@@ -0,0 +1,3 @@
++// In the source tree, search-view.mjs imports ./search.mjs: this re-exports the model. The site build copies the real
++// crm/model/search.mjs over it. By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++export * from '../model/search.mjs';
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 1d5dc0e..7b714aa 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -743,3 +743,15 @@ details.strand summary { cursor: pointer; }
+ #person-pictures .pictures { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+ #person-pictures figure { margin: 0; } #person-pictures img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
+ #person-pictures figcaption { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
++
++/* S1: the header search (cl-2.crm.llm-dev gen 11). */
++.top-search { position: relative; flex: 0 1 240px; min-width: 140px; margin: 0 0 0 auto; }
++.top-search input { width: 100%; box-sizing: border-box; }
++.tq-list { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none; background: var(--bg, #fff); color: inherit; border: 1px solid var(--line); border-radius: 8px; max-height: 70vh; overflow: auto; min-width: 260px; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
++.tq-list li { padding: 4px 10px; cursor: pointer; }
++.tq-list .tq-group { font-size: 12px; color: var(--muted); cursor: default; padding-top: 6px; }
++.tq-list [aria-selected="true"] { background: var(--chip); outline: 2px solid var(--accent, currentColor); outline-offset: -2px; }
++.tq-list .tq-sub { font-size: 12px; color: var(--muted); }
++.tq-list .tq-all { border-top: 1px solid var(--line); margin-top: 4px; }
++@media (max-width: 640px) { .bar .top-search { display: none; order: 7; flex: 1 1 100%; margin: 0; } body.menu-open .bar .top-search { display: block; } } /* S1: on a phone the search sits in the open Menu, above the links */
++.top-search + #me { margin-left: 0; }
+diff --git a/crm/tests/browser-search.cjs b/crm/tests/browser-search.cjs
+new file mode 100644
+index 0000000..879e6db
+--- /dev/null
++++ b/crm/tests/browser-search.cjs
+@@ -0,0 +1,60 @@
++// Browser check of S1 (F3, F13): the header search, live, at 390, 900 and 1440 on the demo. Typing shows grouped results as
++// a listbox; arrows and Enter open one; Escape closes; Enter with no pick opens #/search?q=; the Lead board's search updates as
++// you type and keeps the caret; nothing writes; no page scrolls sideways; axe finds nothing in the header and #main.
++//   node crm/scripts/build-site.mjs && NODE_PATH=<folder with @axe-core/playwright@4.10.1>/node_modules:<playwright's node_modules> node crm/tests/browser-search.cjs
++// Made-up data only. By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++let AxeBuilder; try { ({ AxeBuilder } = require('@axe-core/playwright')); } catch { console.log('NOT RUN: @axe-core/playwright@4.10.1 is not on NODE_PATH'); process.exit(2); }
++const fs = require('fs'), path = require('path');
++const { spawn } = require('child_process');
++
++const BUILD = 'crm/_build/site', PORT = 8775, ORIGIN = `http://localhost:${PORT}`;
++if (!fs.existsSync(path.join(BUILD, 'search-view.mjs'))) { console.log(`NOT RUN: no built site with search-view.mjs at ${BUILD} (run node crm/scripts/build-site.mjs first)`); process.exit(2); }
++const server = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: BUILD, stdio: 'ignore' });
++
++let bad = 0;
++const check = (tag, what, ok, more = '') => { console.log(tag, what, ok ? 'ok' : `FAIL ${more}`); if (!ok) bad++; };
++const axeIds = async (page, sel) => (await new AxeBuilder({ page }).include(sel).analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`);
++
++(async () => {
++  await new Promise((r) => setTimeout(r, 600));
++  const browser = await chromium.launch();
++  try {
++    for (const width of [390, 900, 1440]) {
++      const tag = `[${width}]`, ctx = await browser.newContext({ viewport: { width, height: 800 } }), p = await ctx.newPage(), writes = [], errors = [];
++      p.on('request', (r) => { if (r.method() !== 'GET') writes.push(`${r.method()} ${r.url()}`); });
++      p.on('pageerror', (e) => errors.push(e.message));
++      await p.goto(`${ORIGIN}/#/today`); await p.waitForSelector('#main h1');
++      const menu = async () => { if (width < 641 && !(await p.locator('#tq').isVisible())) await p.click('.menu-toggle'); };
++      if (width < 641) check(tag, 'on a phone the box waits in the Menu', !(await p.locator('#tq').isVisible()));
++      await menu();
++      check(tag, 'the header holds the search box', await p.locator('header #tq').isVisible());
++      await p.fill('#tq', 'tom'); await p.waitForSelector('#tq-list:not([hidden]) [role=option]');
++      const opts = await p.locator('#tq-list [role=option]').allTextContents();
++      check(tag, 'typing shows results, a person first', /Tomás Quinn/.test(opts[0] || ''), JSON.stringify(opts.slice(0, 3)));
++      check(tag, 'the box says it is open', (await p.getAttribute('#tq', 'aria-expanded')) === 'true');
++      const ax = await axeIds(p, 'header'); check(tag, 'axe: nothing in the header with results open', !ax.length, ax.join(', '));
++      await p.keyboard.press('ArrowDown');
++      check(tag, 'an arrow marks the first result', (await p.getAttribute('#tq', 'aria-activedescendant')) === 'tq-o0');
++      await p.keyboard.press('Enter'); await p.waitForFunction(() => location.hash.startsWith('#/person/') && /Tomás Quinn/.test(document.querySelector('#main h1')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
++      check(tag, 'Enter opens their page', /^#\/person\//.test(await p.evaluate(() => location.hash)) && /Tomás Quinn/.test(await p.locator('#main h1').textContent()));
++      await menu(); await p.fill('#tq', 'example'); await p.waitForSelector('#tq-list:not([hidden])'); await p.keyboard.press('Escape');
++      check(tag, 'Escape closes the results', await p.locator('#tq-list').isHidden());
++      await menu(); await p.fill('#tq', 'example'); await p.waitForTimeout(250); await p.locator('#tq').press('Enter');
++      await p.waitForFunction(() => location.hash.startsWith('#/search'), null, { timeout: 5000 }).catch(() => {});
++      check(tag, 'Enter with no pick opens the results page', /^#\/search\?q=example$/.test(await p.evaluate(() => location.hash)) && (await p.locator('#main h1').textContent()) === 'Search');
++      const a2 = await axeIds(p, '#main'); check(tag, 'axe: nothing on the results page', !a2.length, a2.join(', '));
++      check(tag, 'no page scrolls sideways', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
++      // F13: the Lead board's search as you type.
++      await p.goto(`${ORIGIN}/#/board`); await p.waitForSelector('#bq');
++      await p.click('#bq'); await p.keyboard.type('acm', { delay: 30 });
++      await p.waitForFunction(() => /q=acm/.test(location.hash), null, { timeout: 5000 }).catch(() => {});
++      check(tag, 'F13: the board filters as you type, and typing goes on', /q=acm/.test(await p.evaluate(() => location.hash)) && await p.evaluate(() => document.activeElement?.id === 'bq' && document.activeElement.selectionStart === 3));
++      check(tag, 'nothing writes', !writes.length, writes.join(', '));
++      check(tag, 'no page errors', !errors.length, errors.join(' | '));
++      await ctx.close();
++    }
++  } finally { await browser.close(); server.kill(); }
++  console.log(bad ? `${bad} FAILED` : 'all passed');
++  process.exit(bad ? 1 : 0);
++})();
+diff --git a/crm/tests/search.test.mjs b/crm/tests/search.test.mjs
+new file mode 100644
+index 0000000..47e4850
+--- /dev/null
++++ b/crm/tests/search.test.mjs
+@@ -0,0 +1,52 @@
++// S1 (F3): one search across people, companies, days and leads, from the vault in memory. Made-up data only.
++// By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as S from '../model/search.mjs'; // loads debriefs.mjs, so readVault keeps the day records
++import * as CRM from '../model/crm.mjs';
++
++const j = (o) => JSON.stringify(o);
++const files = () => ({
++  'manifest.json': j({ schema: 'crm.vault/1', name: 'Made-up' }),
++  'orgs/acme.json': j({ schema: 'crm.org/1', id: 'acme', name: 'Acme Example', domain: 'acme.example' }),
++  'orgs/zed.json': j({ schema: 'crm.org/1', id: 'zed', name: 'Zed Tomás Works', domain: 'zed.example' }),
++  'people/tom-q.json': j({ schema: 'crm.person/1', id: 'tom-q', name: 'Tomás Quinn', role: 'Programme lead', org: 'acme', emails: ['tq@acme.example'] }),
++  'people/ana-a.json': j({ schema: 'crm.person/1', id: 'ana-a', name: 'Ana Example', role: 'Works with Tom', org: 'zed', emails: ['ana@zed.example'] }),
++  'days/2026-12-09/people/day-only/record.json': j({ schema: 'bh.person/1', id: 'person:day-only', day: '2026-12-09', name: 'Dee Dayonly', role: 'Speaker', org: 'Made-up Org' }),
++  'days/2026-12-09/people/day-only/notes.md': 'SECRET-NOTE tomato\n',
++  'crm/leads/acme.json': j({ schema: 'crm.lead/1', id: 'acme', org: 'acme', stage: 'talking', next_step: 'Send the made-up deck', owner: 'Made-up Owner' }),
++});
++
++test('S1: a name finds the person first, accents ignored, then companies and leads that mention it', () => {
++  const r = S.searchVault(CRM.readVault(files()), 'tomas');
++  assert.deepEqual(r.people.map((x) => x.label), ['Tomás Quinn', 'Ana Example'], 'Ana by her company\'s name, after the name match');
++  assert.equal(r.people[0].href, '#/person/tom-q'); assert.equal(r.people[0].sub, 'Programme lead, Acme Example');
++  assert.deepEqual(r.companies.map((x) => x.label), ['Zed Tomás Works']);
++});
++
++test('S1: the best match comes first; people only the day folders know are found too; notes are never searched', () => {
++  const v = CRM.readVault(files());
++  assert.deepEqual(S.searchVault(v, 'tom').people.map((x) => x.label), ['Tomás Quinn', 'Ana Example'], 'a name start beats a word in the role');
++  assert.deepEqual(S.searchVault(v, 'dee').people.map((x) => [x.label, x.href]), [['Dee Dayonly', '#/person/day-only']]);
++  const n = S.searchVault(v, 'tomato'), all = [...n.people, ...n.companies, ...n.days, ...n.leads];
++  assert.deepEqual(all, [], 'notes text is not searched');
++});
++
++test('S1: companies by domain, leads by next step, days by name or date; at most 8 each with the rest counted', () => {
++  const v = CRM.readVault(files());
++  assert.equal(S.searchVault(v, 'acme.example').companies[0].label, 'Acme Example');
++  assert.deepEqual(S.searchVault(v, 'deck').leads.map((x) => [x.label, x.href]), [['Acme Example', '#/company/acme']]);
++  assert.deepEqual(S.searchVault(v, '2026-12-09', { dayName: (d) => `Day of ${d}` }).days.map((x) => [x.label, x.href]), [['Day of 2026-12-09', '#/debriefs/2026-12-09']]);
++  const many = files(); for (let i = 0; i < 12; i++) many[`orgs/o${i}.json`] = j({ schema: 'crm.org/1', id: `o${i}`, name: `Made-up ${i}` });
++  const r = S.searchVault(CRM.readVault(many), 'made-up');
++  assert.equal(r.companies.length, 8); assert.equal(r.more.companies, 4);
++  assert.deepEqual(S.searchVault(v, '   ').people, []); assert.deepEqual(S.searchVault(null, 'x').people, []);
++});
++
++test('S1: the results page escapes what it shows and says what is not searched', async () => {
++  const SV = await import('../site/search-view.mjs');
++  const f = files(); f['orgs/x.json'] = j({ schema: 'crm.org/1', id: 'x', name: '<img src=x onerror=alert(1)> Tom' });
++  const h = SV.searchPage(CRM.readVault(f), 'tom');
++  assert.ok(!h.includes('<img'), 'escaped'); assert.match(h, /&lt;img/);
++  assert.match(SV.searchPage(CRM.readVault(f), 'nothing-here'), /notes and emails are not/);
++});
+-- 
+2.43.0
+

@@ -1,0 +1,76 @@
+From d76512ed4cf908b0cd9e77408c951b2ed51dc3cf Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 16:00:39 +0000
+Subject: [PATCH] crm: S3, the day view: each person met that day links to
+ their page and company (F11; on S2)
+
+Dinis, 15 Dec 2026 (F11): "a view of each day with the people met". The
+day's page already exists (R39-1's #/debriefs/<date>: the day in short,
+everyone with a debrief, companies, ideas); conductor gen 12: extend it.
+Each person's row now adds "Everything about them" (#/person/<slug>),
+their company as a link when the vault holds it, and their status from
+the day record, escaped. Home lists the days (S2), each a link here.
+
+Tests: person.test.mjs (+1); 569/569 after build-site; browser-person
+(+ the day's list opens a person's page), browser-debriefs pass; no
+drift. crm.mjs +0.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/debriefs-view.mjs   | 5 ++++-
+ crm/tests/browser-person.cjs | 4 ++++
+ crm/tests/person.test.mjs    | 8 ++++++++
+ 3 files changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/crm/site/debriefs-view.mjs b/crm/site/debriefs-view.mjs
+index 1699629..6c1dd84 100644
+--- a/crm/site/debriefs-view.mjs
++++ b/crm/site/debriefs-view.mjs
+@@ -93,7 +93,10 @@ export function debriefDaysPage(v) {
+ 
+ // #/debriefs/<date>, the day page (ux page D, R39-2): the day in short (wrap.md, folded after 12 lines), its people and
+ // companies (one row per memo, newest first), then ideas from the day (ideas.md). Read only.
+-const rowHtml = (d) => `<li class="debrief-row"><a href="${pagePath(d)}"><strong>${esc(d.name)}</strong>${d.kind === 'person' && orgOf(d) ? `, ${esc(orgOf(d))}` : ''}</a> <span class="small muted">${d.kind === 'company' ? 'Company' : 'Person'}</span>
++// S3 (F11, Dinis 15 Dec 2026: "a view of each day with the people met"): on the day's list each person also links to their
++// page (everything captured, every day) and their company, with their status from the day record.
++const personLinks = (d) => ` <span class="small">· <a href="#/person/${enc(d.slug)}">Everything about them</a>${d.links?.org ? ` · <a href="#/company/${enc(d.links.org.id)}">${esc(d.links.org.name)}</a>` : ''}</span>${d.status ? `<br><span class="small muted">${esc(d.status)}</span>` : ''}`;
++const rowHtml = (d) => `<li class="debrief-row"><a href="${pagePath(d)}"><strong>${esc(d.name)}</strong>${d.kind === 'person' && orgOf(d) ? `, ${esc(orgOf(d))}` : ''}</a> <span class="small muted">${d.kind === 'company' ? 'Company' : 'Person'}</span>${d.kind === 'person' ? personLinks(d) : ''}
+     <p class="small">${d.error ? esc(`This file could not be used: ${d.error}.`) : d.textError ? (d.textError.startsWith('It is too long') ? 'Too long to show here. Open the debrief to see why.' : 'Could not be read. Open the debrief to see why.') : d.text === null ? 'Your memo is here; the debrief is not written yet.' : !String(d.text).trim() ? 'The debrief is empty.' : esc(firstLine(d.kind === 'company' ? String(d.text).replace(/^#\s+.*\n?/, '') : d.text))}</p></li>`;
+ function dayTextBlock(id, title, t, { fold = 0 } = {}) {
+   if (t === null) return '';
+diff --git a/crm/tests/browser-person.cjs b/crm/tests/browser-person.cjs
+index 533dbdf..6ea29b7 100644
+--- a/crm/tests/browser-person.cjs
++++ b/crm/tests/browser-person.cjs
+@@ -103,6 +103,10 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
+       const pend = (await p.locator('#pending').textContent().catch(() => '')) || '';
+       check(tag, 'E1: Write to them reaches the confirm step with one new Outbox draft', /(Write this email to the Outbox|Reached before: write this email anyway)\?/.test(pend) && /This file will be written/.test(pend), pend.slice(0, 200));
+       const ax = await axeIds(p); check(tag, 'E1: axe on the open form and confirm step', !ax.length, ax.join(', '));
++      // S3: the day's list links each person to their page.
++      await p.goto(`${ORIGIN}/#/debriefs/2026-12-10`); await p.waitForSelector('#main h1');
++      await p.click('a[href="#/person/ana-a"]'); await p.waitForFunction(() => location.hash === '#/person/ana-a' && document.querySelector('#main h1')?.textContent === 'Ana Example', null, { timeout: 5000 }).catch(() => {});
++      check(tag, 'S3: the day\'s list opens a person\'s page', (await p.evaluate(() => location.hash)) === '#/person/ana-a');
+       await p.goto(`${ORIGIN}/#/person/nobody-here`); await p.waitForSelector('#main h1');
+       check(tag, 'an unknown id says Not found', (await p.locator('#main h1').textContent()) === 'Not found');
+       check(tag, 'nothing writes', !writes.length, writes.join(', '));
+diff --git a/crm/tests/person.test.mjs b/crm/tests/person.test.mjs
+index 85fd564..229c2b6 100644
+--- a/crm/tests/person.test.mjs
++++ b/crm/tests/person.test.mjs
+@@ -163,3 +163,11 @@ test('E2-1 (crm.security): Ask gets the thread subject as the sender\'s words, c
+   assert.equal(r.subject_as_the_sender_wrote_it.length, 200); assert.match(r.subject_as_the_sender_wrote_it, /\[U\+202E\]/);
+   assert.equal(PD.threadAskRecord(CRM.readVault(f), 'nope'), null);
+ });
++
++test('S3: the day\'s list links each person to their page and company, with their status', async () => {
++  const DBV = await import('../site/debriefs-view.mjs');
++  const f = base(); f['days/2026-12-10/people/ana-a/record.json'] = rec('ana-a', '2026-12-10', { status: 'Met <b>twice</b>' });
++  const h = DBV.debriefListPage(CRM.readVault(f), '2026-12-10');
++  assert.match(h, /href="#\/person\/ana-a">Everything about them<\/a> · <a href="#\/company\/acme">Acme Example<\/a>/);
++  assert.match(h, /Met &lt;b&gt;twice&lt;\/b&gt;/);
++});
+-- 
+2.43.0
+
