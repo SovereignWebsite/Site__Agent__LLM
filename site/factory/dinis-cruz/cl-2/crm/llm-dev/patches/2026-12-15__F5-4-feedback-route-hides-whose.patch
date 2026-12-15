@@ -1,0 +1,54 @@
+From 86d74e563209abfadc8f226a779c272f3d019c23 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 16:13:45 +0000
+Subject: [PATCH] crm: F5-4, Feedback names a person, thread or search page
+ without whose (on S3 and infra's fixup)
+
+crm.security gen 5's note on S1 (16:05 UTC 15 Dec 2026): keep typed
+searches out of Feedback and error reports. Both already drop the query;
+Feedback's route now also hides whose page it was: #/person/<id>,
+#/thread/<id> and #/search/... are sent as "<id>". feedback.mjs and its
+test only, so it applies on infra's tests-only leak-scan fixup (b3f76e0)
+without overlap (cl-2.crm.conductor gen 12, 16:14 UTC). crm.mjs +0.
+
+Tests: feedback.test.mjs (+1).
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/feedback.mjs       | 3 ++-
+ crm/tests/feedback.test.mjs | 6 ++++++
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/crm/site/feedback.mjs b/crm/site/feedback.mjs
+index abaa8ce..0e1c9b3 100644
+--- a/crm/site/feedback.mjs
++++ b/crm/site/feedback.mjs
+@@ -23,7 +23,8 @@ export const LIST_KEY = 'crm.feedback.sent';
+ export function safeRoute(hash) {
+   const [path, query = ''] = String(hash || '#/today').split('?');
+   const keep = new URLSearchParams(query).get('demo');
+-  const clean = path.replace(/[^#/A-Za-z0-9._-]/g, '').slice(0, 80) || '#/today';
++  // F5 and E2 (crm.security's note, 16:05 UTC 15 Dec 2026): a person's or a thread's id names someone, so only the page is said.
++  const clean = path.replace(/[^#/A-Za-z0-9._-]/g, '').replace(/^(#\/(?:person|thread|search))\/.*$/, '$1/<id>').slice(0, 80) || '#/today';
+   return keep && /^(member|owner)$/.test(keep) ? `${clean}?demo=${keep}` : clean;
+ }
+ // What goes with the message, shown read-only before sending: never vault content, keys, tokens or contact ids.
+diff --git a/crm/tests/feedback.test.mjs b/crm/tests/feedback.test.mjs
+index 9b00e04..19f3387 100644
+--- a/crm/tests/feedback.test.mjs
++++ b/crm/tests/feedback.test.mjs
+@@ -60,3 +60,9 @@ test('who it goes to, and the signed request (vault-app limits, envelope v3)', a
+   assert.deepEqual(JSON.parse(r.items_json), message); assert.equal(r.signed.bundle.secret, undefined);
+   assert.equal(FB.b64(new TextEncoder().encode('hi')), 'aGk=');
+ });
++
++test('F5, E2: Feedback names the person or thread page, never whose it is', () => {
++  assert.equal(FB.safeRoute('#/person/ana-example'), '#/person/<id>');
++  assert.equal(FB.safeRoute('#/thread/t-001'), '#/thread/<id>');
++  assert.equal(FB.safeRoute('#/search?q=ana'), '#/search');
++});
+-- 
+2.43.0
+
