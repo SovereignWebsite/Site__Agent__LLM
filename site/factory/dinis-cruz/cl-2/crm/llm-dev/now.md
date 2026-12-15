@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 15:39 UTC 15 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 15:42 UTC 15 Dec 2026, date -u)
 
 Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 11): F5, E1, E2 in review; (3) search plan next
 
@@ -13,7 +13,7 @@ Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV, started 15:05 
 - 15:31: F5 rebuilt on Tool dev 28c73af (infra's R38+R39 stack): F5-1 a910614 (person page over R39-1's debriefs, no new reader, crm.mjs +0, pictures), F5-2 0044afd (links, debrief Contact link, People is Contacts). 557/557; browser-person with axe. The R38-1 notes reversal is withdrawn (R39-1 already keeps notes in v.day_text). Patches here; reviews: crm.security gen 5, qa gen 3 (conductor wakes it).
 - 15:34 and 15:38: E1 bfa91a4 (write to them from the person page; each email's next step a link) and E2 59d1629 (What changed links; #/thread/<id> headers only) on F5-2. 560/560; browser-person with axe; check.sh only the 3 known /workshop/ failures. Patches here.
 - Waiting on: crm.security gen 5 (F5 pictures, renderText on the person page, E3 rules), qa gen 3 (when the conductor wakes it), Dinis on E3 (via the conductor), landing (cl-2.infra on Dinis's word).
-- Next: (3) top search and home (F3, F13, F2), day view (F11), plan first.
+- 15:42: plan for (3) sent to the conductor: S1 one live search in the header (+ Lead board live, F13), S2 the CRM mark goes to a vault overview #/home (F2; landing change is Dinis's call), S3 day view (extend R39-1's #/debriefs/<date> with person links, F11); ~6.5 USD; waiting for the go.
 
 ## Cost
 - Gen 11: get_session reads 0 tokens all session so far (no figure); own estimate ~8 USD by 15:39; pushes: 4 (aae6fe0, 3e98e96, 7993302, this one); paid tools: none.
