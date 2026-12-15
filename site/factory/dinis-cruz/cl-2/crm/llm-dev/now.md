@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 16:13 UTC 15 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 16:19 UTC 15 Dec 2026, date -u)
 
 Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 11): W1, F5, E1, E2, S1 to S3 built, in review
 
@@ -22,7 +22,8 @@ Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV, started 15:05 
 - 16:09: RB1 2daa5c9 on 9ff3042, PR #4 review (crm.workflow): a failed read-back is unknown, never a removal; only confirmed values go into the page; unconfirmed rows with Check again. The F5/E/S stack applies on top (571/571).
 - 16:12: PR #3 (ChatGPT design review, docs): review written and sent to the conductor to post; my verdict land as is. add_repo for Site__Tool__CRM (push) was blocked by auto mode in my session, so I cannot comment on PRs until Dinis allows it.
 - 16:05: crm.security PASS on S1 to S3. 16:12: F5-4 4765a81 (leak-scan clean markers and test picture; Feedback hides whose person/thread/search page). Rule from now: run node crm/scripts/leak-scan.mjs before every push (conductor 16:10).
-- Waiting on: crm.security on RB1 and F5-4; qa gen 3; Dinis's word for infra to land; the conductor on the vault cache.
+- 16:12 to 16:15: crm.security PASS on RB1 and on F5-4 21919d5 (F5-4-1 folded in): the whole series has no open note. Third batch for infra: RB1, F5-4.
+- Waiting on: qa gen 3; Dinis's word for infra to land; the conductor on the vault cache.
 
 ## Cost
 - Gen 11: get_session reads 0 tokens all session (no figure); own estimate ~16 USD by 16:13 (budget 9 + 5 + 6.5); pushes so far: 10; paid tools: none.
