@@ -1,0 +1,216 @@
+From bfa91a45c794497c9c763d7c1dde9a851b316947 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 15:34:15 +0000
+Subject: [PATCH] crm: E1, write to one person from their page; each email's
+ next step links to where it is done (on F5-2)
+
+Dinis, 15 Dec 2026 (F7 first part, F10): "I want to send an email".
+Inside his standing "for now we will send the emails manually" (event
+c6faa762): nothing is sent from the CRM.
+
+- Person page "Write to them": the company page's own #write-email form
+  and handler, unchanged, for this person only (a hidden e-person): a
+  NEW Outbox draft through the confirm step (outboxDraftFile: one To, a
+  recorded basis), with the "Reached before" nudge as on the company
+  page. Without a company, an email or a basis it says what is missing
+  and links to where it is recorded. Editors only (canEdit).
+- "Emails to them": each with its state and next step as a link: Sign it
+  off in the Outbox (#/outbox#ob-<id>, rows now carry ob-<id>-head),
+  Add it to Gmail with the Gmail tool, In your Gmail drafts since <day>
+  (a gmail placement counts only when its draft_sha256 equals the
+  sign-off's, as path.mjs) with a link to Gmail's drafts, or Sent <day>.
+- crm.mjs +0.
+
+Tests: person.test.mjs (+1, E1 states and links); 558/558 after
+build-site; browser-person (+ no-basis words, Write to them up to the
+confirm step, axe on it) at 390, 900, 1440; browser-outbox, drafts,
+routes, ux pass; no drift.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/person.mjs         |  4 +++-
+ crm/site/app.js              | 20 ++++++++++++++++++--
+ crm/site/person-view.mjs     | 17 +++++++++++++----
+ crm/tests/browser-person.cjs | 11 ++++++++++-
+ crm/tests/person.test.mjs    | 24 +++++++++++++++++++++++-
+ 5 files changed, 67 insertions(+), 9 deletions(-)
+
+diff --git a/crm/model/person.mjs b/crm/model/person.mjs
+index 6d296e1..7df1202 100644
+--- a/crm/model/person.mjs
++++ b/crm/model/person.mjs
+@@ -55,7 +55,9 @@ export function personDossier(v, id) {
+   const first = [...debriefs.values()].sort((a, b) => b.date.localeCompare(a.date))[0] || {};
+   const c = person ? contacts(v).find((x) => x.id === id) : null;
+   const events = gatherings(v).filter((g) => gatheringPeople(v, g.id).some((m) => m.slug === id)).map((g) => ({ id: g.id, name: g.name, starts: g.starts, ends: g.ends, derived: g.derived }));
+-  const emails = outbox(v).filter((r) => r.draft.crm?.person === id).map((r) => ({ id: r.draft.id, subject: r.draft.subject || '', state: r.state, created_at: r.draft.created_at || '' }));
++  // E1: each email's state and where it is now. A placement counts only when it names the text signed off (V, path.mjs).
++  const placedAt = (r) => (v.placements || []).filter((x) => x?.draft_id === r.draft.id && x.where === 'gmail' && /^[0-9a-f]{64}$/.test(x.draft_sha256 || '') && x.draft_sha256 === r.approved?.draft_sha256).map((x) => String(x.at || '')).sort()[0] || '';
++  const emails = outbox(v).filter((r) => r.draft.crm?.person === id).map((r) => ({ id: r.draft.id, subject: r.draft.subject || '', state: r.state, created_at: r.draft.created_at || '', placed_at: r.state === 'approved' ? placedAt(r) : '', sent_at: r.sent?.sent_at || '' }));
+   const threads = (v.threads || []).filter((t) => t.person === id || (person && (t.participants || []).some((a) => (person.emails || []).includes(a))))
+     .map((t) => ({ id: t.id, subject: t.subject || '', last_date: t.last_date || '' })).sort((a, b) => String(b.last_date).localeCompare(String(a.last_date)));
+   return {
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 781ea2c..3cc0287 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -471,7 +471,7 @@ function outboxPage() {
+   <p>Emails written here wait for your sign-off. You sign each one with this browser's key, for one batch; the <a href="${GMAIL_TOOL}">Gmail tool</a>'s page checks every signature again and sends the batch on one press, from your own Gmail. Write a new email from a company's page.</p>
+   <p class="muted small">${MODE === 'demo' ? 'Demo: nothing is written anywhere and nothing is sent.' : 'Sending from the Gmail tool waits for Dinis\'s decision (C9); until then the outbox only holds drafts and sign-offs.'}${BATCH_ID ? ` This batch: <code>${esc(BATCH_ID)}</code>.` : ''} Sent today: ${sentToday} of the Gmail tool's ${MAX_PER_DAY} a day.</p>
+   <div class="scroll"><table class="grid"><thead><tr><th>To</th><th>Company</th><th>Subject</th><th>State</th><th></th></tr></thead>
+-  <tbody>${rows.map((r) => `<tr><td>${esc(who(r.draft.crm?.person))}</td><td><a href="#/company/${esc(r.draft.crm?.org)}">${esc(org(r.draft.crm?.org))}</a></td><td>${esc(r.draft.subject)}</td>
++  <tbody>${rows.map((r) => `<tr id="ob-${esc(r.draft.id)}-head"><td>${esc(who(r.draft.crm?.person))}</td><td><a href="#/company/${esc(r.draft.crm?.org)}">${esc(org(r.draft.crm?.org))}</a></td><td>${esc(r.draft.subject)}</td>
+     <td><span class="badge d-${r.state}" data-apcheck="${esc(r.draft.id)}">${label[r.state]}${r.sent?.simulation ? ' (simulated)' : ''}</span>${r.state === 'sent' || !refusals(r.draft).length ? '' : `<p class="warn small" data-refused="${esc(r.draft.id)}">Not ready to sign off: ${esc(refusals(r.draft).join('; '))}.</p>`}</td>
+     <td>${r.state === 'sent' || refusals(r.draft).length ? '' : `<button type="button" class="small" data-approve="${esc(r.draft.id)}">${r.state === 'approved' ? 'Sign off again' : 'Sign off'}</button>`}</td></tr>
+     ${hiddenNote(r.draft)}<tr class="sub"><td colspan="5"><details><summary>Show the email</summary><pre>${esc(EV.markHidden('To: ' + r.draft.to.join(', ') + '\nSubject: ' + r.draft.subject + '\n\n' + r.draft.text))}</pre></details></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No emails yet.</td></tr>'}</tbody></table></div>
+@@ -488,6 +488,22 @@ function basisForm(c) {
+     <button type="submit">Show what will be written</button>
+     <p class="muted small">Why we may email this person (for example, they asked us to). Which bases count is Dinis's decision, with counsel: this only records it, with your name and the time. Leave it empty to withdraw one. No email can be written to a person without one.</p></form></details>`;
+ }
++// E1: write to one person from their page. The company page's form and handler (#write-email), for this person only: a new
++// Outbox draft through the confirm step, then the same sign-off and Gmail tool; nothing is sent from here.
++function personWriteBox(id) {
++  if (!canEdit()) return '';
++  const p = (V.people || []).find((x) => x.id === id);
++  if (!p) return '<p class="small muted">To write to them, add them to Contacts first, with their company and email.</p>';
++  if (!p.org || !(V.orgs || []).some((o) => o.id === p.org)) return '<p class="small muted">To write to them, give them a company first.</p>';
++  if (!(p.emails || [])[0]) return `<p class="small muted">There is no email address for them yet. Add it on <a href="#/company/${esc(p.org)}">their company's page</a>.</p>`;
++  if (!emailBasis(p)) return `<p class="small muted" id="write-email-none">No basis for email is recorded for them yet: record one under People on <a href="#/company/${esc(p.org)}">their company's page</a> before writing.</p>`;
++  return `<details class="add"><summary>Write to them</summary><form id="write-email" data-org="${esc(p.org)}" class="open" autocomplete="off">
++    <input type="hidden" id="e-person" value="${esc(p.id)}"><p class="small">To ${esc(p.name)} (${esc(p.emails[0])})</p>
++    <label>Subject <input id="e-subject" required></label>
++    <label>Text <textarea id="e-text" rows="6" required></textarea></label>
++    <button type="submit">Show what will be written</button> <span id="form-error" class="warn"></span>
++    <p class="muted small">It goes to the Outbox, to be signed off and added to your Gmail drafts with the Gmail tool; you send it from Gmail. Nothing is sent from here.</p></form></details>`;
++}
+ function writeEmailForm(c) {
+   if (!canEdit() || !c.contacts.length) return '';
+   const ok = c.contacts.filter((p) => emailBasis(p));
+@@ -2249,7 +2265,7 @@ async function route() {
+   if (page && demoMemberOn()) { const st = dmStore(); if (st && page !== 'me') FV.noteSeen(st, DM_SEEN, 'visited', '#' + path); }
+   else if (page && !(page === 'me' && demoMember(query))) FV.noteSeen(store(), VAULT_ID, 'visited', '#' + path); // for done_when visited (Next for you); never from the demo member's You
+   if (!page || page === 'today' || page === 'welcome') SEEN_VAULT_CREATED = (await ME.vaults().catch(() => [])).some((x) => x.role === 'crm' || x.role === 'personal');
+-  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || '')) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
++  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
+   setHTML($('#main'), newKeyPanel() + pendingPanel() + body + (knownPage(page) ? agentViewLinks(page || 'today') : ''));
+   if (PENDING && !$('#pending')) ($('#main h1') ? addHTML($('#main h1'), 'afterend', pendingAway()) : addHTML($('#main'), 'afterbegin', pendingAway()));
+   // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
+diff --git a/crm/site/person-view.mjs b/crm/site/person-view.mjs
+index b1065d9..88d1723 100644
+--- a/crm/site/person-view.mjs
++++ b/crm/site/person-view.mjs
+@@ -11,7 +11,16 @@ const enc = encodeURIComponent;
+ const day = (d) => { const t = Date.parse(d || ''); return t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''; };
+ const dates = (g) => (g.starts === g.ends ? day(g.starts) : `${day(g.starts)} to ${day(g.ends)}`);
+ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+-const STATE = { draft: 'draft, not signed off', approved: 'signed off, not sent', sent: 'sent' };
++const STATE = { draft: 'not signed off', approved: 'signed off, not sent', sent: 'sent' };
++const GMAIL_DRAFTS = 'https://mail.google.com/mail/u/0/#drafts';
++// E1: each email's next step, as a link to where it is done (the Outbox to sign off, the Gmail tool to add it to Gmail,
++// Gmail itself to send it); nothing is sent from here.
++function nextStep(e, gmail) {
++  if (e.state === 'sent') return `Sent${e.sent_at ? ` ${esc(day(e.sent_at))}` : ''}.`;
++  if (e.state === 'draft') return `<a href="#/outbox#ob-${enc(e.id)}">Sign it off in the Outbox</a>`;
++  if (e.placed_at) return `In your Gmail drafts since ${esc(day(e.placed_at))}: <a href="${GMAIL_DRAFTS}" rel="noopener noreferrer" target="_blank">send it from Gmail</a>`;
++  return gmail ? `<a href="${esc(gmail)}" rel="noopener noreferrer" target="_blank">Add it to Gmail</a> with the Gmail tool` : 'Add it to Gmail with the Gmail tool';
++}
+ const HIDDEN = /[​-‏‪-‮⁠⁦-⁩﻿]/g;
+ const mark = (t) => String(t ?? '').replace(HIDDEN, (c) => `[U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`);
+ const hiddenNote = (t) => { const h = hiddenChars(t); return h.count ? `<p class="warn small">This text has ${h.count} ${h.count === 1 ? 'character that does' : 'characters that do'} not show, on line ${h.lines.join(', ')}. Read it with care.</p>` : ''; };
+@@ -30,13 +39,13 @@ function dayHtml(v, p, d) {
+   ${err}${text}${qs}${fields}${other}${link}</section>`;
+ }
+ 
+-export function personPage(v, id) {
++export function personPage(v, id, { write = '', gmail = '' } = {}) {
+   const p = personDossier(v, id);
+   if (!p) return `<h1>Not found</h1><p>No one with this id is in this vault.</p><p><a href="#/contacts">Back to Contacts</a></p>`;
+   const org = p.org ? `<a href="#/company/${enc(p.org)}">${esc(p.org_name || p.org)}</a>` : esc(p.org_name || '');
+   const lead = [p.role ? esc(p.role) : '', org].filter(Boolean).join(', ');
+   const ev = p.events.length ? `Met at ${p.events.map((g) => `<a href="#/event/${enc(g.id)}/${enc(p.id)}">${esc(g.name)}</a> (${esc(dates(g))})`).join('; ')}.` : '';
+-  const emails = p.emails.length ? `<ul class="list">${p.emails.map((e) => `<li>${esc(mark(e.subject) || '(no subject)')} <span class="small muted">(${esc(STATE[e.state] || e.state)}${e.created_at ? `, made ${esc(day(e.created_at))}` : ''})</span></li>`).join('')}</ul><p class="small"><a href="#/outbox">Open the Outbox</a></p>` : '<p class="muted">No emails made for them yet.</p>';
++  const emails = (p.emails.length ? `<ul class="list person-emails">${p.emails.map((e) => `<li>${esc(mark(e.subject) || '(no subject)')} <span class="small muted">(${esc(STATE[e.state] || e.state)}${e.created_at ? `, written ${esc(day(e.created_at))}` : ''})</span><br><span class="small">Next: ${nextStep(e, gmail)}</span></li>`).join('')}</ul>` : '<p class="muted">No emails written to them yet.</p>') + (typeof write === 'string' ? write : '');
+   const threads = p.threads.length ? `<ul class="list">${p.threads.map((t) => `<li>${esc(t.subject || '(no subject)')}${t.last_date ? ` <span class="small muted">(${esc(day(t.last_date))})</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No mail threads with them in this vault.</p>';
+   return `<h1>${esc(p.name)}</h1>
+   ${lead ? `<p class="lead">${lead}${p.email ? ` <span class="muted">${esc(p.email)}</span>` : ''}</p>` : p.email ? `<p class="lead muted">${esc(p.email)}</p>` : ''}
+@@ -44,6 +53,6 @@ export function personPage(v, id) {
+   <section aria-labelledby="cap-h"><h2 id="cap-h">What we captured</h2>
+   ${p.days.length ? `<p class="small muted">${plural(p.days.length, 'day', 'days')}, newest first. Shown as written; nothing here changes the vault.</p>
+   <section id="person-pictures" aria-labelledby="pic-h"><h3 id="pic-h">Pictures</h3><p class="pictures-status small muted" role="status"></p><ul class="pictures"></ul></section>${p.days.map((d) => dayHtml(v, p, d)).join('')}` : '<p class="muted">Nothing captured for them in the day folders yet.</p>'}</section>
+-  <section aria-labelledby="em-h"><h2 id="em-h">Emails made for them</h2>${emails}</section>
++  <section aria-labelledby="em-h"><h2 id="em-h">Emails to them</h2>${emails}</section>
+   <section aria-labelledby="th-h"><h2 id="th-h">Mail threads</h2>${threads}</section>`;
+ }
+diff --git a/crm/tests/browser-person.cjs b/crm/tests/browser-person.cjs
+index 2f3272e..8229e5d 100644
+--- a/crm/tests/browser-person.cjs
++++ b/crm/tests/browser-person.cjs
+@@ -39,7 +39,7 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
+       p.on('pageerror', (e) => errors.push(e.message));
+       await p.route('**/demo/twin.json', async (route) => {
+         const res = await route.fetch(), b = await res.json();
+-        b.files = { ...b.files, ...DAYS };
++        b.files = { ...b.files, ...DAYS, 'people/p01.json': JSON.stringify({ ...JSON.parse(b.files['people/p01.json']), email_basis: { text: 'Made-up: asked us to write', by: 'Made-up Owner', at: '2026-11-20T10:00:00Z' } }) };
+         await route.fulfill({ response: res, body: JSON.stringify(b), headers: { ...res.headers(), 'content-type': 'application/json' } });
+       });
+       await p.goto(`${ORIGIN}/#/person/ana-a`); await p.waitForSelector('#main h1');
+@@ -83,6 +83,15 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
+       const co = await p.locator('#main table tbody tr td:nth-child(2) a').first().getAttribute('href');
+       await p.goto(`${ORIGIN}/${co}`); await p.waitForSelector('#main h1');
+       check(tag, 'a company page links its people to their pages (P3)', await p.locator('#main a[href^="#/person/"]').count() > 0, co);
++      // E1: write to them from their page, up to the confirm step (the demo writes nothing).
++      await p.goto(`${ORIGIN}/#/person/p02`); await p.waitForSelector('#main h1');
++      check(tag, 'E1: no basis, no form, and it says where to record one', await p.locator('#write-email').count() === 0 && /No basis for email is recorded for them yet/.test(await p.locator('#main').textContent()));
++      await p.goto(`${ORIGIN}/#/person/p01`); await p.waitForSelector('#main h1');
++      await p.click('text=Write to them'); await p.fill('#e-subject', 'Made-up subject'); await p.fill('#e-text', 'Made-up text.');
++      await p.click('#write-email button[type=submit]'); await p.waitForSelector('#pending', { timeout: 5000 }).catch(() => {});
++      const pend = (await p.locator('#pending').textContent().catch(() => '')) || '';
++      check(tag, 'E1: Write to them reaches the confirm step with one new Outbox draft', /(Write this email to the Outbox|Reached before: write this email anyway)\?/.test(pend) && /This file will be written/.test(pend), pend.slice(0, 200));
++      const ax = await axeIds(p); check(tag, 'E1: axe on the open form and confirm step', !ax.length, ax.join(', '));
+       await p.goto(`${ORIGIN}/#/person/nobody-here`); await p.waitForSelector('#main h1');
+       check(tag, 'an unknown id says Not found', (await p.locator('#main h1').textContent()) === 'Not found');
+       check(tag, 'nothing writes', !writes.length, writes.join(', '));
+diff --git a/crm/tests/person.test.mjs b/crm/tests/person.test.mjs
+index 7fd2a57..2e6d794 100644
+--- a/crm/tests/person.test.mjs
++++ b/crm/tests/person.test.mjs
+@@ -83,7 +83,7 @@ test('F5: the page escapes everything, says hidden characters and links to each
+   const h = PV.personPage(v, 'ana-a');
+   assert.ok(!h.includes('<script>') && !h.includes('<img'), 'nothing from the vault becomes markup');
+   assert.match(h, /&lt;script&gt;/); assert.match(h, /\[U\+202E\]/); assert.match(h, /1 character that does not show/);
+-  assert.ok(h.indexOf('What we captured') < h.indexOf('Emails made for them'), 'captured first');
++  assert.ok(h.indexOf('What we captured') < h.indexOf('Emails to them'), 'captured first');
+   assert.match(h, /href="#\/debrief\/2026-12-10\/person\/ana-a">Open the whole debrief/);
+   assert.match(h, /href="#\/event\/days-2026-12-09\/ana-a"/);
+   assert.match(PV.personPage(v, 'nobody'), /Not found/);
+@@ -100,3 +100,25 @@ test('P3: a debrief\'s Contact line opens the person page, not People', async ()
+   const h = DBV.debriefPage(CRM.readVault(base()), '2026-12-10', 'ana-a');
+   assert.match(h, /Contact: <a href="#\/person\/ana-a">Ana Example<\/a>/);
+ });
++
++test('E1: each email says its state and links its next step; a Gmail placement counts only for the text signed off', async () => {
++  const PV = await import('../site/person-view.mjs');
++  const sha = 'a'.repeat(64), f = base();
++  f['drafts/d2.json'] = j({ v: 1, id: 'd2', crm: { org: 'acme', person: 'ana-a' }, to: ['ana@acme.example'], subject: 'Signed', text: 't', created_at: '2026-12-11T10:00:00Z', created_by: 'agent' });
++  f['drafts/d2.approved.json'] = j({ draft_id: 'd2', signed_at: '2026-12-11T11:00:00Z', draft_sha256: sha });
++  f['drafts/d3.json'] = j({ v: 1, id: 'd3', crm: { org: 'acme', person: 'ana-a' }, to: ['ana@acme.example'], subject: 'Placed', text: 't', created_at: '2026-12-11T12:00:00Z', created_by: 'agent' });
++  f['drafts/d3.approved.json'] = j({ draft_id: 'd3', signed_at: '2026-12-11T13:00:00Z', draft_sha256: sha });
++  f['drafts/d3.placed.json'] = j({ v: 1, draft_id: 'd3', where: 'gmail', at: '2026-12-12T09:00:00Z', by: 'Made-up Owner', draft_sha256: sha });
++  f['drafts/d2.placed.json'] = j({ v: 1, draft_id: 'd2', where: 'gmail', at: '2026-12-12T09:00:00Z', by: 'Made-up Owner', draft_sha256: 'b'.repeat(64) });
++  f['drafts/d4.json'] = j({ v: 1, id: 'd4', crm: { org: 'acme', person: 'ana-a' }, to: ['ana@acme.example'], subject: 'Gone', text: 't', created_at: '2026-12-10T12:00:00Z', created_by: 'agent' });
++  f['drafts/d4.approved.json'] = j({ draft_id: 'd4', signed_at: '2026-12-10T13:00:00Z', draft_sha256: sha });
++  f['sent/d4.json'] = j({ draft_id: 'd4', sent_at: '2026-12-10T14:00:00Z' });
++  const v = CRM.readVault(f), e = Object.fromEntries(PD.personDossier(v, 'ana-a').emails.map((x) => [x.id, x]));
++  assert.equal(e.d2.placed_at, '', 'a placement for other text does not count'); assert.equal(e.d3.placed_at, '2026-12-12T09:00:00Z'); assert.equal(e.d4.sent_at, '2026-12-10T14:00:00Z');
++  const h = PV.personPage(v, 'ana-a', { gmail: 'https://gmail.google.tool.sovereignweb.site/', write: '<p id="w">box</p>' });
++  assert.match(h, /href="#\/outbox#ob-d1">Sign it off in the Outbox/);
++  assert.match(h, /href="https:\/\/gmail\.google\.tool\.sovereignweb\.site\/" rel="noopener noreferrer" target="_blank">Add it to Gmail/);
++  assert.match(h, /In your Gmail drafts since 12 Dec 2026: <a href="https:\/\/mail\.google\.com\/mail\/u\/0\/#drafts"/);
++  assert.match(h, /Sent 10 Dec 2026\./);
++  assert.match(h, /<p id="w">box<\/p>/, 'the write box from the app sits under the emails');
++});
+-- 
+2.43.0
+

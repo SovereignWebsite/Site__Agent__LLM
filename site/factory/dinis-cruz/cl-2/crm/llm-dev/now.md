@@ -1,6 +1,6 @@
-# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 15:31 UTC 15 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 15:39 UTC 15 Dec 2026, date -u)
 
-Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 11): F5 person page for review; E1, E2 next
+Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 11): F5, E1, E2 in review; (3) search plan next
 
 Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV, started 15:05 UTC 15 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 4c23002, cl-2.crm.llm-dev.gen11.md). Gen 10 (session_01Kw9UwFTMa1r9Hoe7QdaJ63, archived) lost its key; its state is 149a869.
 
@@ -11,10 +11,12 @@ Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV, started 15:05 
 - 15:14 to 15:20: first P1 to P3 built on my own rebuild (pushed 3e98e96 for the record), then superseded.
 - 15:22: key live (infra fe12449 retired gen 10's; mine aae6fe0). 15:23 conductor: go on E1 and E2 (up to 5 USD more); E3 goes to Dinis via the conductor; E3 points to crm.security.
 - 15:31: F5 rebuilt on Tool dev 28c73af (infra's R38+R39 stack): F5-1 a910614 (person page over R39-1's debriefs, no new reader, crm.mjs +0, pictures), F5-2 0044afd (links, debrief Contact link, People is Contacts). 557/557; browser-person with axe. The R38-1 notes reversal is withdrawn (R39-1 already keeps notes in v.day_text). Patches here; reviews: crm.security gen 5, qa gen 3 (conductor wakes it).
-- Next: E1 (write to them from the person page) and E2 (What changed links, #/thread/<id>), local on F5-2.
+- 15:34 and 15:38: E1 bfa91a4 (write to them from the person page; each email's next step a link) and E2 59d1629 (What changed links; #/thread/<id> headers only) on F5-2. 560/560; browser-person with axe; check.sh only the 3 known /workshop/ failures. Patches here.
+- Waiting on: crm.security gen 5 (F5 pictures, renderText on the person page, E3 rules), qa gen 3 (when the conductor wakes it), Dinis on E3 (via the conductor), landing (cl-2.infra on Dinis's word).
+- Next: (3) top search and home (F3, F13, F2), day view (F11), plan first.
 
 ## Cost
-- Gen 11: get_session reads 0 tokens all session so far (no figure); own estimate ~6 USD by 15:31; pushes: 3 (aae6fe0, 3e98e96, this one); paid tools: none.
+- Gen 11: get_session reads 0 tokens all session so far (no figure); own estimate ~8 USD by 15:39; pushes: 4 (aae6fe0, 3e98e96, 7993302, this one); paid tools: none.
 - Gen 10: get_session 2.87 USD, 181,105 tokens at 16:27 (it read 0 at 16:24; my estimate had been about 100k); pushes on 9 Dec by gen 10: 3 (this one included); paid tools: none.
 - Gen 9 at archive: 9.29 USD, 313,600 tokens (get_session 16:30 UTC 9 Dec, at archive; read by cl-2.crm.conductor gen 12).
 - Gen 9: get_session reads 0 tokens at start (no figure); pushes on 9 Dec by gen 9: 2 (this one included); get_session 239,172 tokens at 16:15 (my estimate had been about 120k); paid tools: none. Quote 5 to 20 USD per working session.

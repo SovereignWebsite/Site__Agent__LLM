@@ -1,0 +1,239 @@
+From 59d1629a1ac7318db8245eea672c363df0e04943 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 15:38:01 +0000
+Subject: [PATCH] crm: E2, What changed links to what it is about; a mail
+ thread page, headers only (on E1)
+
+Dinis, 15 Dec 2026 (F10): Today's "What changed" says "approve and send
+the follow-up" with no link; every such line must link to the draft or
+thread.
+
+- What changed: a line's words link to what it is about: a logged action
+  to the person it names (dashboard's recent now carries the action's
+  person, same line, crm.mjs +0); a lead's step to the company's open
+  email in the Outbox (newest not sent, #/outbox#ob-<id>); else plain.
+- #/thread/<id>, read only: subject, who it is with (links to the person
+  and their company), each message's sender, date, subject and the mail
+  cell's verdict when not clean, oldest first; a message the vault does
+  not hold is said. NO message text: no CRM page shows mail text yet,
+  and that waits on crm.security's rules. Ask gets headers only (subject,
+  count, last date). The person page's threads link to it.
+
+Tests: person.test.mjs (+2: thread headers only with a text marker and
+markup in the subject, bad ids; the action's person in What changed);
+560/560 after build-site; browser-person (+ What changed links with a
+made-up draft and action, the thread page with axe) at 390, 900, 1440;
+routes, ux, firstvisit, outbox, coldwalk, debriefs, events pass; no drift.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs            |  2 +-
+ crm/model/person.mjs         | 18 ++++++++++++++++++
+ crm/site/app.js              | 19 ++++++++++++++++---
+ crm/site/person-view.mjs     | 17 +++++++++++++++--
+ crm/tests/browser-person.cjs | 11 +++++++++++
+ crm/tests/person.test.mjs    | 24 ++++++++++++++++++++++++
+ 6 files changed, 85 insertions(+), 6 deletions(-)
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 952a249..04f45ba 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -1582,7 +1582,7 @@ export function dashboard(v, now, { me = '', soon = 7, staleDays = 14, recentMax
+   const week = (t) => t && now - t >= 0 && now - t < 7 * DAY;
+   const name = (org) => v.orgs.find((o) => o.id === org)?.name || org;
+   const events = [
+-    ...(v.actions || []).map((a) => ({ t: actionTime(a), org: a.org, what: `${a.kind}${a.direction === 'out' ? ' out' : a.direction === 'in' ? ' in' : ''}`, text: a.summary || '', by: a.by || '', simulated: !!a.simulated })),
++    ...(v.actions || []).map((a) => ({ t: actionTime(a), org: a.org, what: `${a.kind}${a.direction === 'out' ? ' out' : a.direction === 'in' ? ' in' : ''}`, text: a.summary || '', by: a.by || '', simulated: !!a.simulated, ...(typeof a.person === 'string' && a.person ? { person: a.person } : {}) })), // E2: the person, for the line's link
+     ...v.leads.filter((l) => l.updated_at).map((l) => ({ t: Date.parse(l.updated_at), org: l.org, what: 'lead', text: `${stageName(l.stage)}${l.next_step ? ': ' + l.next_step : ''}`, by: l.owner || '' })),
+     ...v.orgs.filter((o) => o.added_at).map((o) => ({ t: Date.parse(o.added_at), org: o.id, what: 'added', text: `${o.name} added`, by: o.added_by || '' })),
+   ].filter((e) => e.t && e.t <= now + DAY).sort((a, b) => b.t - a.t);
+diff --git a/crm/model/person.mjs b/crm/model/person.mjs
+index 7df1202..736a126 100644
+--- a/crm/model/person.mjs
++++ b/crm/model/person.mjs
+@@ -79,3 +79,21 @@ export function personAskRecord(v, id) {
+ }
+ 
+ export const personHref = (id) => `#/person/${encodeURIComponent(id)}`;
++
++// E2 (F10): one mail thread, headers only: subject, who took part, and per message who it was from, when, its subject and the
++// mail cell's verdict. No message text: no page of the CRM web shows mail text yet, and that waits on crm.security's rules.
++const THREAD_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
++export function threadDossier(v, id) {
++  if (!v || typeof id !== 'string' || !THREAD_ID.test(id)) return null;
++  const t = (v.threads || []).find((x) => x.id === id);
++  if (!t) return null;
++  const s = (x, n = 300) => (typeof x === 'string' ? x.slice(0, n) : '');
++  const msgs = (Array.isArray(t.messages) ? t.messages : []).map((mid) => {
++    const m = v.messages instanceof Map ? v.messages.get(mid) : null;
++    if (!m) return { id: s(mid, 128), missing: true };
++    return { id: m.id, from: s(m.from?.name, 200), address: s(m.from?.address, 320), date: s(m.date, 40), subject: s(m.subject), verdict: s(m.verdict, 40) };
++  }).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
++  const byMail = (v.people || []).find((p) => (t.participants || []).some((a) => (p.emails || []).includes(a)));
++  const person = (v.people || []).find((p) => p.id === t.person) || byMail || null;
++  return { id: t.id, subject: s(t.subject), participants: (t.participants || []).filter((x) => typeof x === 'string').map((x) => x.slice(0, 320)), last_date: s(t.last_date, 40), person: person ? { id: person.id, name: s(person.name, 200) || person.id, org: person.org || null } : null, messages: msgs };
++}
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 3cc0287..1a9bbe0 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -488,6 +488,18 @@ function basisForm(c) {
+     <button type="submit">Show what will be written</button>
+     <p class="muted small">Why we may email this person (for example, they asked us to). Which bases count is Dinis's decision, with counsel: this only records it, with your name and the time. Leave it empty to withdraw one. No email can be written to a person without one.</p></form></details>`;
+ }
++// E2 (F10, Dinis 15 Dec 2026: every such line must link to the draft or thread): a What changed line's words link to what it
++// is about: a logged action to the person it names; a lead's step to the company's open email in the Outbox (the newest not
++// sent); else the words stay plain (the company name before them links to the company).
++function recentHref(e) {
++  if (e.person && (V.people || []).some((p) => p.id === e.person)) return PD.personHref(e.person);
++  if (e.what === 'lead') { const r = outbox(V, e.org).find((x) => x.state !== 'sent'); if (r) return `#/outbox#ob-${encodeURIComponent(r.draft.id)}`; }
++  return '';
++}
++function recentWhat(e) {
++  const words = esc(e.what === 'added' ? 'added' : e.what === 'lead' ? e.text : `${e.what}${e.text ? ', ' + e.text : ''}`), href = recentHref(e);
++  return href ? `<a href="${esc(href)}">${words}</a>` : words;
++}
+ // E1: write to one person from their page. The company page's form and handler (#write-email), for this person only: a new
+ // Outbox draft through the confirm step, then the same sign-off and Gmail tool; nothing is sent from here.
+ function personWriteBox(id) {
+@@ -2092,7 +2104,7 @@ function dashboardPanel() {
+     <div><h2>By stage</h2><ul class="bars">${d.stages.map((st) => `<li><a href="#/board?stage=${esc(st.id)}"><span class="bar-label">${esc(st.name)}</span><span class="bar-track"><span class="bar-fill w${Math.round((st.count / Math.max(1, s.companies)) * 10)}"></span></span><strong>${st.count}</strong></a></li>`).join('')}</ul>
+       ${d.owners.length ? `<h2>By owner</h2><ul class="bars">${d.owners.map((o) => `<li><a href="#/board?owner=${esc(encodeURIComponent(o.owner))}"><span class="bar-label">${esc(o.owner)}</span><span class="bar-track"><span class="bar-fill w${Math.round((o.count / Math.max(1, s.companies)) * 10)}"></span></span><strong>${o.count}</strong></a></li>`).join('')}</ul>` : ''}
+       <p class="small muted">People: ${['team', 'agent', 'synthetic', 'contact'].filter((k) => s.types[k]).map((k) => `<a href="${k === 'contact' ? '#/contacts' : '#/people'}">${s.types[k]} ${k === 'contact' ? (s.types[k] === 1 ? 'contact' : 'contacts') : k === 'synthetic' ? 'synthetic' : k + (s.types[k] === 1 ? '' : 's')}</a>`).join(' · ') || 'none yet'}</p></div>
+-    <div><h2>What changed</h2>${d.recent.length ? `<ol class="recent">${d.recent.map((e) => `<li><span class="small muted">${esc(when(e.at))}</span> <a href="#/company/${esc(e.org)}">${esc(e.name)}</a>: ${esc(e.what === 'added' ? 'added' : e.what === 'lead' ? e.text : `${e.what}${e.text ? ', ' + e.text : ''}`)}${e.simulated ? ' <span class="badge">simulated</span>' : ''}${e.by ? ` <span class="small muted">by ${esc(e.by)}</span>` : ''}</li>`).join('')}</ol>` : '<p class="muted">Nothing yet.</p>'}
++    <div><h2>What changed</h2>${d.recent.length ? `<ol class="recent">${d.recent.map((e) => `<li><span class="small muted">${esc(when(e.at))}</span> <a href="#/company/${esc(e.org)}">${esc(e.name)}</a>: ${recentWhat(e)}${e.simulated ? ' <span class="badge">simulated</span>' : ''}${e.by ? ` <span class="small muted">by ${esc(e.by)}</span>` : ''}</li>`).join('')}</ol>` : '<p class="muted">Nothing yet.</p>'}
+       ${d.stale.length ? `<h2>Gone quiet</h2><ul class="recent">${d.stale.slice(0, 6).map((r) => `<li><a href="#/company/${esc(r.org)}">${esc(r.name)}</a> <span class="small muted">untouched ${r.days} days · ${esc(stageName(r.stage))}</span></li>`).join('')}</ul>` : ''}</div>
+   </div>
+   </section>`;
+@@ -2135,6 +2147,7 @@ function askView() {
+   if (page === 'event' && id) return { title: 'Event', vault, confidential, records: EVV.eventAskRecords(V, safeDecode(id), { now: NOW }) };
+   // R39-1: a debrief's text is never given to Ask or the agent (cl-8.crm.security's R38 rule kept): these pages give no records.
+   if (page === 'debriefs' || page === 'debrief') return { title: 'Debriefs', vault, confidential, records: [] };
++  if (page === 'thread' && id) { const t = PD.threadDossier(V, safeDecode(id)); return { title: 'Thread', vault, confidential, records: t ? [rec('thread', { subject: t.subject, messages: t.messages.length, last_date: t.last_date })] : [] }; } // headers only, never mail text
+   if (page === 'person' && id) { const r = PD.personAskRecord(V, safeDecode(id)); return { title: 'Person', vault, confidential, records: r ? [rec('person', r)] : [] }; } // counts only, never a day file's text
+   if (page === 'board') return { title: 'Lead board', vault, confidential, records: filterBoard(leadBoard(CV(), NOW), boardQuery(), NOW).map((r) => rec('lead', { ...r, stage: stageName(r.stage) })) };
+   return { title: page || 'page', vault, confidential, records: [] };
+@@ -2232,7 +2245,7 @@ async function agentView(page, query, kind) {
+ const agentViewLinks = (page) => ((VIEW_PAGES.includes(page) || AGENT_ONLY(page)) && !NO_HUMAN_PAGE.includes(page) ? `<p class="agent-view-links muted small">For agents: this page as <a href="#/${page}?view=agent">JSON</a> or <a href="#/${page}?view=md">Markdown</a>.</p>` : '');
+ 
+ // The pages a route can name; anything else is "That page is not here", never a silent Lead board.
+-const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person'];
++const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread'];
+ const knownPage = (page) => KNOWN_PAGES.includes(page || '') || AV.AGENT_PAGES.includes(page) || NO_HUMAN_PAGE.includes(page);
+ const notHerePage = (path) => { const shown = path.length > 40 ? path.slice(0, 39) + '…' : path;
+   return `<h1>That page is not here</h1>
+@@ -2265,7 +2278,7 @@ async function route() {
+   if (page && demoMemberOn()) { const st = dmStore(); if (st && page !== 'me') FV.noteSeen(st, DM_SEEN, 'visited', '#' + path); }
+   else if (page && !(page === 'me' && demoMember(query))) FV.noteSeen(store(), VAULT_ID, 'visited', '#' + path); // for done_when visited (Next for you); never from the demo member's You
+   if (!page || page === 'today' || page === 'welcome') SEEN_VAULT_CREATED = (await ME.vaults().catch(() => [])).some((x) => x.role === 'crm' || x.role === 'personal');
+-  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
++  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
+   setHTML($('#main'), newKeyPanel() + pendingPanel() + body + (knownPage(page) ? agentViewLinks(page || 'today') : ''));
+   if (PENDING && !$('#pending')) ($('#main h1') ? addHTML($('#main h1'), 'afterend', pendingAway()) : addHTML($('#main'), 'afterbegin', pendingAway()));
+   // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
+diff --git a/crm/site/person-view.mjs b/crm/site/person-view.mjs
+index 88d1723..472d563 100644
+--- a/crm/site/person-view.mjs
++++ b/crm/site/person-view.mjs
+@@ -2,7 +2,7 @@
+ // debrief text is drawn by R39-1's renderText (the same as the debrief page: escaped, links checked), with characters that do
+ // not show said; other files by name only (R39-1's rule); a link to each day's full debrief. Nothing here reads the network
+ // or writes. By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
+-import { personDossier } from './person.mjs';
++import { personDossier, threadDossier } from './person.mjs';
+ import { hiddenChars } from './debriefs.mjs';
+ import { renderText, dayName } from './debriefs-view.mjs';
+ 
+@@ -46,7 +46,7 @@ export function personPage(v, id, { write = '', gmail = '' } = {}) {
+   const lead = [p.role ? esc(p.role) : '', org].filter(Boolean).join(', ');
+   const ev = p.events.length ? `Met at ${p.events.map((g) => `<a href="#/event/${enc(g.id)}/${enc(p.id)}">${esc(g.name)}</a> (${esc(dates(g))})`).join('; ')}.` : '';
+   const emails = (p.emails.length ? `<ul class="list person-emails">${p.emails.map((e) => `<li>${esc(mark(e.subject) || '(no subject)')} <span class="small muted">(${esc(STATE[e.state] || e.state)}${e.created_at ? `, written ${esc(day(e.created_at))}` : ''})</span><br><span class="small">Next: ${nextStep(e, gmail)}</span></li>`).join('')}</ul>` : '<p class="muted">No emails written to them yet.</p>') + (typeof write === 'string' ? write : '');
+-  const threads = p.threads.length ? `<ul class="list">${p.threads.map((t) => `<li>${esc(t.subject || '(no subject)')}${t.last_date ? ` <span class="small muted">(${esc(day(t.last_date))})</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No mail threads with them in this vault.</p>';
++  const threads = p.threads.length ? `<ul class="list">${p.threads.map((t) => `<li><a href="#/thread/${enc(t.id)}">${esc(t.subject || '(no subject)')}</a>${t.last_date ? ` <span class="small muted">(${esc(day(t.last_date))})</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No mail threads with them in this vault.</p>';
+   return `<h1>${esc(p.name)}</h1>
+   ${lead ? `<p class="lead">${lead}${p.email ? ` <span class="muted">${esc(p.email)}</span>` : ''}</p>` : p.email ? `<p class="lead muted">${esc(p.email)}</p>` : ''}
+   ${ev ? `<p>${ev}</p>` : ''}
+@@ -56,3 +56,16 @@ export function personPage(v, id, { write = '', gmail = '' } = {}) {
+   <section aria-labelledby="em-h"><h2 id="em-h">Emails to them</h2>${emails}</section>
+   <section aria-labelledby="th-h"><h2 id="th-h">Mail threads</h2>${threads}</section>`;
+ }
++
++// E2 (F10): one mail thread, #/thread/<id>, headers only (no message text; see threadDossier). Read only.
++export function threadPage(v, id) {
++  const t = threadDossier(v, id);
++  if (!t) return `<h1>Not found</h1><p>No mail thread with this id is in this vault.</p><p><a href="#/contacts">Back to Contacts</a></p>`;
++  const who = t.person ? `With <a href="#/person/${enc(t.person.id)}">${esc(t.person.name)}</a>${t.person.org ? `, <a href="#/company/${enc(t.person.org)}">their company</a>` : ''}.` : `With ${esc(t.participants.join(', '))}.`;
++  const rows = t.messages.map((m) => m.missing ? `<li class="muted">A message this vault does not hold (<code>${esc(m.id)}</code>).</li>`
++    : `<li><strong>${esc(mark(m.from || m.address || 'Someone'))}</strong>${m.from && m.address ? ` <span class="small muted">${esc(m.address)}</span>` : ''}, ${esc(day(m.date))}: ${esc(mark(m.subject) || '(no subject)')}${m.verdict && m.verdict !== 'clean' ? ` <span class="badge">${esc(m.verdict)}</span>` : ''}</li>`).join('');
++  return `<h1>${esc(mark(t.subject) || '(no subject)')}</h1>
++  <p class="lead">${who}</p>
++  <section aria-labelledby="msg-h"><h2 id="msg-h">${plural(t.messages.length, 'message', 'messages')}, oldest first</h2><ol class="list">${rows}</ol></section>
++  <p class="small muted">Who wrote and when, from the mail twin. The text of each email is not shown here yet. Read only: nothing here changes the vault.</p>`;
++}
+diff --git a/crm/tests/browser-person.cjs b/crm/tests/browser-person.cjs
+index 8229e5d..533dbdf 100644
+--- a/crm/tests/browser-person.cjs
++++ b/crm/tests/browser-person.cjs
+@@ -23,6 +23,9 @@ const DAYS = {
+   'days/2026-12-10/people/ana-a/draft.md': 'Subject: Hello\n\nHello Ana\n',
+   'days/2026-12-10/people/ana-a/analysis-company.md': 'A made-up analysis.\n',
+   'days/2026-12-10/people/ana-a/carousel/slide-1.md': 'Slide words\n',
++  // E2: a made-up open email for company o01 and a logged action naming p01, so What changed has something to link.
++  'drafts/d-made-up1.json': j({ v: 1, id: 'd-made-up1', crm: { org: 'o01', person: 'p01' }, to: ['tomas.quinn@analytics.example.com'], subject: 'Made-up', text: 'Made-up.', created_at: '2026-11-22T09:00:00Z', created_by: 'Made-up Owner' }),
++  'crm/actions/a-made-up1.json': j({ schema: 'crm.action/1', id: 'a-made-up1', org: 'o01', person: 'p01', kind: 'call', direction: 'out', at: '2026-11-22T10:00:00Z', by: 'Made-up Owner', summary: 'Made-up call', logged_at: '2026-11-22T10:00:00Z' }),
+ };
+ 
+ let bad = 0;
+@@ -83,6 +86,14 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
+       const co = await p.locator('#main table tbody tr td:nth-child(2) a').first().getAttribute('href');
+       await p.goto(`${ORIGIN}/${co}`); await p.waitForSelector('#main h1');
+       check(tag, 'a company page links its people to their pages (P3)', await p.locator('#main a[href^="#/person/"]').count() > 0, co);
++      // E2: What changed links its words; a thread page shows who and when, never the text.
++      await p.goto(`${ORIGIN}/#/today`); await p.waitForSelector('#main h1');
++      const recentLinks = await p.locator('ol.recent li a[href^="#/person/"], ol.recent li a[href^="#/outbox#"]').count();
++      check(tag, 'E2: What changed lines link to the person or the open email', recentLinks > 0, String(recentLinks));
++      await p.goto(`${ORIGIN}/#/thread/t-001`); await p.waitForSelector('#main h1');
++      const th = await p.locator('#main').textContent();
++      check(tag, 'E2: a thread page names it, links the person, shows no mail text', (await p.locator('#main h1').textContent()) === 'Slides for Monday' && await p.locator('#main a[href="#/person/p01"]').count() === 1 && !/Best wishes/.test(th), th.slice(0, 160));
++      const ax2 = await axeIds(p); check(tag, 'E2: axe on the thread page', !ax2.length, ax2.join(', '));
+       // E1: write to them from their page, up to the confirm step (the demo writes nothing).
+       await p.goto(`${ORIGIN}/#/person/p02`); await p.waitForSelector('#main h1');
+       check(tag, 'E1: no basis, no form, and it says where to record one', await p.locator('#write-email').count() === 0 && /No basis for email is recorded for them yet/.test(await p.locator('#main').textContent()));
+diff --git a/crm/tests/person.test.mjs b/crm/tests/person.test.mjs
+index 2e6d794..1adf2d4 100644
+--- a/crm/tests/person.test.mjs
++++ b/crm/tests/person.test.mjs
+@@ -122,3 +122,27 @@ test('E1: each email says its state and links its next step; a Gmail placement c
+   assert.match(h, /Sent 10 Dec 2026\./);
+   assert.match(h, /<p id="w">box<\/p>/, 'the write box from the app sits under the emails');
+ });
++
++test('E2: a thread page holds headers only, oldest first, never the text, and links to the person', async () => {
++  const PV = await import('../site/person-view.mjs');
++  const SECRET = 'MADE-UP-MAIL-TEXT-77aa', f = base();
++  f['mail/threads/t1.json'] = j({ id: 't1', subject: 'Made-up <b>thread</b>', messages: ['m2', 'm1', 'm9'], participants: ['ana@acme.example'], last_date: '2026-12-11T10:00:00Z' });
++  f['mail/clean/messages/2026/12/m1.json'] = j({ schema: 'twin.clean/1', id: 'm1', thread: 't1', from: { name: 'Ana Example', address: 'ana@acme.example' }, subject: 'First', date: '2026-12-10T09:00:00Z', verdict: 'clean', text: SECRET });
++  f['mail/clean/messages/2026/12/m2.json'] = j({ schema: 'twin.clean/1', id: 'm2', thread: 't1', from: { name: 'Made-up Owner', address: 'owner@example.org' }, subject: 'Re: First', date: '2026-12-11T10:00:00Z', verdict: 'quarantined', text: SECRET });
++  const v = CRM.readVault(f), t = PD.threadDossier(v, 't1');
++  assert.deepEqual(t.messages.map((m) => m.id), ['m9', 'm1', 'm2'], 'oldest first (one the vault does not hold has no date, so it leads); it is kept and said');
++  assert.equal(t.person.id, 'ana-a');
++  assert.ok(!JSON.stringify(t).includes(SECRET), 'no mail text in the model');
++  const h = PV.threadPage(v, 't1');
++  assert.ok(!h.includes(SECRET) && !h.includes('<b>'), 'no mail text and nothing as markup');
++  assert.match(h, /href="#\/person\/ana-a">Ana Example/); assert.match(h, /quarantined/); assert.match(h, /does not hold/);
++  for (const bad of ['nope', '../x', '', null]) assert.equal(PD.threadDossier(v, bad), null, String(bad));
++  assert.match(PV.personPage(v, 'ana-a'), /href="#\/thread\/t1"/);
++});
++
++test('E2: What changed carries the person a logged action names, for its link', () => {
++  const f = base();
++  f['crm/actions/a1.json'] = j({ schema: 'crm.action/1', id: 'a1', org: 'acme', person: 'ana-a', kind: 'email', direction: 'out', at: '2026-12-11T09:00:00Z', by: 'Made-up Owner', summary: 'Wrote', logged_at: '2026-12-11T09:00:00Z' });
++  const d = CRM.dashboard(CRM.readVault(f), Date.parse('2026-12-12T00:00:00Z'));
++  assert.equal(d.recent.find((e) => e.what === 'email out').person, 'ana-a');
++});
+-- 
+2.43.0
+
