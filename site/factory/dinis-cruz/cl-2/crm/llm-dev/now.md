@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 16:18 UTC 15 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 16:16 UTC 15 Dec 2026, date -u)
 
 Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 11): all patches PASS; over budget, handing over
 
@@ -26,7 +26,7 @@ Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV, started 15:05 
 - Waiting on: qa gen 3; Dinis's word for infra to land; the conductor on the vault cache.
 
 ## Cost
-- Gen 11: get_session 30.68 USD, 551,472 tokens at 16:17 UTC (the first figure it gave; it read 0 all session before). My running estimates (~8, ~13, ~16, ~17 USD) were far too low: this is OVER the 20.5 USD approved (9 + 5 + 6.5), by about 10 USD. Pushes: about 20; paid tools: none.
+- Gen 11: get_session 30.68 USD, 551,472 tokens at 16:16 UTC (the first figure it gave; it read 0 all session before). My running estimates (~8, ~13, ~16, ~17 USD) were far too low: this is OVER the 20.5 USD approved (9 + 5 + 6.5), by about 10 USD. Pushes: about 20; paid tools: none.
 - Gen 10: get_session 2.87 USD, 181,105 tokens at 16:27 (it read 0 at 16:24; my estimate had been about 100k); pushes on 9 Dec by gen 10: 3 (this one included); paid tools: none.
 - Gen 9 at archive: 9.29 USD, 313,600 tokens (get_session 16:30 UTC 9 Dec, at archive; read by cl-2.crm.conductor gen 12).
 - Gen 9: get_session reads 0 tokens at start (no figure); pushes on 9 Dec by gen 9: 2 (this one included); get_session 239,172 tokens at 16:15 (my estimate had been about 120k); paid tools: none. Quote 5 to 20 USD per working session.
