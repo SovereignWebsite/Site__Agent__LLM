@@ -1,0 +1,251 @@
+From 2daa5c949037b922acfd60e4e610a27013e2ca05 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 16:10:03 +0000
+Subject: [PATCH] crm: a read-back that fails is unknown, never "removed";
+ unconfirmed files stay unconfirmed (PR #4 review; on Tool dev 9ff3042)
+
+From cl-2.crm.workflow's review of PR #4 (b27e559), relayed by
+cl-2.crm.conductor gen 12 (15:50 UTC 15 Dec 2026):
+(1) vault.js readBack turned any read error into null, and mismatches()
+took null as a removal, so a failed read counted as "removed"; and
+doPending's readBack(...).catch(() => ({})) left every path undefined,
+which passed every removal. (2) app.js rebuilt FILES from the proposed
+values even when the read-back disagreed, so the next edit started from
+unconfirmed values.
+
+- writeresult.mjs: UNREAD (a read that failed) and sortBack(files, back)
+  -> { confirmed, unknown, differs }; a path missing from the read-back,
+  undefined or UNREAD is unknown, never a removal; mismatches() keeps its
+  answer (every path not confirmed); writeResult says "Written at HH:MM
+  UTC, but N files could not be read back to confirm (...): marked
+  unconfirmed. Check again."
+- vault.js: readBack gives UNREAD for a path it could not read (a path
+  not listed is still null, not there); freshen stops the write when any
+  path could not be read (R32: a failed check is never "nothing changed").
+- app.js: after a write, a confirmed path takes what was written, one the
+  vault holds differently takes the vault's version, an unknown one keeps
+  what the page had; with any unknown, the panel stays open listing each
+  file as confirmed, unconfirmed or "the vault holds another version",
+  with Check again (reads only those back) and Close (the line stays).
+
+Tests: writeresult.test.mjs (+2: unknown never a removal, the whole
+read-back throwing, undefined; readBack's UNREAD and freshen stopping on
+it); 546/546; browser-freshen-fails, two-writers, routes, ux pass; no
+drift; tools/check.sh all passed. The unconfirmed panel itself has no
+browser test yet (the fake vault service serves reads after a write from
+memory); offered to qa.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/app.js                | 45 ++++++++++++++++++++++++++++++----
+ crm/site/vault.js              | 13 +++++++---
+ crm/site/writeresult.mjs       | 29 ++++++++++++++++------
+ crm/tests/writeresult.test.mjs | 22 +++++++++++++++++
+ 4 files changed, 92 insertions(+), 17 deletions(-)
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 9714b5a..7c7c1b7 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -831,6 +831,14 @@ function wireDoneNote() {
+ }
+ function pendingPanel() {
+   if (!PENDING) return '';
++  if (PENDING.unconfirmed) { // PR #4 review: written, but the read-back could not confirm every file
++    const row = (f) => `<p><code>${esc(f.path)}</code> ${PENDING.unconfirmed.includes(f.path) ? '<span class="warn">unconfirmed: the vault could not be read back for it</span>' : (PENDING.differs || []).includes(f.path) ? '<span class="warn">the vault holds another version</span>' : '<span class="muted">confirmed</span>'}</p>`;
++    return `<section class="pending" id="pending"><h2 tabindex="-1">${esc(WR.writeResult({ ok: true, at: new Date(PENDING.wroteAt), unknown: PENDING.unconfirmed }).text)}</h2>
++  ${PENDING.files.map(row).join('')}
++  <p class="small muted">An unconfirmed file is not shown as changed on the page until the vault confirms it.</p>
++  <p><button type="button" id="w-check">Check again</button> <button type="button" id="w-cancel" class="quiet">Close</button></p>
++  <p id="w-status" class="muted" role="status"></p></section>`;
++  }
+   if (PENDING.from && PENDING.from !== pagePath()) return ''; // elsewhere: pendingAway(), under the page's title
+   const where = MODE === 'demo' ? 'the demo, in this tab only: nothing is written anywhere' : `your CRM vault ${esc(OPENED.split(' + ')[0])}`;
+   const blocked = MODE === 'vault' ? whyNotWritable(CRMV, CRM_MANIFEST) : null;
+@@ -865,6 +873,28 @@ function ask(title, make, summary = null) {
+ const askLink = (thread, org, person) => ask('Link this thread?', () => [linkFile(V, { thread, org, person: person || null, by: me(), at: nowIso() })]);
+ const askUnlink = (thread) => ask('Remove this link?', () => [{ path: `crm/links/${thread}.json`, text: null }]);
+ 
++// After a write's read-back: a confirmed path takes what was written, a path that reads differently takes what the vault
++// holds, an unknown one keeps what the page had (never the unconfirmed value). Then the vault read is made again.
++function applyBack(written, back, sorted) {
++  for (const f of written) {
++    const v = sorted.confirmed.includes(f.path) ? f.text : sorted.differs.includes(f.path) ? back[f.path] : FILES[f.path];
++    if (v == null) delete FILES[f.path]; else FILES[f.path] = v;
++  }
++  V = readVault(FILES, { vault_id: V?.vault_id });
++}
++// "Check again" on the unconfirmed rows: read only those back; settle each one that now reads.
++async function checkAgain() {
++  const p = PENDING; if (!p?.unconfirmed?.length) return;
++  const st = (t, bad) => { $('#w-status').textContent = t; $('#w-status').className = bad ? 'warn' : 'muted'; };
++  st('Checking the vault again…');
++  const files = p.files.filter((f) => p.unconfirmed.includes(f.path)).map(({ path, text }) => ({ path, text }));
++  const back = await readBack(CRMV, files).catch(() => ({})), sorted = WR.sortBack(files, back);
++  applyBack(files, back, sorted);
++  const differs = [...(p.differs || []), ...sorted.differs];
++  if (sorted.unknown.length) { PENDING = { ...p, unconfirmed: sorted.unknown, differs }; route(); st(`Still unconfirmed: ${sorted.unknown.join(', ')}. Check again in a moment.`, true); return; }
++  WRITE_RESULT = { ...WR.writeResult({ ok: true, at: new Date(p.wroteAt), wrong: differs }), page: p.from || pagePath() };
++  PENDING = null; route();
++}
+ async function doPending() {
+   const p = PENDING;
+   const st = (t, bad) => { $('#w-status').textContent = bad && p?.words?.fail ? p.words.fail(t) : t; $('#w-status').className = bad ? 'warn' : 'muted'; };
+@@ -897,9 +927,13 @@ async function doPending() {
+     const written = p.files.map(({ path, text }) => ({ path, text }));
+     try { await writeFiles(CRMV, token, written); } catch (e) { $('#w-go').disabled = false; return st(WR.writeResult({ ok: false, error: e }).text, true); }
+     st('Saved. Checking what the vault holds now…');
+-    const wrong = WR.mismatches(written, await readBack(CRMV, written).catch(() => ({})));
+-    WRITE_RESULT = { ...WR.writeResult({ ok: true, at: new Date(), wrong }), page: p.from || pagePath() };
+-    if (!wrong.length && p.words?.done) WRITE_RESULT.text = p.words.done; // ux A5
++    // PR #4 review (crm.workflow): a path that could not be read back is unknown, never "removed" (a whole read-back that
++    // throws leaves every path unknown); only what the vault confirms, or shows it holds, goes into the page.
++    const back = await readBack(CRMV, written).catch(() => ({})), sorted = WR.sortBack(written, back), at = new Date();
++    applyBack(written, back, sorted);
++    if (sorted.unknown.length) { PENDING = { ...p, unconfirmed: sorted.unknown, wroteAt: at.toISOString(), differs: sorted.differs, focus: true }; route(); return; }
++    WRITE_RESULT = { ...WR.writeResult({ ok: true, at, wrong: sorted.differs }), page: p.from || pagePath() };
++    if (!sorted.differs.length && p.words?.done) WRITE_RESULT.text = p.words.done; // ux A5
+     // It went through: a typed token is kept, sealed to this browser's key (never in a file or a vault), and used from now on.
+     const id = source === 'typed' ? await existingIdentity().catch(() => null) : null;
+     const plan = TK.keepPlan({ source, ok: true, canSeal: !!id });
+@@ -907,7 +941,7 @@ async function doPending() {
+     if (plan !== 'none') TOKEN_WHERE = plan;
+     TOKEN = token; TOKEN_NOTE = TK.KEPT_NOTE[plan] || '';
+   }
+-  for (const f of p.files) { if (f.text == null) delete FILES[f.path]; else FILES[f.path] = f.text; }
++  if (MODE !== 'vault') for (const f of p.files) { if (f.text == null) delete FILES[f.path]; else FILES[f.path] = f.text; } // in the vault, applyBack did it
+   if (p.files.some((f) => f.create && /\/added\//.test(f.path))) ADD_KEEP = { ref: '', text: '' }; // R39-0c: saved, so the box is empty again
+   if (p.files.some((f) => f.create && /\/research\/asks\//.test(f.path))) ASK_KEEP = { ref: '', text: '' }; // R39-0d
+   // In the demo's member view Sam's leads stay Sam's after a write (the overlay is laid again; the files stay as written).
+@@ -1833,7 +1867,8 @@ function wireActions() {
+   });
+   for (const b of document.querySelectorAll('[data-unlink]')) b.addEventListener('click', () => askUnlink(b.dataset.unlink));
+   $('#w-go')?.addEventListener('click', doPending);
+-  $('#w-cancel')?.addEventListener('click', () => { PENDING = null; route(); });
++  $('#w-check')?.addEventListener('click', checkAgain);
++  $('#w-cancel')?.addEventListener('click', () => { if (PENDING?.unconfirmed) WRITE_RESULT = { ...WR.writeResult({ ok: true, at: new Date(PENDING.wroteAt), unknown: PENDING.unconfirmed }), page: PENDING.from || pagePath() }; PENDING = null; route(); }); // closing unconfirmed rows leaves the line saying so
+   // R2-2: forget the token this write would use, here and in this tab; the panel then asks for one (the vault keys stay).
+   $('#w-forget')?.addEventListener('click', async () => { await forget(TK.TOKEN_SLOT).catch(() => {}); TOKEN = ''; TOKEN_WHERE = 'browser'; PENDING.focus = true; route(); });
+ }
+diff --git a/crm/site/vault.js b/crm/site/vault.js
+index 0bc9832..3073ca4 100644
+--- a/crm/site/vault.js
++++ b/crm/site/vault.js
+@@ -5,6 +5,7 @@
+ // to remember them, and then only sealed to this browser's own key (pki.js keep/recall).
+ // By crm.dev.a@AgentiCCells.dinis, 2026-11-23. Apache-2.0.
+ import { WRITABLE_SCHEMAS } from './crm.mjs';
++import { UNREAD } from './writeresult.mjs'; // PR #4 review: a read that fails is unknown, never "not there"
+ 
+ export const ENDPOINT = 'https://dev.send.sgraph.ai';
+ const lib = () => {
+@@ -193,11 +194,15 @@ export async function freshen(vault, paths, token = '') {
+   if (!behind) return { behind: 0, now: null };
+   if (vault._sgSend) vault._sgSend.token = token || '';
+   try { await vault.pull(); } finally { if (vault._sgSend) vault._sgSend.token = ''; }
+-  return { behind, now: await readBack(vault, paths.map((path) => ({ path }))) };
++  const now = await readBack(vault, paths.map((path) => ({ path })));
++  // A file the check could not read stops the write (R32: a failed check is never read as "nothing changed").
++  const unread = Object.keys(now).filter((p) => now[p] === UNREAD);
++  if (unread.length) throw new Error(`the vault could not be read back for ${unread.join(', ')}`);
++  return { behind, now };
+ }
+ 
+-// After a write: read the written paths back from the vault, { path: text | null } (null: not there), so the page can
+-// say whether it went through (writeresult.mjs). Reads only; a path that cannot be read counts as not there.
++// After a write: read the written paths back from the vault, { path: text | null | UNREAD } (null: not there; UNREAD: it
++// could not be read, never taken as not there), so the page can say whether it went through (writeresult.mjs). Reads only.
+ export async function readBack(vault, files) {
+   const dec = new TextDecoder(), out = {};
+   for (const f of files) {
+@@ -210,7 +215,7 @@ export async function readBack(vault, files) {
+       if (!there) { out[f.path] = null; continue; }
+       const bytes = await vault.getFile(folder, name);
+       out[f.path] = typeof bytes === 'string' ? bytes : dec.decode(bytes);
+-    } catch { out[f.path] = null; }
++    } catch { out[f.path] = UNREAD; }
+   }
+   return out;
+ }
+diff --git a/crm/site/writeresult.mjs b/crm/site/writeresult.mjs
+index 8df6ba4..4fa4d31 100644
+--- a/crm/site/writeresult.mjs
++++ b/crm/site/writeresult.mjs
+@@ -3,21 +3,34 @@
+ // the vault at HH:MM" / "Not saved: <why>. Nothing was written.", kept until the next action. The pure parts: comparing
+ // what was meant with what the vault reads back, and the line. By cl-2.crm.llm-dev@dinis, 8 Dec 2026. Apache-2.0.
+ 
+-// files: [{ path, text }] as written (text null: removed); back: { path: text | null } as read from the vault after the
+-// write (null: not there). Returns the paths that do not match.
+-export function mismatches(files, back) {
+-  return (files || []).filter((f) => {
+-    const got = Object.prototype.hasOwnProperty.call(back || {}, f.path) ? back[f.path] : undefined;
+-    return f.text == null ? got != null : got !== f.text;
+-  }).map((f) => f.path);
++// A path the read-back could not read (crm.workflow's review of PR #4, 15 Dec 2026): unknown, never "not there", so a failed
++// read can never pass as a removal. vault.js readBack gives it; a path missing from the read-back counts the same.
++export const UNREAD = Symbol.for('crm.unread');
++const gotOf = (back, path) => (back && Object.prototype.hasOwnProperty.call(back, path) ? back[path] : UNREAD);
++
++// files: [{ path, text }] as written (text null: removed); back: { path: text | null | UNREAD } as read from the vault after
++// the write (null: not there). { confirmed, unknown, differs }: paths that read back as written, that could not be read,
++// and that read back as something else.
++export function sortBack(files, back) {
++  const out = { confirmed: [], unknown: [], differs: [] };
++  for (const f of files || []) {
++    const got = gotOf(back, f.path);
++    if (got === UNREAD || got === undefined) out.unknown.push(f.path);
++    else if (f.text == null ? got == null : got === f.text) out.confirmed.push(f.path);
++    else out.differs.push(f.path);
++  }
++  return out;
+ }
++// The paths not confirmed (unknown or different), as before.
++export function mismatches(files, back) { const s = sortBack(files, back); return (files || []).map((f) => f.path).filter((p) => !s.confirmed.includes(p)); }
+ 
+ const hhmm = (at) => String(at instanceof Date ? at.toISOString() : at || '').slice(11, 16);
+ const why = (e) => String(e?.message || e || 'unknown reason').replace(/[.\s]+$/, '');
+ 
+ // { ok, at, error, wrong }: ok after the write and its read-back; wrong: paths that did not read back as written.
+-export function writeResult({ ok, at, error = null, wrong = [] } = {}) {
++export function writeResult({ ok, at, error = null, wrong = [], unknown = [] } = {}) {
+   if (!ok) return { ok: false, text: `Not saved: ${why(error)}. Nothing was written.` };
++  if (unknown.length) return { ok: false, text: `Written at ${hhmm(at)} UTC, but ${unknown.length === 1 ? 'one file' : `${unknown.length} files`} could not be read back to confirm (${unknown.join(', ')}): ${unknown.length === 1 ? 'it is' : 'they are'} marked unconfirmed. Check again.` };
+   if (wrong.length) return { ok: false, text: `Saved at ${hhmm(at)} UTC, but ${wrong.length === 1 ? 'one file' : `${wrong.length} files`} did not read back as written (${wrong.join(', ')}). Open the page again to see what the vault holds.` };
+   return { ok: true, text: `Saved to the vault at ${hhmm(at)} UTC.` };
+ }
+diff --git a/crm/tests/writeresult.test.mjs b/crm/tests/writeresult.test.mjs
+index 91bf435..8e16c4a 100644
+--- a/crm/tests/writeresult.test.mjs
++++ b/crm/tests/writeresult.test.mjs
+@@ -33,3 +33,25 @@ test('the line is escaped and announced', () => {
+   assert.ok(!h.includes('<b>'));
+   assert.equal(WR.resultHtml(null, esc), '');
+ });
++
++// PR #4 review (crm.workflow, 15 Dec 2026): a read that fails is unknown, never "removed".
++test('a read-back that could not read a path is unknown, never a removal; a whole read-back that threw leaves every path unknown', () => {
++  const files = [{ path: 'crm/a.json', text: '{"a":1}' }, { path: 'crm/b.json', text: null }];
++  assert.deepEqual(WR.sortBack(files, { 'crm/a.json': '{"a":1}', 'crm/b.json': WR.UNREAD }), { confirmed: ['crm/a.json'], unknown: ['crm/b.json'], differs: [] });
++  assert.deepEqual(WR.sortBack(files, {}), { confirmed: [], unknown: ['crm/a.json', 'crm/b.json'], differs: [] }, 'readBack(...).catch(() => ({})): nothing passes');
++  assert.deepEqual(WR.sortBack(files, { 'crm/a.json': '{"a":2}', 'crm/b.json': null }), { confirmed: ['crm/b.json'], unknown: [], differs: ['crm/a.json'] });
++  assert.deepEqual(WR.mismatches(files, {}), ['crm/a.json', 'crm/b.json'], 'the old helper says the same');
++  assert.deepEqual(WR.mismatches(files, { 'crm/b.json': undefined, 'crm/a.json': '{"a":1}' }), ['crm/b.json'], 'undefined is unknown too');
++  const r = WR.writeResult({ ok: true, at: '2026-12-15T16:00:00Z', unknown: ['crm/b.json'] });
++  assert.equal(r.ok, false); assert.match(r.text, /^Written at 16:00 UTC, but one file could not be read back to confirm \(crm\/b\.json\): it is marked unconfirmed\. Check again\.$/);
++});
++
++test('vault.js readBack marks a path it could not read as unknown, and freshen stops on it', async () => {
++  const { readBack, freshen } = await import('../site/vault.js');
++  const vault = { writable: true, needsLoading: () => false, listFolder: (f) => (f === '/crm' ? [{ name: 'a.json', type: 'file' }, { name: 'b.json', type: 'file' }] : []),
++    getFile: async (folder, name) => { if (name === 'b.json') throw new Error('network'); return new TextEncoder().encode('{"a":1}'); },
++    getBehindCount: async () => 1, pull: async () => {} };
++  const back = await readBack(vault, [{ path: 'crm/a.json' }, { path: 'crm/b.json' }, { path: 'crm/c.json' }]);
++  assert.equal(back['crm/a.json'], '{"a":1}'); assert.equal(back['crm/b.json'], WR.UNREAD); assert.equal(back['crm/c.json'], null, 'not listed: truly not there');
++  await assert.rejects(freshen(vault, ['crm/a.json', 'crm/b.json']), /could not be read back for crm\/b\.json/);
++});
+-- 
+2.43.0
+
