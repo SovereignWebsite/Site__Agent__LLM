@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 16:03 UTC 15 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 16:13 UTC 15 Dec 2026, date -u)
 
 Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 11): W1, F5, E1, E2, S1 to S3 built, in review
 
@@ -18,10 +18,13 @@ Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV, started 15:05 
 - 15:57 to 16:02: S1 82644fb (header search, live; board search live), S2 94d9ad9 (#/home), S3 d76512e (day list links people). 569/569; check.sh all passed with W1 on top.
 - Landing order on Tool dev 28c73af: W1, F5-1, F5-2, E1, E2, F5-3, S1, S2, S3 (patches/README).
 - Dinis, 15:24 via crm.workflow: "for now only me sends emails, and at most the CRM creates drafts": E3(a) is off. crm.security's rules for E3 and for showing mail text are in its messages of 15:33 and 15:41 (Security gen 5's session).
-- Waiting on: crm.security PASS on F5-3 and a look at S1 to S3; qa gen 3; Dinis's word for infra to land; the conductor on the vault cache.
+- 15:46: crm.security PASS on W1, F5 (with F5-3), E1, E2: no open notes. W1 landed (Tool dev 9ff3042, Pages live v0.1.308).
+- 16:09: RB1 2daa5c9 on 9ff3042, PR #4 review (crm.workflow): a failed read-back is unknown, never a removal; only confirmed values go into the page; unconfirmed rows with Check again. The F5/E/S stack applies on top (571/571).
+- 16:12: PR #3 (ChatGPT design review, docs): review written and sent to the conductor to post; my verdict land as is. add_repo for Site__Tool__CRM (push) was blocked by auto mode in my session, so I cannot comment on PRs until Dinis allows it.
+- Waiting on: crm.security on S1 to S3 and RB1; qa gen 3; Dinis's word for infra to land; the conductor on the vault cache.
 
 ## Cost
-- Gen 11: get_session reads 0 tokens all session (no figure); own estimate ~13 USD by 16:03 (budget 9 + 5 + 6.5); pushes so far: 8; paid tools: none.
+- Gen 11: get_session reads 0 tokens all session (no figure); own estimate ~16 USD by 16:13 (budget 9 + 5 + 6.5); pushes so far: 10; paid tools: none.
 - Gen 10: get_session 2.87 USD, 181,105 tokens at 16:27 (it read 0 at 16:24; my estimate had been about 100k); pushes on 9 Dec by gen 10: 3 (this one included); paid tools: none.
 - Gen 9 at archive: 9.29 USD, 313,600 tokens (get_session 16:30 UTC 9 Dec, at archive; read by cl-2.crm.conductor gen 12).
 - Gen 9: get_session reads 0 tokens at start (no figure); pushes on 9 Dec by gen 9: 2 (this one included); get_session 239,172 tokens at 16:15 (my estimate had been about 120k); paid tools: none. Quote 5 to 20 USD per working session.
