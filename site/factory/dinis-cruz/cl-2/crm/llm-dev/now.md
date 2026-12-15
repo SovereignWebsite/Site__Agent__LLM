@@ -1,10 +1,19 @@
-# now: cl-2.crm.llm-dev@dinis gen 10 🧠 (updated 14:50 UTC 10 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 15:23 UTC 15 Dec 2026, date -u)
 
-Title: 🟢 ⏹️ 🧠 cl-2.crm.llm-dev@dinis (gen 10): wrapped up (account B to cl-8); holding
+Title: 🟣 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 11): P1-P3 built locally, key waits on infra
 
-Session: https://claude.ai/code/session_01Kw9UwFTMa1r9Hoe7QdaJ63, started 16:20 UTC by cl-2.crm.conductor gen 11 (start prompt Site__Agent__Conductor 7ac2718, cl-2.crm.llm-dev.gen10.md). Gen 9 (session_01Kw9UwCkkVmnsArXBiYE6Zo) handed over in restart.md (62737b4, 6849ec9).
+Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV, started 15:05 UTC 15 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 4c23002, cl-2.crm.llm-dev.gen11.md). Gen 10 (session_01Kw9UwFTMa1r9Hoe7QdaJ63, archived) lost its key; its state is 149a869.
+
+## Gen 11 now
+- Key: made (fp sha256:e4e2064da9588030, signing sha256:2fe79cccc2644241), sent to cl-2.infra gen 2 for the reset (retire gen 10's sha256:2e1de360e3b8f93a, "private key lost"), on Dinis's yes there. Nothing committed until it is live.
+- Lane (start prompt): (1) person page = everything captured (F5, F8 read side, F4); (2) email from a person and What changed links (F7, F10), plan only until Dinis says yes to sending from the CRM; (3) search, home, day view (F3, F13, F2, F11). Backlog: Site__Agent__Conductor site/factory/dinis-cruz/cl-2/crm/2026-12-15__dinis-feedback.md.
+- 15:06: plan for (1) sent; 15:07 conductor approved (plain text, no Markdown; reviewers crm.security gen 5, qa gen 3 held; no ux agent, crm.workflow shows Dinis; budget up to 9 USD).
+- 15:14 to 15:20: P1, P2, P3 built and signed in my scratchpad rebuild (14046b5, b867f69, be820c2; patch files and README rows here). 523/523; browser-person at 390/900/1440 with axe. NOT pushed anywhere: my key reset waits on Dinis's yes in cl-2.infra gen 2's session.
+- 15:22: P1 to P3 code sent inline to crm.security gen 5 (the R38-1 notes reversal is the point to agree). Plan for (2) sent to the conductor: E1 write to them from the person page (new outbox draft, existing sign-off and Add to Gmail), E2 What changed links and a read-only #/thread/<id>, E3 (Dinis's yes needed) sending from the CRM and the inbox; waiting for the go.
+- Next: push this area once my key is live; reviews (crm.security: the notes-text rule change in P1; P2's picture reads); rebase onto infra's stack once pushed; then (2) email from a person, plan only.
 
 ## Cost
+- Gen 11: get_session reads 0 tokens at 15:05 (no figure); pushes: 0; paid tools: none.
 - Gen 10: get_session 2.87 USD, 181,105 tokens at 16:27 (it read 0 at 16:24; my estimate had been about 100k); pushes on 9 Dec by gen 10: 3 (this one included); paid tools: none.
 - Gen 9 at archive: 9.29 USD, 313,600 tokens (get_session 16:30 UTC 9 Dec, at archive; read by cl-2.crm.conductor gen 12).
 - Gen 9: get_session reads 0 tokens at start (no figure); pushes on 9 Dec by gen 9: 2 (this one included); get_session 239,172 tokens at 16:15 (my estimate had been about 120k); paid tools: none. Quote 5 to 20 USD per working session.

@@ -1,0 +1,335 @@
+From b867f69b6cc2f144b5e91fd13d9249de0b768d18 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 15:17:47 +0000
+Subject: [PATCH] crm: F5 P2, a person's pictures on their page, read on
+ opening it only (on P1)
+
+The badge photo a day record names (source.photo, a plain relative path
+inside that day folder, checked in P1) and the pictures in their day
+folders, subfolders too (carousel/), newest day first, no path twice.
+crm/site/person-photos.mjs: read from the open CRM vault only when the
+person page opens (the loader still reads only .json and .md), never kept,
+never sent; shown as blob: URLs (CSP img-src already allows blob:),
+revoked on every route. Only png, jpeg, webp and gif whose first bytes say
+so; at most 5 MB (by listed size before reading, and by bytes) and 20 a
+page, the rest said as a count; svg listed by name in P1, never drawn.
+Each refusal in plain words. In the demo the section says pictures show
+when the vault itself is open. No DOM HTML strings (Trusted Types).
+crm.mjs +0 (3,253).
+
+Tests: person-photos.test.mjs (4, a made-up in-memory vault); 523/523
+after build-site; browser-person (+ demo words, a fill with a real 1x1
+png decoded from a blob: URL, a false .png and a missing badge photo said
+plainly, the count) at 390, 900, 1440 with axe; browser-events, routes,
+ux pass; no drift.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/app.js                               |   5 +-
+ crm/site/person-photos.mjs                    |  94 ++++++++++++++++++
+ crm/site/person-view.mjs                      |   3 +-
+ crm/site/style.css                            |   3 +
+ crm/tests/browser-person.cjs                  |  16 +++
+ crm/tests/person-photos.test.mjs              |  60 +++++++++++
+ .../__pycache__/envelope_v3.cpython-313.pyc   | Bin 3541 -> 0 bytes
+ 7 files changed, 179 insertions(+), 2 deletions(-)
+ create mode 100644 crm/site/person-photos.mjs
+ create mode 100644 crm/tests/person-photos.test.mjs
+ delete mode 100644 crm/tools/__pycache__/envelope_v3.cpython-313.pyc
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index faecd24..fa986b6 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -34,7 +34,8 @@ import { setHTML, addHTML } from './tt.mjs'; // every HTML write goes through on
+ import * as CRUD from './crud.mjs'; // create, edit, delete (a tombstone) and restore on task and initiative pages (slice 2)
+ import qrcode from './vendor/qrcode-generator/2.0.4/qrcode.mjs'; // a shared vault's picture at level L when M is too small (create.mjs) // make a vault, then share it: #/create (org-task0081)
+ import * as EV from './events.mjs'; import * as EVV from './events-view.mjs'; // R38: events, the batch view and one person's Communication block, read only
+-import * as PD from './person.mjs'; import * as PV from './person-view.mjs'; // F5: one person's page, everything captured, read only
++import * as PD from './person.mjs'; import * as PV from './person-view.mjs'; import * as PP from './person-photos.mjs'; // F5: one person's page, everything captured, read only; P2 its pictures, on opening it only
++let PICTURE_URLS = []; // blob: URLs of the person page's pictures, revoked on every route (P2)
+ const safeDecode = (s) => { try { return decodeURIComponent(s || ''); } catch { return ''; } }; // a malformed escape reads as no id (security R38-a)
+ import * as FU from './followup.mjs'; // the lead follow-up screens: comments, initiatives, taking a task, Tagged you (org-task0025)
+ 
+@@ -2200,6 +2201,8 @@ async function route() {
+   drawMenu(page); drawVaultHead(page, query); const trail = knownPage(page) ? stepTrail(page || 'today', id, query) : readTrail(); drawTrail(FV.isTopPage(page) || !knownPage(page) ? [] : trail); // recorded on top pages, drawn below them
+   if (page === 'open') wireOpen();
+   wireActions();
++  for (const u of PICTURE_URLS.splice(0)) URL.revokeObjectURL(u);
++  if (page === 'person' && V && $('#person-pictures')) { const at = location.hash; PP.fillPictures($('#main'), MODE === 'vault' ? CRMV : null, PD.personDossier(V, safeDecode(id || '')), { stillHere: () => location.hash === at }).then((u) => { if (location.hash === at) PICTURE_URLS.push(...u); else u.forEach((x) => URL.revokeObjectURL(x)); }, () => {}); }
+   const moved = LAST_PATH !== null && LAST_PATH !== path; LAST_PATH = path;
+   // After "Show what will be written", focus goes to the panel's heading, once (sherpa, walk 19: it stayed on the body).
+   if (PENDING && $('#pending')) { $('#pending').scrollIntoView(); if (PENDING.focus) { PENDING.focus = false; $('#pending h2')?.focus(); } }
+diff --git a/crm/site/person-photos.mjs b/crm/site/person-photos.mjs
+new file mode 100644
+index 0000000..af34c55
+--- /dev/null
++++ b/crm/site/person-photos.mjs
+@@ -0,0 +1,94 @@
++// F5, P2 (Dinis, 15 Dec 2026): a person's pictures on their page (badge photos named by a day record's source.photo, and the
++// pictures in their day folders, carousel/ too). Read from the open vault only when the page is opened, never at load, never
++// kept, never sent anywhere: shown as blob: URLs (the CSP's img-src allows blob:) and revoked when the page is left. Only
++// png, jpeg, webp and gif whose first bytes say so; at most 5 MB each and 20 a page. SVG is listed by name, never drawn.
++// By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++export const PICTURE_MAX = 5 * 1024 * 1024, PICTURES_PER_PAGE = 20;
++const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
++
++// The kind of picture from its first bytes, or '' when they are not one we show.
++export function pictureType(b) {
++  if (!b || b.length < 12) return '';
++  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
++  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
++  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return 'image/gif';
++  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
++  return '';
++}
++
++async function loadDown(vault, folder) {
++  let at = '';
++  for (const part of ['', ...folder.split('/').filter(Boolean)]) { at = part ? `${at}/${part}` : '/'; if (vault.needsLoading?.(at)) await vault.loadSubTreeOnDemand(at); }
++}
++
++// Picture paths in one person's day folder, subfolders too (the reader loads only .json and .md, so these are listed here).
++export async function listPictures(vault, base) {
++  const out = [], walk = async (rel, depth) => {
++    const folder = '/' + (base + rel).replace(/\/$/, '');
++    await loadDown(vault, folder);
++    for (const e of vault.listFolder(folder) || []) {
++      if (e.type === 'folder' && depth < 2) await walk(`${rel}${e.name}/`, depth + 1);
++      else if (e.type === 'file' && IMAGE.test(e.name)) out.push(base + rel + e.name);
++    }
++  };
++  try { await walk('', 0); } catch { /* a folder that cannot be listed shows no pictures */ }
++  return out.sort();
++}
++
++// One picture: { path, bytes, type } or { path, problem } in plain words.
++export async function readPicture(vault, path) {
++  const parts = path.split('/'), name = parts.pop(), folder = '/' + parts.join('/');
++  try {
++    await loadDown(vault, folder);
++    const e = (vault.listFolder(folder) || []).find((x) => x.name === name && x.type === 'file');
++    if (!e) return { path, problem: 'It is not in the vault' };
++    if ((e.size || 0) > PICTURE_MAX) return { path, problem: 'It is larger than 5 MB, so it is not shown' };
++    let b = await vault.getFile(folder, name);
++    if (typeof b === 'string') return { path, problem: 'It is not a picture' };
++    b = b instanceof Uint8Array ? b : new Uint8Array(b);
++    if (b.length > PICTURE_MAX) return { path, problem: 'It is larger than 5 MB, so it is not shown' };
++    const type = pictureType(b);
++    return type ? { path, bytes: b, type } : { path, problem: 'It is not a picture we show (png, jpeg, webp or gif)' };
++  } catch { return { path, problem: 'It could not be read' }; }
++}
++
++// The pictures for a dossier (personDossier): each day's record photo first, then the pictures in their folders, newest day
++// first, no path twice, at most PICTURES_PER_PAGE (the rest said as a count).
++export async function picturePaths(vault, dossier) {
++  const out = [];
++  for (const d of dossier?.days || []) {
++    if (d.photo) out.push({ day: d.day, path: d.photo, badge: true });
++    for (const p of await listPictures(vault, d.path)) out.push({ day: d.day, path: p, badge: false });
++  }
++  const seen = new Set(), uniq = out.filter((x) => !seen.has(x.path) && seen.add(x.path));
++  return { list: uniq.slice(0, PICTURES_PER_PAGE), more: Math.max(0, uniq.length - PICTURES_PER_PAGE) };
++}
++
++// Fill the page's #person-pictures section. Returns the blob: URLs made, for the caller to revoke when the page is left.
++// stillHere() stops it if the reader moved on meanwhile.
++export async function fillPictures(root, vault, dossier, { URL: U = globalThis.URL, stillHere = () => true } = {}) {
++  const urls = [], box = root?.querySelector('#person-pictures');
++  if (!box) return urls;
++  const say = box.querySelector('.pictures-status'), list = box.querySelector('.pictures');
++  if (!vault) { say.textContent = 'Pictures show when you open the vault itself (not in the demo).'; return urls; }
++  say.textContent = 'Reading their pictures from the vault…';
++  const { list: paths, more } = await picturePaths(vault, dossier);
++  if (!stillHere()) return urls;
++  if (!paths.length) { say.textContent = 'No pictures of them in the vault.'; return urls; }
++  let shown = 0;
++  for (const x of paths) {
++    const r = await readPicture(vault, x.path);
++    if (!stillHere()) break;
++    const li = document.createElement('li'), cap = document.createElement('figcaption'), fig = document.createElement('figure');
++    const name = x.path.split('/').pop();
++    cap.textContent = `${x.badge ? 'Badge photo' : 'Picture'}, ${x.day}: ${name}`;
++    if (r.bytes) {
++      const img = document.createElement('img'), url = U.createObjectURL(new Blob([r.bytes], { type: r.type }));
++      urls.push(url); img.src = url; img.alt = `${x.badge ? 'Badge photo' : 'Picture'} from ${x.day}`; img.loading = 'lazy'; img.decoding = 'async';
++      fig.append(img); shown++;
++    } else { const p = document.createElement('p'); p.className = 'muted small'; p.textContent = `${r.problem}.`; fig.append(p); }
++    fig.append(cap); li.append(fig); list.append(li);
++  }
++  say.textContent = `${shown} of ${paths.length} ${paths.length === 1 ? 'picture' : 'pictures'} shown${more ? `; ${more} more not shown (20 a page)` : ''}. Read from the vault for this page only.`;
++  return urls;
++}
+diff --git a/crm/site/person-view.mjs b/crm/site/person-view.mjs
+index 4545b23..e248a1f 100644
+--- a/crm/site/person-view.mjs
++++ b/crm/site/person-view.mjs
+@@ -44,7 +44,8 @@ export function personPage(v, id) {
+   ${lead ? `<p class="lead">${lead}${p.email ? ` <span class="muted">${esc(p.email)}</span>` : ''}</p>` : p.email ? `<p class="lead muted">${esc(p.email)}</p>` : ''}
+   ${ev ? `<p>${ev}</p>` : ''}
+   <section aria-labelledby="cap-h"><h2 id="cap-h">What we captured</h2>
+-  ${p.days.length ? `<p class="small muted">${plural(p.days.length, 'day', 'days')}, newest first. Shown as written; nothing here is changed.</p>${p.days.map(dayHtml).join('')}` : '<p class="muted">Nothing captured for them in the day folders yet.</p>'}</section>
++  ${p.days.length ? `<p class="small muted">${plural(p.days.length, 'day', 'days')}, newest first. Shown as written; nothing here is changed.</p>
++  <section id="person-pictures" aria-labelledby="pic-h"><h3 id="pic-h">Pictures</h3><p class="pictures-status small muted" role="status"></p><ul class="pictures"></ul></section>${p.days.map(dayHtml).join('')}` : '<p class="muted">Nothing captured for them in the day folders yet.</p>'}</section>
+   <section aria-labelledby="em-h"><h2 id="em-h">Emails made for them</h2>${emails}</section>
+   <section aria-labelledby="th-h"><h2 id="th-h">Mail threads</h2>${threads}</section>`;
+ }
+diff --git a/crm/site/style.css b/crm/site/style.css
+index a22fee2..1d5dc0e 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -740,3 +740,6 @@ details.strand summary { cursor: pointer; }
+ .captured-day .facts dd { margin: 0; overflow-wrap: anywhere; }
+ .pre-line { white-space: pre-line; }
+ .captured-files pre.draft-text { max-height: 480px; overflow: auto; }
++#person-pictures .pictures { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
++#person-pictures figure { margin: 0; } #person-pictures img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
++#person-pictures figcaption { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+diff --git a/crm/tests/browser-person.cjs b/crm/tests/browser-person.cjs
+index eb87c54..3b15035 100644
+--- a/crm/tests/browser-person.cjs
++++ b/crm/tests/browser-person.cjs
+@@ -54,6 +54,22 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
+       check(tag, 'a hidden character is marked and said', main.includes('[U+202E]') && /1 character in this file you cannot see/.test(await p.locator('#main').textContent()));
+       check(tag, 'record fields shown', /Again, at the made-up talk/.test(await p.locator('.captured-day').first().textContent()));
+       check(tag, 'no page scrolls sideways', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
++      check(tag, 'in the demo, pictures say where they show', /Pictures show when you open the vault itself/.test(await p.locator('#person-pictures .pictures-status').textContent()));
++      // P2 with a made-up in-memory vault: a real 1x1 png, a file named .png that is not one, and a badge photo that is missing.
++      const got = await p.evaluate(async () => {
++        const PP = await import('./person-photos.mjs');
++        const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
++        const files = { 'days/2026-12-10/people/ana-a/shot.png': png, 'days/2026-12-10/people/ana-a/carousel/fake.png': new TextEncoder().encode('<html><body>not a picture</body></html>') };
++        const vault = { needsLoading: () => false, getFile: async (f, n) => files[(f.slice(1) + '/' + n)],
++          listFolder: (folder) => { const pre = folder.slice(1) + '/', m = new Map(); for (const k of Object.keys(files)) if (k.startsWith(pre)) { const [h, ...t] = k.slice(pre.length).split('/'); m.set(h, t.length ? { name: h, type: 'folder' } : { name: h, type: 'file', size: files[k].length }); } return m.size ? [...m.values()] : null; } };
++        const box = document.querySelector('#person-pictures'); box.querySelector('.pictures').replaceChildren();
++        const urls = await PP.fillPictures(document.querySelector('#main'), vault, { days: [{ day: '2026-12-10', path: 'days/2026-12-10/people/ana-a/', photo: 'days/2026-12-10/photos/09-badge-ana-a.jpg' }] });
++        const img = box.querySelector('img'); await img.decode().catch(() => {});
++        return { urls, srcs: [...box.querySelectorAll('img')].map((i) => i.src), alt: img.alt, w: img.naturalWidth, status: box.querySelector('.pictures-status').textContent, caps: [...box.querySelectorAll('figcaption')].map((c) => c.textContent), notes: [...box.querySelectorAll('figure p')].map((x) => x.textContent) };
++      });
++      check(tag, 'one picture shown from a blob: URL and decoded', got.srcs.length === 1 && got.srcs[0].startsWith('blob:') && got.w === 1 && got.alt === 'Picture from 2026-12-10', JSON.stringify(got));
++      check(tag, 'the missing badge photo and the false picture are said plainly', JSON.stringify(got.notes) === JSON.stringify(['It is not in the vault.', 'It is not a picture we show (png, jpeg, webp or gif).']), JSON.stringify(got.notes));
++      check(tag, 'the count is said', got.status.startsWith('1 of 3 pictures shown'), got.status);
+       const a = await axeIds(p); check(tag, 'axe: nothing in #main', !a.length, a.join(', '));
+       await p.goto(`${ORIGIN}/#/event/days-2026-12-09/ana-a`); await p.waitForSelector('#main h1');
+       await p.click('text=Everything we captured about them'); await p.waitForFunction(() => location.hash === '#/person/ana-a');
+diff --git a/crm/tests/person-photos.test.mjs b/crm/tests/person-photos.test.mjs
+new file mode 100644
+index 0000000..b029faf
+--- /dev/null
++++ b/crm/tests/person-photos.test.mjs
+@@ -0,0 +1,60 @@
++// F5 P2: a person's pictures, read from the open vault on opening their page only. A made-up in-memory vault; no network.
++// By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as PP from '../site/person-photos.mjs';
++
++const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
++const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1]);
++// A fake vault with the library's shape: listFolder(folder) entries { name, type, size }, getFile(folder, name) bytes.
++function fakeVault(files, { sizes = {} } = {}) {
++  const reads = [];
++  return { reads,
++    needsLoading: () => false,
++    listFolder(folder) {
++      const pre = folder === '/' ? '' : folder.slice(1) + '/', seen = new Map();
++      for (const p of Object.keys(files)) if (p.startsWith(pre)) { const rest = p.slice(pre.length), [head, ...tail] = rest.split('/'); seen.set(head, tail.length ? { name: head, type: 'folder' } : { name: head, type: 'file', size: sizes[p] ?? files[p].length }); }
++      return seen.size ? [...seen.values()] : null;
++    },
++    async getFile(folder, name) { const p = (folder === '/' ? '' : folder.slice(1) + '/') + name; reads.push(p); if (!(p in files)) throw new Error('missing'); return files[p]; },
++  };
++}
++const dossier = { days: [{ day: '2026-12-10', path: 'days/2026-12-10/people/ana-a/', photo: 'days/2026-12-10/photos/09-badge-ana-a.jpg' }, { day: '2026-12-09', path: 'days/2026-12-09/people/ana-a/', photo: null }] };
++const FILES = {
++  'days/2026-12-10/photos/09-badge-ana-a.jpg': JPG,
++  'days/2026-12-10/photos/10-other.jpg': JPG,
++  'days/2026-12-10/people/ana-a/notes.md': new Uint8Array([110]),
++  'days/2026-12-10/people/ana-a/shot.png': PNG,
++  'days/2026-12-10/people/ana-a/drawing.svg': new Uint8Array([60, 115, 118, 103, 47, 62]),
++  'days/2026-12-09/people/ana-a/carousel/slide-1.png': PNG,
++  'days/2026-12-09/people/ana-a/carousel/fake.png': new Uint8Array([60, 104, 116, 109, 108, 62, 60, 98, 111, 100, 121, 62, 0]),
++};
++
++test('P2: a picture is known by its first bytes, not its name', () => {
++  assert.equal(PP.pictureType(PNG), 'image/png'); assert.equal(PP.pictureType(JPG), 'image/jpeg');
++  assert.equal(PP.pictureType(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])), 'image/webp');
++  assert.equal(PP.pictureType(new TextEncoder().encode('<svg xmlns="x"></svg>')), '');
++  assert.equal(PP.pictureType(null), '');
++});
++
++test('P2: their badge photo first, then the pictures in their folders, subfolders too; never svg, never another person\'s', async () => {
++  const v = fakeVault(FILES), { list, more } = await PP.picturePaths(v, dossier);
++  assert.deepEqual(list.map((x) => x.path), ['days/2026-12-10/photos/09-badge-ana-a.jpg', 'days/2026-12-10/people/ana-a/shot.png', 'days/2026-12-09/people/ana-a/carousel/fake.png', 'days/2026-12-09/people/ana-a/carousel/slide-1.png']);
++  assert.equal(list[0].badge, true); assert.equal(more, 0);
++  assert.deepEqual(v.reads, [], 'listing reads no file');
++});
++
++test('P2: a picture read says plainly why it is not shown', async () => {
++  const v = fakeVault(FILES, { sizes: { 'days/2026-12-10/people/ana-a/shot.png': 6 * 1024 * 1024 } });
++  assert.equal((await PP.readPicture(v, 'days/2026-12-09/people/ana-a/carousel/slide-1.png')).type, 'image/png');
++  assert.match((await PP.readPicture(v, 'days/2026-12-10/people/ana-a/shot.png')).problem, /larger than 5 MB/);
++  assert.ok(!v.reads.includes('days/2026-12-10/people/ana-a/shot.png'), 'too large by its listed size: never read');
++  assert.match((await PP.readPicture(v, 'days/2026-12-09/people/ana-a/carousel/fake.png')).problem, /not a picture we show/);
++  assert.match((await PP.readPicture(v, 'days/2026-12-10/photos/missing.jpg')).problem, /not in the vault/);
++});
++
++test('P2: at most 20 a page, the rest said as a count', async () => {
++  const many = {}; for (let i = 0; i < 25; i++) many[`days/2026-12-10/people/ana-a/p${String(i).padStart(2, '0')}.png`] = PNG;
++  const { list, more } = await PP.picturePaths(fakeVault(many), { days: [{ day: '2026-12-10', path: 'days/2026-12-10/people/ana-a/', photo: null }] });
++  assert.equal(list.length, 20); assert.equal(more, 5);
++});
+diff --git a/crm/tools/__pycache__/envelope_v3.cpython-313.pyc b/crm/tools/__pycache__/envelope_v3.cpython-313.pyc
+deleted file mode 100644
+index d6771ad8deaaaf43b83edc2f4025439cc745c2cd..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 3541
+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
+F{tNl>zb*g(
+
+-- 
+2.43.0
+
