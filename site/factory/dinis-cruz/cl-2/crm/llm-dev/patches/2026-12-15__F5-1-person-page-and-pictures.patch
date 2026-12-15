@@ -1,0 +1,670 @@
+From a91061438e9346bb2ae3c62a4421db8c637f04b2 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 15:27:56 +0000
+Subject: [PATCH 1/2] crm: F5 person page, everything captured, with their
+ pictures (P1+P2, read only; on Tool dev 28c73af)
+
+Dinis, 15 Dec 2026 (relayed by cl-2.crm.workflow gen 1): "I also want to
+understand everything I know about a particular person". #/person/<id>
+gathers one person: "What we captured" first, newest day first, then
+events met at (links to the event person page), emails made for them and
+their mail threads. Contacts names and the event person page link to it.
+
+Built over R39-1's debriefs, adding no reader (replaces gen 11's first P1,
+14046b5, which widened crm.mjs dayFileText; dropped): each day shows its
+debrief (notes.md from v.day_text, drawn by R39-1's renderText, open
+questions folded apart, characters that do not show said), the day
+record's other fields folded, other files by name only (R39-1's rule),
+and "Open the whole debrief for <day>" with its additions count.
+
+Pictures (P2): the record's source.photo (plain relative path inside the
+day folder only) and pictures in their day folders (carousel/ too), read
+from the open CRM vault only when the page opens, png/jpeg/webp/gif by
+first bytes, 5 MB and 20 a page, refusals in plain words, blob: URLs
+revoked on every route, DOM calls only; the demo says where they show.
+
+Ask on the page gets counts only (person.mjs personAskRecord). crm.mjs +0.
+
+Tests: person.test.mjs (8), person-photos.test.mjs (4); 556/556 after
+build-site; browser-person (new, port 8774) at 390, 900, 1440 with axe;
+browser-events, debriefs, routes, ux, firstvisit pass; no drift.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/person.mjs             | 79 ++++++++++++++++++++++++++
+ crm/scripts/build-site.mjs       |  1 +
+ crm/site/app.js                  | 11 +++-
+ crm/site/events-view.mjs         |  1 +
+ crm/site/person-photos.mjs       | 94 +++++++++++++++++++++++++++++++
+ crm/site/person-view.mjs         | 49 ++++++++++++++++
+ crm/site/person.mjs              |  3 +
+ crm/site/style.css               |  9 +++
+ crm/tests/browser-person.cjs     | 91 ++++++++++++++++++++++++++++++
+ crm/tests/person-photos.test.mjs | 60 ++++++++++++++++++++
+ crm/tests/person.test.mjs        | 96 ++++++++++++++++++++++++++++++++
+ 11 files changed, 491 insertions(+), 3 deletions(-)
+ create mode 100644 crm/model/person.mjs
+ create mode 100644 crm/site/person-photos.mjs
+ create mode 100644 crm/site/person-view.mjs
+ create mode 100644 crm/site/person.mjs
+ create mode 100644 crm/tests/browser-person.cjs
+ create mode 100644 crm/tests/person-photos.test.mjs
+ create mode 100644 crm/tests/person.test.mjs
+
+diff --git a/crm/model/person.mjs b/crm/model/person.mjs
+new file mode 100644
+index 0000000..6d296e1
+--- /dev/null
++++ b/crm/model/person.mjs
+@@ -0,0 +1,79 @@
++// F5, F8 (read side) and F4 (Dinis, 15 Dec 2026, relayed by cl-2.crm.workflow gen 1: "I also want to understand everything I
++// know about a particular person"): one person's page gathers everything the vault holds about them, first what was
++// captured on each day (R39-1's debriefs: the day record and notes.md, as allDebriefs reads them; their other files by name
++// only, the R39-1 rule), then the events met at, the emails made for them and their mail threads. It adds no reader: notes
++// text comes only from R39-1's v.day_text. Read only, from data only; nothing here writes, and none of it goes to Ask or the
++// agent tools (only counts do). Runs the same in Node and the browser (build-site copies it next to crm.mjs).
++// By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++import { outbox, contacts } from './crm.mjs';
++import { dayData, gatherings, gatheringPeople } from './events.mjs';
++import { allDebriefs, splitQuestions } from './debriefs.mjs';
++
++const SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/; // a person's id: the event agents' slug, or an older id like p-b8370a6d
++const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
++// record.json fields that only say what the file is, or that the debrief already shows; the rest is shown as it is.
++const QUIET = new Set(['id', 'schema', 'v', 'name', 'role', 'org', 'day', 'source', 'added_by', 'added_at']);
++
++// record.json as label and value pairs, in the file's own order: strings and numbers as they are, lists of strings one per
++// line, anything else as compact JSON. Never guessed, never reworded.
++export function recordFields(r) {
++  if (!r || typeof r !== 'object' || Array.isArray(r)) return [];
++  return Object.entries(r).filter(([k, x]) => !QUIET.has(k) && x !== null && x !== '' && !(Array.isArray(x) && !x.length)).map(([k, x]) => ({
++    key: k,
++    value: typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean' ? String(x) : Array.isArray(x) && x.every((y) => typeof y === 'string') ? x.join('\n') : JSON.stringify(x),
++  }));
++}
++
++// The photo a day record names (source.photo, relative to the day folder: photos/09-badge-<slug>.jpg), as a vault path, or
++// null. Only a plain relative path inside that day folder counts.
++export function recordPhoto(day, r) {
++  const p = r && typeof r === 'object' && r.source && typeof r.source === 'object' ? r.source.photo : null;
++  if (typeof p !== 'string' || !IMAGE.test(p) || p.startsWith('/') || p.split('/').some((s) => !s || s === '.' || s === '..') || /[\u0000-\u001f\\]/.test(p)) return null;
++  return `days/${day}/${p}`;
++}
++
++// Everything the vault holds about one person. person is the top-level people/<id>.json (null when only day folders know
++// them); days newest first, one per day folder or debrief; events every gathering whose people include them; emails the
++// outbox drafts made for them; threads their mail threads, as Contacts counts them.
++export function personDossier(v, id) {
++  if (!v || typeof id !== 'string' || !SLUG.test(id)) return null;
++  const person = (v.people || []).find((p) => p.id === id) || null;
++  const folders = new Map(dayData(v).days.filter((d) => d.slug === id).map((d) => [d.day, d]));
++  const debriefs = new Map(allDebriefs(v).filter((d) => d.kind === 'person' && d.slug === id).map((d) => [d.date, d]));
++  const dates = [...new Set([...folders.keys(), ...debriefs.keys()])].sort().reverse();
++  const days = dates.map((day) => {
++    const f = folders.get(day) || null, d = debriefs.get(day) || null, sp = d && typeof d.text === 'string' ? splitQuestions(d.text) : null;
++    return {
++      day, path: `days/${day}/people/${id}/`, debrief: !!d,
++      error: d?.error || f?.error || '', fields: recordFields(f?.record), photo: recordPhoto(day, f?.record),
++      text: sp ? sp.debrief : null, questions: sp ? sp.questions : '', textError: d?.textError || '',
++      other: d ? d.other : (f?.files || []).filter((n) => n !== 'record.json' && n !== 'notes.md').map((name) => ({ name, kind: 'file' })),
++      added: d?.since?.items?.length || 0,
++    };
++  });
++  if (!person && !days.length) return null;
++  const first = [...debriefs.values()].sort((a, b) => b.date.localeCompare(a.date))[0] || {};
++  const c = person ? contacts(v).find((x) => x.id === id) : null;
++  const events = gatherings(v).filter((g) => gatheringPeople(v, g.id).some((m) => m.slug === id)).map((g) => ({ id: g.id, name: g.name, starts: g.starts, ends: g.ends, derived: g.derived }));
++  const emails = outbox(v).filter((r) => r.draft.crm?.person === id).map((r) => ({ id: r.draft.id, subject: r.draft.subject || '', state: r.state, created_at: r.draft.created_at || '' }));
++  const threads = (v.threads || []).filter((t) => t.person === id || (person && (t.participants || []).some((a) => (person.emails || []).includes(a))))
++    .map((t) => ({ id: t.id, subject: t.subject || '', last_date: t.last_date || '' })).sort((a, b) => String(b.last_date).localeCompare(String(a.last_date)));
++  return {
++    id,
++    name: person?.name || first.name || id,
++    role: person?.role || first.role || '',
++    org: person?.org || null,
++    org_name: c?.org_name || first.org_text || '',
++    email: c?.email || null,
++    person, days, events, emails, threads,
++  };
++}
++
++// For Ask and the agent tools: counts only, never a day file's text (security R38-2a-1 and R39-1's rule, kept on this page).
++export function personAskRecord(v, id) {
++  const d = personDossier(v, id);
++  if (!d) return null;
++  return { name: d.name, company: d.org_name || '', days_captured: d.days.length, debriefs: d.days.filter((x) => x.debrief && x.text !== null).length, events: d.events.length, emails: d.emails.length, threads: d.threads.length };
++}
++
++export const personHref = (id) => `#/person/${encodeURIComponent(id)}`;
+diff --git a/crm/scripts/build-site.mjs b/crm/scripts/build-site.mjs
+index a564b06..fc1cd85 100644
+--- a/crm/scripts/build-site.mjs
++++ b/crm/scripts/build-site.mjs
+@@ -21,6 +21,7 @@ export function buildSite(out = join(ROOT, 'crm/_build/site')) {
+   cpSync(join(ROOT, 'crm/site'), out, { recursive: true });
+   cpSync(join(ROOT, 'crm/model/crm.mjs'), join(out, 'crm.mjs'));
+   cpSync(join(ROOT, 'crm/model/path.mjs'), join(out, 'path.mjs')); // priority and the eight-step path (imports ./crm.mjs)
++  cpSync(join(ROOT, 'crm/model/person.mjs'), join(out, 'person.mjs')); // F5: one person's page (imports ./crm.mjs, ./events.mjs, ./debriefs.mjs)
+   cpSync(join(ROOT, 'crm/model/events.mjs'), join(out, 'events.mjs')); // R38 events, day folders and strands (imports ./crm.mjs, ./path.mjs)
+   cpSync(join(ROOT, 'crm/model/debriefs.mjs'), join(out, 'debriefs.mjs')); // R39-1 the mini debriefs, read only (no imports)
+   cpSync(join(ROOT, 'crm/llm/llm.mjs'), join(out, 'llm.mjs')); // the Ask panel's providers (site/ask.js), cl-1.crm.llm
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 9714b5a..fda598b 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -37,6 +37,8 @@ import './debriefs.mjs'; // qa Q38: loaded here by name, before any readVault ca
+ import * as ADD from './debrief-add.mjs'; // R39-0c: Add a detail, signed, one new file (crm.security A1 to A6, C1 to C6)
+ let ADD_KEEP = { ref: '', text: '' }, ASK_KEEP = { ref: '', text: '' }; // the detail or question being made, in this tab's memory only (A5, D5)
+ import * as DBV from './debriefs-view.mjs'; // R39-1: the mini debriefs, read only (never given to Ask)
++import * as PD from './person.mjs'; import * as PV from './person-view.mjs'; import * as PP from './person-photos.mjs'; // F5: one person's page, everything captured, read only; P2 its pictures, on opening it only
++let PICTURE_URLS = []; // blob: URLs of the person page's pictures, revoked on every route (P2)
+ import * as EV from './events.mjs'; import * as EVV from './events-view.mjs'; // R38: events, the batch view and one person's Communication block, read only
+ const safeDecode = (s) => { try { return decodeURIComponent(s || ''); } catch { return ''; } }; // a malformed escape reads as no id (security R38-a)
+ import * as FU from './followup.mjs'; // the lead follow-up screens: comments, initiatives, taking a task, Tagged you (org-task0025)
+@@ -558,7 +560,7 @@ function contactsPage() {
+   return `<h1>Contacts</h1>
+   <p class="muted">Everyone in this vault, with their company, email threads and when we were last in touch. People shows the team, our agents and synthetic users.</p>
+   ${canEdit() ? CV_.personForm(CV().orgs.map((o) => o.name).sort((a, b) => a.localeCompare(b))) : ''}<div class="scroll"><table class="grid"><thead><tr><th>Name</th><th>Company</th><th>Role</th><th>Email</th><th>Key</th><th>Threads</th><th>Last contact</th></tr></thead>
+-  <tbody>${contacts(V).map((p) => `<tr><td>${esc(p.name)}</td><td><a href="#/company/${esc(p.org)}">${esc(p.org_name)}</a></td><td>${esc(p.role || '')}</td><td>${esc(p.email)}</td><td>${p.key_fp ? `<span class="badge key" data-keycheck="${esc(p.id)}" title="${esc(p.key_fp)}">Key ${esc(short(p.key_fp))}: checking…</span>` : '<span class="muted small">none</span>'}</td><td class="num">${p.threads}</td><td>${day(p.last_contact)}</td></tr>`).join('')}</tbody></table></div>`;
++  <tbody>${contacts(V).map((p) => `<tr><td><a href="${esc(PD.personHref(p.id))}">${esc(p.name)}</a></td><td><a href="#/company/${esc(p.org)}">${esc(p.org_name)}</a></td><td>${esc(p.role || '')}</td><td>${esc(p.email)}</td><td>${p.key_fp ? `<span class="badge key" data-keycheck="${esc(p.id)}" title="${esc(p.key_fp)}">Key ${esc(short(p.key_fp))}: checking…</span>` : '<span class="muted small">none</span>'}</td><td class="num">${p.threads}</td><td>${day(p.last_contact)}</td></tr>`).join('')}</tbody></table></div>`;
+ }
+ 
+ // Hand-made links. A press shows exactly what will be written; only a second press writes it, one
+@@ -2118,6 +2120,7 @@ function askView() {
+   if (page === 'event' && id) return { title: 'Event', vault, confidential, records: EVV.eventAskRecords(V, safeDecode(id), { now: NOW }) };
+   // R39-1: a debrief's text is never given to Ask or the agent (cl-8.crm.security's R38 rule kept): these pages give no records.
+   if (page === 'debriefs' || page === 'debrief') return { title: 'Debriefs', vault, confidential, records: [] };
++  if (page === 'person' && id) { const r = PD.personAskRecord(V, safeDecode(id)); return { title: 'Person', vault, confidential, records: r ? [rec('person', r)] : [] }; } // counts only, never a day file's text
+   if (page === 'board') return { title: 'Lead board', vault, confidential, records: filterBoard(leadBoard(CV(), NOW), boardQuery(), NOW).map((r) => rec('lead', { ...r, stage: stageName(r.stage) })) };
+   return { title: page || 'page', vault, confidential, records: [] };
+ }
+@@ -2214,7 +2217,7 @@ async function agentView(page, query, kind) {
+ const agentViewLinks = (page) => ((VIEW_PAGES.includes(page) || AGENT_ONLY(page)) && !NO_HUMAN_PAGE.includes(page) ? `<p class="agent-view-links muted small">For agents: this page as <a href="#/${page}?view=agent">JSON</a> or <a href="#/${page}?view=md">Markdown</a>.</p>` : '');
+ 
+ // The pages a route can name; anything else is "That page is not here", never a silent Lead board.
+-const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief'];
++const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person'];
+ const knownPage = (page) => KNOWN_PAGES.includes(page || '') || AV.AGENT_PAGES.includes(page) || NO_HUMAN_PAGE.includes(page);
+ const notHerePage = (path) => { const shown = path.length > 40 ? path.slice(0, 39) + '…' : path;
+   return `<h1>That page is not here</h1>
+@@ -2247,7 +2250,7 @@ async function route() {
+   if (page && demoMemberOn()) { const st = dmStore(); if (st && page !== 'me') FV.noteSeen(st, DM_SEEN, 'visited', '#' + path); }
+   else if (page && !(page === 'me' && demoMember(query))) FV.noteSeen(store(), VAULT_ID, 'visited', '#' + path); // for done_when visited (Next for you); never from the demo member's You
+   if (!page || page === 'today' || page === 'welcome') SEEN_VAULT_CREATED = (await ME.vaults().catch(() => [])).some((x) => x.role === 'crm' || x.role === 'personal');
+-  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : knownPage(page) ? board() : notHerePage(path);
++  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || '')) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
+   setHTML($('#main'), newKeyPanel() + pendingPanel() + body + (knownPage(page) ? agentViewLinks(page || 'today') : ''));
+   if (PENDING && !$('#pending')) ($('#main h1') ? addHTML($('#main h1'), 'afterend', pendingAway()) : addHTML($('#main'), 'afterbegin', pendingAway()));
+   // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
+@@ -2272,6 +2275,8 @@ async function route() {
+   drawMenu(page); drawVaultHead(page, query); const trail = knownPage(page) ? stepTrail(page || 'today', id, query) : readTrail(); drawTrail(FV.isTopPage(page) || !knownPage(page) ? [] : trail); // recorded on top pages, drawn below them
+   if (page === 'open') wireOpen();
+   wireActions();
++  for (const u of PICTURE_URLS.splice(0)) URL.revokeObjectURL(u);
++  if (page === 'person' && V && $('#person-pictures')) { const at = location.hash; PP.fillPictures($('#main'), MODE === 'vault' ? CRMV : null, PD.personDossier(V, safeDecode(id || '')), { stillHere: () => location.hash === at }).then((u) => { if (location.hash === at) PICTURE_URLS.push(...u); else u.forEach((x) => URL.revokeObjectURL(x)); }, () => {}); }
+   const moved = LAST_PATH !== null && LAST_PATH !== path; LAST_PATH = path;
+   // After "Show what will be written", focus goes to the panel's heading, once (sherpa, walk 19: it stayed on the body).
+   if (PENDING && $('#pending')) { $('#pending').scrollIntoView(); if (PENDING.focus) { PENDING.focus = false; $('#pending h2')?.focus(); } }
+diff --git a/crm/site/events-view.mjs b/crm/site/events-view.mjs
+index f9c8961..b328c04 100644
+--- a/crm/site/events-view.mjs
++++ b/crm/site/events-view.mjs
+@@ -83,6 +83,7 @@ export function eventPersonPage(v, id, slug, { now = Date.now(), canSet = true }
+   const org = m.person?.org ? `<a href="#/company/${enc(m.person.org)}">${esc((v.orgs || []).find((o) => o.id === m.person.org)?.name || m.person.org)}</a>` : esc(m.record?.org || '');
+   return `<h1>${esc(name)}</h1>
+   <p class="lead">${org}${org ? '. ' : ''}Met at <a href="#/event/${enc(id)}">${esc(g.name)}</a>, ${esc(m.days.map(day).join(', '))}.</p>
++  <p><a href="#/person/${enc(m.slug)}">Everything we captured about them</a></p>
+   ${m.days.filter((x) => `days/${x}/people/${m.slug}/notes.md` in (v.day_text || {})).map((x) => `<p class="small"><a href="#/debrief/${enc(x)}/person/${enc(m.slug)}">Read the debrief (${esc(debriefDay(g, x))})</a></p>`).join('')}
+   <p class="next-step"><strong>Next: ${esc(s.status.step)}</strong> <span class="muted">(waits on ${esc(WHO[s.status.who])})</span></p>
+   ${dueBlock(v, g, m, s, { now, canSet })}
+diff --git a/crm/site/person-photos.mjs b/crm/site/person-photos.mjs
+new file mode 100644
+index 0000000..af34c55
+--- /dev/null
++++ b/crm/site/person-photos.mjs
+@@ -0,0 +1,94 @@
++// F5, P2 (Dinis, 15 Dec 2026): a person's pictures on their page (badge photos named by a day record's source.photo, and the
++// pictures in their day folders, carousel/ too). Read from the open vault only when the page is opened, never at load, never
++// kept, never sent anywhere: shown as blob: URLs (the CSP's img-src allows blob:) and revoked when the page is left. Only
++// png, jpeg, webp and gif whose first bytes say so; at most 5 MB each and 20 a page. SVG is listed by name, never drawn.
++// By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++export const PICTURE_MAX = 5 * 1024 * 1024, PICTURES_PER_PAGE = 20;
++const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
++
++// The kind of picture from its first bytes, or '' when they are not one we show.
++export function pictureType(b) {
++  if (!b || b.length < 12) return '';
++  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
++  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
++  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return 'image/gif';
++  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
++  return '';
++}
++
++async function loadDown(vault, folder) {
++  let at = '';
++  for (const part of ['', ...folder.split('/').filter(Boolean)]) { at = part ? `${at}/${part}` : '/'; if (vault.needsLoading?.(at)) await vault.loadSubTreeOnDemand(at); }
++}
++
++// Picture paths in one person's day folder, subfolders too (the reader loads only .json and .md, so these are listed here).
++export async function listPictures(vault, base) {
++  const out = [], walk = async (rel, depth) => {
++    const folder = '/' + (base + rel).replace(/\/$/, '');
++    await loadDown(vault, folder);
++    for (const e of vault.listFolder(folder) || []) {
++      if (e.type === 'folder' && depth < 2) await walk(`${rel}${e.name}/`, depth + 1);
++      else if (e.type === 'file' && IMAGE.test(e.name)) out.push(base + rel + e.name);
++    }
++  };
++  try { await walk('', 0); } catch { /* a folder that cannot be listed shows no pictures */ }
++  return out.sort();
++}
++
++// One picture: { path, bytes, type } or { path, problem } in plain words.
++export async function readPicture(vault, path) {
++  const parts = path.split('/'), name = parts.pop(), folder = '/' + parts.join('/');
++  try {
++    await loadDown(vault, folder);
++    const e = (vault.listFolder(folder) || []).find((x) => x.name === name && x.type === 'file');
++    if (!e) return { path, problem: 'It is not in the vault' };
++    if ((e.size || 0) > PICTURE_MAX) return { path, problem: 'It is larger than 5 MB, so it is not shown' };
++    let b = await vault.getFile(folder, name);
++    if (typeof b === 'string') return { path, problem: 'It is not a picture' };
++    b = b instanceof Uint8Array ? b : new Uint8Array(b);
++    if (b.length > PICTURE_MAX) return { path, problem: 'It is larger than 5 MB, so it is not shown' };
++    const type = pictureType(b);
++    return type ? { path, bytes: b, type } : { path, problem: 'It is not a picture we show (png, jpeg, webp or gif)' };
++  } catch { return { path, problem: 'It could not be read' }; }
++}
++
++// The pictures for a dossier (personDossier): each day's record photo first, then the pictures in their folders, newest day
++// first, no path twice, at most PICTURES_PER_PAGE (the rest said as a count).
++export async function picturePaths(vault, dossier) {
++  const out = [];
++  for (const d of dossier?.days || []) {
++    if (d.photo) out.push({ day: d.day, path: d.photo, badge: true });
++    for (const p of await listPictures(vault, d.path)) out.push({ day: d.day, path: p, badge: false });
++  }
++  const seen = new Set(), uniq = out.filter((x) => !seen.has(x.path) && seen.add(x.path));
++  return { list: uniq.slice(0, PICTURES_PER_PAGE), more: Math.max(0, uniq.length - PICTURES_PER_PAGE) };
++}
++
++// Fill the page's #person-pictures section. Returns the blob: URLs made, for the caller to revoke when the page is left.
++// stillHere() stops it if the reader moved on meanwhile.
++export async function fillPictures(root, vault, dossier, { URL: U = globalThis.URL, stillHere = () => true } = {}) {
++  const urls = [], box = root?.querySelector('#person-pictures');
++  if (!box) return urls;
++  const say = box.querySelector('.pictures-status'), list = box.querySelector('.pictures');
++  if (!vault) { say.textContent = 'Pictures show when you open the vault itself (not in the demo).'; return urls; }
++  say.textContent = 'Reading their pictures from the vault…';
++  const { list: paths, more } = await picturePaths(vault, dossier);
++  if (!stillHere()) return urls;
++  if (!paths.length) { say.textContent = 'No pictures of them in the vault.'; return urls; }
++  let shown = 0;
++  for (const x of paths) {
++    const r = await readPicture(vault, x.path);
++    if (!stillHere()) break;
++    const li = document.createElement('li'), cap = document.createElement('figcaption'), fig = document.createElement('figure');
++    const name = x.path.split('/').pop();
++    cap.textContent = `${x.badge ? 'Badge photo' : 'Picture'}, ${x.day}: ${name}`;
++    if (r.bytes) {
++      const img = document.createElement('img'), url = U.createObjectURL(new Blob([r.bytes], { type: r.type }));
++      urls.push(url); img.src = url; img.alt = `${x.badge ? 'Badge photo' : 'Picture'} from ${x.day}`; img.loading = 'lazy'; img.decoding = 'async';
++      fig.append(img); shown++;
++    } else { const p = document.createElement('p'); p.className = 'muted small'; p.textContent = `${r.problem}.`; fig.append(p); }
++    fig.append(cap); li.append(fig); list.append(li);
++  }
++  say.textContent = `${shown} of ${paths.length} ${paths.length === 1 ? 'picture' : 'pictures'} shown${more ? `; ${more} more not shown (20 a page)` : ''}. Read from the vault for this page only.`;
++  return urls;
++}
+diff --git a/crm/site/person-view.mjs b/crm/site/person-view.mjs
+new file mode 100644
+index 0000000..b1065d9
+--- /dev/null
++++ b/crm/site/person-view.mjs
+@@ -0,0 +1,49 @@
++// F5 (Dinis, 15 Dec 2026): one person's page, #/person/<id>: everything the vault captured about them, first. Each day's
++// debrief text is drawn by R39-1's renderText (the same as the debrief page: escaped, links checked), with characters that do
++// not show said; other files by name only (R39-1's rule); a link to each day's full debrief. Nothing here reads the network
++// or writes. By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++import { personDossier } from './person.mjs';
++import { hiddenChars } from './debriefs.mjs';
++import { renderText, dayName } from './debriefs-view.mjs';
++
++const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
++const enc = encodeURIComponent;
++const day = (d) => { const t = Date.parse(d || ''); return t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''; };
++const dates = (g) => (g.starts === g.ends ? day(g.starts) : `${day(g.starts)} to ${day(g.ends)}`);
++const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
++const STATE = { draft: 'draft, not signed off', approved: 'signed off, not sent', sent: 'sent' };
++const HIDDEN = /[​-‏‪-‮⁠⁦-⁩﻿]/g;
++const mark = (t) => String(t ?? '').replace(HIDDEN, (c) => `[U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`);
++const hiddenNote = (t) => { const h = hiddenChars(t); return h.count ? `<p class="warn small">This text has ${h.count} ${h.count === 1 ? 'character that does' : 'characters that do'} not show, on line ${h.lines.join(', ')}. Read it with care.</p>` : ''; };
++
++function dayHtml(v, p, d) {
++  const link = d.debrief ? `<p class="small"><a href="#/debrief/${enc(d.day)}/person/${enc(p.id)}">Open the whole debrief for ${esc(dayName(v, d.day))}</a>${d.added ? ` <span class="muted">(${plural(d.added, 'addition', 'additions')} since)</span>` : ''}</p>` : '';
++  const text = d.textError ? `<p class="warn">${esc(d.textError)}</p>`
++    : d.text === null ? `<p class="muted">${d.debrief ? 'The debrief is not written yet.' : 'No debrief for this day.'}</p>`
++    : !d.text.trim() ? '<p class="muted">The debrief is empty.</p>'
++    : `${hiddenNote(d.text)}<div class="debrief-text">${renderText(d.text)}</div>`;
++  const qs = d.questions ? `<details><summary>Open questions for you</summary><div class="debrief-text">${renderText(d.questions)}</div></details>` : '';
++  const fields = d.fields.length ? `<details><summary>Their record for this day</summary><dl class="facts">${d.fields.map((x) => `<dt>${esc(mark(x.key))}</dt><dd><span class="pre-line">${esc(mark(x.value))}</span></dd>`).join('')}</dl></details>` : '';
++  const err = d.error ? `<p class="warn">Their record for this day could not be used (${esc(d.error)}). Ask the event agent to save it again.</p>` : '';
++  const other = d.other.length ? `<p class="small muted">Other files: ${d.other.map((f) => `<code>${esc(f.name)}</code>`).join(', ')}</p>` : '';
++  return `<section class="captured-day" aria-labelledby="day-${esc(d.day)}"><h3 id="day-${esc(d.day)}">${esc(dayName(v, d.day))}</h3>
++  ${err}${text}${qs}${fields}${other}${link}</section>`;
++}
++
++export function personPage(v, id) {
++  const p = personDossier(v, id);
++  if (!p) return `<h1>Not found</h1><p>No one with this id is in this vault.</p><p><a href="#/contacts">Back to Contacts</a></p>`;
++  const org = p.org ? `<a href="#/company/${enc(p.org)}">${esc(p.org_name || p.org)}</a>` : esc(p.org_name || '');
++  const lead = [p.role ? esc(p.role) : '', org].filter(Boolean).join(', ');
++  const ev = p.events.length ? `Met at ${p.events.map((g) => `<a href="#/event/${enc(g.id)}/${enc(p.id)}">${esc(g.name)}</a> (${esc(dates(g))})`).join('; ')}.` : '';
++  const emails = p.emails.length ? `<ul class="list">${p.emails.map((e) => `<li>${esc(mark(e.subject) || '(no subject)')} <span class="small muted">(${esc(STATE[e.state] || e.state)}${e.created_at ? `, made ${esc(day(e.created_at))}` : ''})</span></li>`).join('')}</ul><p class="small"><a href="#/outbox">Open the Outbox</a></p>` : '<p class="muted">No emails made for them yet.</p>';
++  const threads = p.threads.length ? `<ul class="list">${p.threads.map((t) => `<li>${esc(t.subject || '(no subject)')}${t.last_date ? ` <span class="small muted">(${esc(day(t.last_date))})</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No mail threads with them in this vault.</p>';
++  return `<h1>${esc(p.name)}</h1>
++  ${lead ? `<p class="lead">${lead}${p.email ? ` <span class="muted">${esc(p.email)}</span>` : ''}</p>` : p.email ? `<p class="lead muted">${esc(p.email)}</p>` : ''}
++  ${ev ? `<p>${ev}</p>` : ''}
++  <section aria-labelledby="cap-h"><h2 id="cap-h">What we captured</h2>
++  ${p.days.length ? `<p class="small muted">${plural(p.days.length, 'day', 'days')}, newest first. Shown as written; nothing here changes the vault.</p>
++  <section id="person-pictures" aria-labelledby="pic-h"><h3 id="pic-h">Pictures</h3><p class="pictures-status small muted" role="status"></p><ul class="pictures"></ul></section>${p.days.map((d) => dayHtml(v, p, d)).join('')}` : '<p class="muted">Nothing captured for them in the day folders yet.</p>'}</section>
++  <section aria-labelledby="em-h"><h2 id="em-h">Emails made for them</h2>${emails}</section>
++  <section aria-labelledby="th-h"><h2 id="th-h">Mail threads</h2>${threads}</section>`;
++}
+diff --git a/crm/site/person.mjs b/crm/site/person.mjs
+new file mode 100644
+index 0000000..7e81673
+--- /dev/null
++++ b/crm/site/person.mjs
+@@ -0,0 +1,3 @@
++// In the source tree, person-view.mjs imports ./person.mjs: this re-exports the model. The site build (crm/scripts/build-site.mjs)
++// copies the real crm/model/person.mjs over it. By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++export * from '../model/person.mjs';
+diff --git a/crm/site/style.css b/crm/site/style.css
+index cf88c03..1d5dc0e 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -734,3 +734,12 @@ input[type=search] { background: var(--bg); color: var(--fg); border: 1px solid
+ details.strand { border-bottom: 1px solid rgba(127, 127, 127, .35); padding: .35em 0; }
+ details.strand summary { cursor: pointer; }
+ .strand-name { font-weight: 600; }
++
++/* F5: one person's page, everything captured (cl-2.crm.llm-dev gen 11). */
++.captured-day { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 12px; }
++.captured-day .facts dd { margin: 0; overflow-wrap: anywhere; }
++.pre-line { white-space: pre-line; }
++.captured-files pre.draft-text { max-height: 480px; overflow: auto; }
++#person-pictures .pictures { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
++#person-pictures figure { margin: 0; } #person-pictures img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
++#person-pictures figcaption { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+diff --git a/crm/tests/browser-person.cjs b/crm/tests/browser-person.cjs
+new file mode 100644
+index 0000000..2621588
+--- /dev/null
++++ b/crm/tests/browser-person.cjs
+@@ -0,0 +1,91 @@
++// Browser check of F5 (crm/site/person-view.mjs): one person's page, everything captured. Serves crm/_build/site on 8774 and
++// adds made-up day folders to the demo bundle as it loads. At 390, 900 and 1440: #/person/<id> shows the name, "What we
++// captured" first, notes open and other files folded, text escaped with hidden characters marked; the event person page links
++// to it; Contacts names link to it; an unknown id says Not found; nothing on these pages writes; axe finds nothing in #main.
++//   node crm/scripts/build-site.mjs && NODE_PATH=<folder with @axe-core/playwright@4.10.1>/node_modules:<playwright's node_modules> node crm/tests/browser-person.cjs
++// Made-up people only. By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++let AxeBuilder; try { ({ AxeBuilder } = require('@axe-core/playwright')); } catch { console.log('NOT RUN: @axe-core/playwright@4.10.1 is not on NODE_PATH'); process.exit(2); }
++const fs = require('fs'), path = require('path');
++const { spawn } = require('child_process');
++
++const BUILD = 'crm/_build/site', PORT = 8774, ORIGIN = `http://localhost:${PORT}`;
++if (!fs.existsSync(path.join(BUILD, 'person-view.mjs'))) { console.log(`NOT RUN: no built site with person-view.mjs at ${BUILD} (run node crm/scripts/build-site.mjs first)`); process.exit(2); }
++const server = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: BUILD, stdio: 'ignore' });
++
++const j = (o) => JSON.stringify(o);
++const rec = (slug, day, extra = {}) => j({ schema: 'bh.person/1', id: `person:${slug}`, day, name: 'Ana Example', role: 'Made-up role', org: 'Example Org', met: 'At the made-up stand', questions: ['First?', 'Second?'], source: { file: 'x' }, ...extra });
++const DAYS = {
++  'days/2026-12-09/people/ana-a/record.json': rec('ana-a', '2026-12-09'),
++  'days/2026-12-09/people/ana-a/notes.md': 'Day one notes, made up.\n<script>window.PWNED=1</script>\n',
++  'days/2026-12-10/people/ana-a/record.json': rec('ana-a', '2026-12-10', { met: 'Again, at the made-up talk' }),
++  'days/2026-12-10/people/ana-a/notes.md': 'Day two notes, made up ‮ here.\n',
++  'days/2026-12-10/people/ana-a/draft.md': 'Subject: Hello\n\nHello Ana\n',
++  'days/2026-12-10/people/ana-a/analysis-company.md': 'A made-up analysis.\n',
++  'days/2026-12-10/people/ana-a/carousel/slide-1.md': 'Slide words\n',
++};
++
++let bad = 0;
++const check = (tag, what, ok, more = '') => { console.log(tag, what, ok ? 'ok' : `FAIL ${more}`); if (!ok) bad++; };
++const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`);
++
++(async () => {
++  await new Promise((r) => setTimeout(r, 600));
++  const browser = await chromium.launch();
++  try {
++    for (const width of [390, 900, 1440]) {
++      const tag = `[${width}]`, ctx = await browser.newContext({ viewport: { width, height: 800 } }), p = await ctx.newPage(), writes = [], errors = [];
++      p.on('request', (r) => { if (r.method() !== 'GET') writes.push(`${r.method()} ${r.url()}`); });
++      p.on('pageerror', (e) => errors.push(e.message));
++      await p.route('**/demo/twin.json', async (route) => {
++        const res = await route.fetch(), b = await res.json();
++        b.files = { ...b.files, ...DAYS };
++        await route.fulfill({ response: res, body: JSON.stringify(b), headers: { ...res.headers(), 'content-type': 'application/json' } });
++      });
++      await p.goto(`${ORIGIN}/#/person/ana-a`); await p.waitForSelector('#main h1');
++      check(tag, 'the page names them', (await p.locator('#main h1').textContent()) === 'Ana Example');
++      const h2s = await p.locator('#main h2').allTextContents();
++      check(tag, 'What we captured comes first', h2s[0] === 'What we captured', JSON.stringify(h2s));
++      const days = await p.locator('.captured-day h3').allTextContents();
++      check(tag, 'days newest first', days.length === 2 && /10 Dec/.test(days[0]) && /9 Dec/.test(days[1]), JSON.stringify(days));
++      check(tag, 'each day shows its debrief and links to it', await p.locator('.captured-day .debrief-text').count() === 2 && await p.locator('.captured-day a[href^="#/debrief/"]').count() === 2);
++      check(tag, 'other files by name only', /Other files: analysis-company\.md, carousel\/slide-1\.md, draft\.md/.test(await p.locator('.captured-day').first().textContent()) && !/A made-up analysis/.test(await p.locator('#main').textContent()));
++      const main = await p.locator('#main').innerHTML();
++      check(tag, 'notes are text, never markup', main.includes('&lt;script&gt;') && await p.evaluate(() => window.PWNED) === undefined);
++      check(tag, 'a hidden character is said, as on the debrief page', /1 character that does not show/.test(await p.locator('#main').textContent()));
++      check(tag, 'record fields kept, folded', /Again, at the made-up talk/.test(await p.locator('.captured-day').first().textContent()));
++      check(tag, 'no page scrolls sideways', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
++      check(tag, 'in the demo, pictures say where they show', /Pictures show when you open the vault itself/.test(await p.locator('#person-pictures .pictures-status').textContent()));
++      // P2 with a made-up in-memory vault: a real 1x1 png, a file named .png that is not one, and a badge photo that is missing.
++      const got = await p.evaluate(async () => {
++        const PP = await import('./person-photos.mjs');
++        const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
++        const files = { 'days/2026-12-10/people/ana-a/shot.png': png, 'days/2026-12-10/people/ana-a/carousel/fake.png': new TextEncoder().encode('<html><body>not a picture</body></html>') };
++        const vault = { needsLoading: () => false, getFile: async (f, n) => files[(f.slice(1) + '/' + n)],
++          listFolder: (folder) => { const pre = folder.slice(1) + '/', m = new Map(); for (const k of Object.keys(files)) if (k.startsWith(pre)) { const [h, ...t] = k.slice(pre.length).split('/'); m.set(h, t.length ? { name: h, type: 'folder' } : { name: h, type: 'file', size: files[k].length }); } return m.size ? [...m.values()] : null; } };
++        const box = document.querySelector('#person-pictures'); box.querySelector('.pictures').replaceChildren();
++        const urls = await PP.fillPictures(document.querySelector('#main'), vault, { days: [{ day: '2026-12-10', path: 'days/2026-12-10/people/ana-a/', photo: 'days/2026-12-10/photos/09-badge-ana-a.jpg' }] });
++        const img = box.querySelector('img'); await img.decode().catch(() => {});
++        return { urls, srcs: [...box.querySelectorAll('img')].map((i) => i.src), alt: img.alt, w: img.naturalWidth, status: box.querySelector('.pictures-status').textContent, caps: [...box.querySelectorAll('figcaption')].map((c) => c.textContent), notes: [...box.querySelectorAll('figure p')].map((x) => x.textContent) };
++      });
++      check(tag, 'one picture shown from a blob: URL and decoded', got.srcs.length === 1 && got.srcs[0].startsWith('blob:') && got.w === 1 && got.alt === 'Picture from 2026-12-10', JSON.stringify(got));
++      check(tag, 'the missing badge photo and the false picture are said plainly', JSON.stringify(got.notes) === JSON.stringify(['It is not in the vault.', 'It is not a picture we show (png, jpeg, webp or gif).']), JSON.stringify(got.notes));
++      check(tag, 'the count is said', got.status.startsWith('1 of 3 pictures shown'), got.status);
++      const a = await axeIds(p); check(tag, 'axe: nothing in #main', !a.length, a.join(', '));
++      await p.goto(`${ORIGIN}/#/event/days-2026-12-09/ana-a`); await p.waitForSelector('#main h1');
++      await p.click('text=Everything we captured about them'); await p.waitForFunction(() => location.hash === '#/person/ana-a');
++      check(tag, 'the event person page links to it', (await p.locator('#main h1').textContent()) === 'Ana Example');
++      await p.goto(`${ORIGIN}/#/contacts`); await p.waitForSelector('#main table');
++      const first = p.locator('#main table tbody tr td:first-child a').first(), href = await first.getAttribute('href'), name = await first.textContent();
++      await first.click(); const opened = await p.waitForFunction((n) => document.querySelector('#main h1')?.textContent === n && /^#\/person\//.test(location.hash), name, { timeout: 5000 }).then(() => true, () => false);
++      check(tag, 'a Contacts name opens their page', /^#\/person\//.test(href) && opened, href);
++      await p.goto(`${ORIGIN}/#/person/nobody-here`); await p.waitForSelector('#main h1');
++      check(tag, 'an unknown id says Not found', (await p.locator('#main h1').textContent()) === 'Not found');
++      check(tag, 'nothing writes', !writes.length, writes.join(', '));
++      check(tag, 'no page errors', !errors.length, errors.join(' | '));
++      await ctx.close();
++    }
++  } finally { await browser.close(); server.kill(); }
++  console.log(bad ? `${bad} FAILED` : 'all passed');
++  process.exit(bad ? 1 : 0);
++})();
+diff --git a/crm/tests/person-photos.test.mjs b/crm/tests/person-photos.test.mjs
+new file mode 100644
+index 0000000..b029faf
+--- /dev/null
++++ b/crm/tests/person-photos.test.mjs
+@@ -0,0 +1,60 @@
++// F5 P2: a person's pictures, read from the open vault on opening their page only. A made-up in-memory vault; no network.
++// By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as PP from '../site/person-photos.mjs';
++
++const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
++const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1]);
++// A fake vault with the library's shape: listFolder(folder) entries { name, type, size }, getFile(folder, name) bytes.
++function fakeVault(files, { sizes = {} } = {}) {
++  const reads = [];
++  return { reads,
++    needsLoading: () => false,
++    listFolder(folder) {
++      const pre = folder === '/' ? '' : folder.slice(1) + '/', seen = new Map();
++      for (const p of Object.keys(files)) if (p.startsWith(pre)) { const rest = p.slice(pre.length), [head, ...tail] = rest.split('/'); seen.set(head, tail.length ? { name: head, type: 'folder' } : { name: head, type: 'file', size: sizes[p] ?? files[p].length }); }
++      return seen.size ? [...seen.values()] : null;
++    },
++    async getFile(folder, name) { const p = (folder === '/' ? '' : folder.slice(1) + '/') + name; reads.push(p); if (!(p in files)) throw new Error('missing'); return files[p]; },
++  };
++}
++const dossier = { days: [{ day: '2026-12-10', path: 'days/2026-12-10/people/ana-a/', photo: 'days/2026-12-10/photos/09-badge-ana-a.jpg' }, { day: '2026-12-09', path: 'days/2026-12-09/people/ana-a/', photo: null }] };
++const FILES = {
++  'days/2026-12-10/photos/09-badge-ana-a.jpg': JPG,
++  'days/2026-12-10/photos/10-other.jpg': JPG,
++  'days/2026-12-10/people/ana-a/notes.md': new Uint8Array([110]),
++  'days/2026-12-10/people/ana-a/shot.png': PNG,
++  'days/2026-12-10/people/ana-a/drawing.svg': new Uint8Array([60, 115, 118, 103, 47, 62]),
++  'days/2026-12-09/people/ana-a/carousel/slide-1.png': PNG,
++  'days/2026-12-09/people/ana-a/carousel/fake.png': new Uint8Array([60, 104, 116, 109, 108, 62, 60, 98, 111, 100, 121, 62, 0]),
++};
++
++test('P2: a picture is known by its first bytes, not its name', () => {
++  assert.equal(PP.pictureType(PNG), 'image/png'); assert.equal(PP.pictureType(JPG), 'image/jpeg');
++  assert.equal(PP.pictureType(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])), 'image/webp');
++  assert.equal(PP.pictureType(new TextEncoder().encode('<svg xmlns="x"></svg>')), '');
++  assert.equal(PP.pictureType(null), '');
++});
++
++test('P2: their badge photo first, then the pictures in their folders, subfolders too; never svg, never another person\'s', async () => {
++  const v = fakeVault(FILES), { list, more } = await PP.picturePaths(v, dossier);
++  assert.deepEqual(list.map((x) => x.path), ['days/2026-12-10/photos/09-badge-ana-a.jpg', 'days/2026-12-10/people/ana-a/shot.png', 'days/2026-12-09/people/ana-a/carousel/fake.png', 'days/2026-12-09/people/ana-a/carousel/slide-1.png']);
++  assert.equal(list[0].badge, true); assert.equal(more, 0);
++  assert.deepEqual(v.reads, [], 'listing reads no file');
++});
++
++test('P2: a picture read says plainly why it is not shown', async () => {
++  const v = fakeVault(FILES, { sizes: { 'days/2026-12-10/people/ana-a/shot.png': 6 * 1024 * 1024 } });
++  assert.equal((await PP.readPicture(v, 'days/2026-12-09/people/ana-a/carousel/slide-1.png')).type, 'image/png');
++  assert.match((await PP.readPicture(v, 'days/2026-12-10/people/ana-a/shot.png')).problem, /larger than 5 MB/);
++  assert.ok(!v.reads.includes('days/2026-12-10/people/ana-a/shot.png'), 'too large by its listed size: never read');
++  assert.match((await PP.readPicture(v, 'days/2026-12-09/people/ana-a/carousel/fake.png')).problem, /not a picture we show/);
++  assert.match((await PP.readPicture(v, 'days/2026-12-10/photos/missing.jpg')).problem, /not in the vault/);
++});
++
++test('P2: at most 20 a page, the rest said as a count', async () => {
++  const many = {}; for (let i = 0; i < 25; i++) many[`days/2026-12-10/people/ana-a/p${String(i).padStart(2, '0')}.png`] = PNG;
++  const { list, more } = await PP.picturePaths(fakeVault(many), { days: [{ day: '2026-12-10', path: 'days/2026-12-10/people/ana-a/', photo: null }] });
++  assert.equal(list.length, 20); assert.equal(more, 5);
++});
+diff --git a/crm/tests/person.test.mjs b/crm/tests/person.test.mjs
+new file mode 100644
+index 0000000..93df970
+--- /dev/null
++++ b/crm/tests/person.test.mjs
+@@ -0,0 +1,96 @@
++// F5 (Dinis, 15 Dec 2026): one person's page, everything captured, read only, over R39-1's debriefs. Made-up people at example
++// domains only. By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as PD from '../model/person.mjs'; // loads debriefs.mjs first, so readVault keeps v.day_text
++import * as CRM from '../model/crm.mjs';
++
++const j = (o) => JSON.stringify(o);
++const rec = (slug, day, extra = {}) => j({ schema: 'bh.person/1', id: `person:${slug}`, day, name: 'Ana Example', role: 'Made-up role', org: 'Example Org', met: 'At the made-up stand', questions: ['First question?', 'Second question?'], source: { file: 'x', photo: `photos/09-badge-${slug}.jpg` }, added_by: 'made-up-agent', added_at: `${day}T12:00:00Z`, ...extra });
++const base = () => ({
++  'manifest.json': j({ schema: 'crm.vault/1', name: 'Made-up Conference week' }),
++  'orgs/acme.json': j({ schema: 'crm.org/1', id: 'acme', name: 'Acme Example', domain: 'acme.example' }),
++  'people/ana-a.json': j({ schema: 'crm.person/1', id: 'ana-a', name: 'Ana Example', role: 'Made-up lead', org: 'acme', emails: ['ana@acme.example'], day_record: 'days/2026-12-10/people/ana-a/' }),
++  'people/p-b8370a6d.json': j({ schema: 'crm.person/1', id: 'p-b8370a6d', name: 'Older Example', org: 'acme', emails: ['older@acme.example'] }),
++  'days/2026-12-09/people/ana-a/record.json': rec('ana-a', '2026-12-09'),
++  'days/2026-12-09/people/ana-a/notes.md': 'Day one debrief\n\n## Open questions for Dinis\n\nWhat next?\n',
++  'days/2026-12-10/people/ana-a/record.json': rec('ana-a', '2026-12-10', { met: 'Again, at the made-up talk' }),
++  'days/2026-12-10/people/ana-a/notes.md': 'Day two debrief\n',
++  'days/2026-12-10/people/ana-a/draft.md': 'Subject: Hello\n\nHello Ana\n',
++  'days/2026-12-10/people/ana-a/linkedin.md': 'An analysis\n',
++  'days/2026-12-09/people/bo-b/record.json': rec('bo-b', '2026-12-09', { name: 'Bo Example' }),
++  'mail/threads/t1.json': j({ id: 't1', subject: 'Made-up thread', participants: ['ana@acme.example'], last_date: '2026-12-11T10:00:00Z' }),
++  'drafts/d1.json': j({ v: 1, id: 'd1', crm: { org: 'acme', person: 'ana-a' }, to: ['ana@acme.example'], subject: 'Good to meet you', text: 't', created_at: '2026-12-11T09:00:00Z', created_by: 'agent' }),
++});
++
++test('F5: a person\'s days come newest first, each with its debrief, open questions apart, record fields and other files by name', () => {
++  const d = PD.personDossier(CRM.readVault(base()), 'ana-a');
++  assert.equal(d.name, 'Ana Example'); assert.equal(d.role, 'Made-up lead'); assert.equal(d.org_name, 'Acme Example'); assert.equal(d.email, 'ana@acme.example');
++  assert.deepEqual(d.days.map((x) => x.day), ['2026-12-10', '2026-12-09']);
++  const [two, one] = d.days;
++  assert.equal(two.text, 'Day two debrief'); assert.equal(two.debrief, true);
++  assert.equal(one.text, 'Day one debrief'); assert.match(one.questions, /What next\?/);
++  assert.deepEqual(two.other.map((f) => f.name), ['draft.md', 'linkedin.md'], 'other files by name only (R39-1)');
++  assert.ok(!JSON.stringify(two.other).includes('An analysis'), 'never their text');
++  assert.equal(two.fields.find((f) => f.key === 'met').value, 'Again, at the made-up talk');
++  assert.equal(two.fields.find((f) => f.key === 'questions').value, 'First question?\nSecond question?');
++  assert.ok(!two.fields.some((f) => ['id', 'schema', 'name', 'source'].includes(f.key)), 'what the debrief already shows is left out');
++  assert.equal(two.photo, 'days/2026-12-10/photos/09-badge-ana-a.jpg');
++});
++
++test('F5: no new reader: notes text only in R39-1\'s day_text, never in day_files', () => {
++  const v = CRM.readVault(base());
++  assert.equal(v.day_text['days/2026-12-10/people/ana-a/notes.md'], 'Day two debrief\n');
++  assert.ok(!JSON.stringify(v.day_files).includes('Day two debrief'));
++  assert.ok(!JSON.stringify(v.day_files).includes('An analysis'));
++});
++
++test('F5: events met at, emails made for them and mail threads are joined by their id', () => {
++  const d = PD.personDossier(CRM.readVault(base()), 'ana-a');
++  assert.deepEqual(d.events.map((g) => g.id), ['days-2026-12-09']);
++  assert.deepEqual(d.emails.map((e) => [e.id, e.state]), [['d1', 'draft']]);
++  assert.deepEqual(d.threads.map((t) => t.id), ['t1']);
++});
++
++test('F5: someone only the day folders know, or only a top-level record, still has a page; anyone else does not', () => {
++  const v = CRM.readVault(base());
++  const bo = PD.personDossier(v, 'bo-b');
++  assert.equal(bo.name, 'Bo Example'); assert.equal(bo.person, null); assert.equal(bo.org_name, 'Example Org'); assert.equal(bo.days[0].text, null);
++  const older = PD.personDossier(v, 'p-b8370a6d');
++  assert.equal(older.name, 'Older Example'); assert.deepEqual(older.days, []);
++  for (const id of ['nobody', '', '../people/ana-a', 'a/b', null]) assert.equal(PD.personDossier(v, id), null, String(id));
++});
++
++test('F5: only a plain relative photo path inside the day folder counts', () => {
++  const p = (photo) => PD.recordPhoto('2026-12-09', { source: { photo } });
++  assert.equal(p('photos/a.jpg'), 'days/2026-12-09/photos/a.jpg');
++  for (const bad of ['../2026-12-10/photos/a.jpg', '/etc/a.jpg', 'photos/a.exe', 'photos//a.jpg', 'photos/./a.jpg', 'photos\\a.jpg', 3, null]) assert.equal(p(bad), null, String(bad));
++  assert.equal(PD.recordPhoto('2026-12-09', null), null);
++});
++
++test('F5: Ask gets counts only, never a day file\'s text', () => {
++  const SECRET = 'MADE-UP-NOTE-TEXT-5e2b';
++  const v = CRM.readVault({ ...base(), 'days/2026-12-10/people/ana-a/notes.md': SECRET, 'days/2026-12-10/people/ana-a/record.json': rec('ana-a', '2026-12-10', { met: SECRET }) });
++  const r = PD.personAskRecord(v, 'ana-a');
++  assert.ok(!JSON.stringify(r).includes(SECRET)); assert.ok(!JSON.stringify(r).includes('day_text'));
++  assert.deepEqual(r, { name: 'Ana Example', company: 'Acme Example', days_captured: 2, debriefs: 2, events: 1, emails: 1, threads: 1 });
++  assert.equal(PD.personAskRecord(v, 'nobody'), null);
++});
++
++test('F5: the page escapes everything, says hidden characters and links to each debrief and their events', async () => {
++  const PV = await import('../site/person-view.mjs');
++  const v = CRM.readVault({ ...base(), 'days/2026-12-10/people/ana-a/notes.md': '<script>alert(1)</script>‮\n', 'days/2026-12-10/people/ana-a/record.json': rec('ana-a', '2026-12-10', { met: '<img src=x onerror=alert(1)>‮' }) });
++  const h = PV.personPage(v, 'ana-a');
++  assert.ok(!h.includes('<script>') && !h.includes('<img'), 'nothing from the vault becomes markup');
++  assert.match(h, /&lt;script&gt;/); assert.match(h, /\[U\+202E\]/); assert.match(h, /1 character that does not show/);
++  assert.ok(h.indexOf('What we captured') < h.indexOf('Emails made for them'), 'captured first');
++  assert.match(h, /href="#\/debrief\/2026-12-10\/person\/ana-a">Open the whole debrief/);
++  assert.match(h, /href="#\/event\/days-2026-12-09\/ana-a"/);
++  assert.match(PV.personPage(v, 'nobody'), /Not found/);
++});
++
++test('F5: the event person page links to the person page', async () => {
++  const EVV = await import('../site/events-view.mjs');
++  assert.match(EVV.eventPersonPage(CRM.readVault(base()), 'days-2026-12-09', 'ana-a'), /href="#\/person\/ana-a">Everything we captured about them/);
++  assert.equal(PD.personHref('ana-a'), '#/person/ana-a');
++});
+-- 
+2.43.0
+

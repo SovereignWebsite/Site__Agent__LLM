@@ -1,35 +1,39 @@
-From be820c24b44fb58cc1cfcfcdf72c7c8514362cf3 Mon Sep 17 00:00:00 2001
+From 0044afd0156b38cf2ac7225f65cedc4cf07163e9 Mon Sep 17 00:00:00 2001
 From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
-Date: Tue, 15 Dec 2026 15:19:30 +0000
-Subject: [PATCH] crm: F5 P3 and F4, every person's name opens their page;
- People is Contacts (on P2)
+Date: Tue, 15 Dec 2026 15:29:33 +0000
+Subject: [PATCH 2/2] crm: F5 P3 and F4, every person's name opens their page;
+ People is Contacts (on P1+P2)
 
 - Person names link to #/person/<id> on a company page's people list and
-  on People's tables (Contacts and the event person page did in P1).
+  on People's tables; a debrief's "Contact" line opens the person page
+  (it went to #/people).
 - F4 (Dinis, 15 Dec 2026, and before): with no team, agents or synthetic
   users, #/people shows Contacts straight away, in place of org-task0068's
   one line and Open Contacts button. Today's "N contacts" link goes to
   #/contacts. The agent view's People answer is unchanged.
 - browser-firstvisit: its People check now expects Contacts straight away.
 
-Tests: 523/523 after build-site; browser-person (+ company page links) at
-390, 900, 1440 with axe; browser-firstvisit, coldwalk, routes, ux pass;
-no drift. crm.mjs +0 (3,253).
+Tests: person.test.mjs (+1, debrief Contact link); 557/557 after
+build-site; browser-person (+ company page links) at 390, 900, 1440 with
+axe; browser-debriefs, firstvisit, coldwalk, routes, ux pass; no drift.
+crm.mjs +0.
 
 Agent: cl-2.crm.llm-dev@dinis
 Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
 Co-Authored-By: Claude <noreply@anthropic.com>
 ---
  crm/site/app.js                  | 11 +++++------
+ crm/site/debriefs-view.mjs       |  2 +-
  crm/tests/browser-firstvisit.cjs | 11 ++++-------
  crm/tests/browser-person.cjs     |  4 ++++
- 3 files changed, 13 insertions(+), 13 deletions(-)
+ crm/tests/person.test.mjs        |  6 ++++++
+ 5 files changed, 20 insertions(+), 14 deletions(-)
 
 diff --git a/crm/site/app.js b/crm/site/app.js
-index fa986b6..7e3ee1d 100644
+index fda598b..781ea2c 100644
 --- a/crm/site/app.js
 +++ b/crm/site/app.js
-@@ -313,7 +313,7 @@ function companyPage(id) {
+@@ -317,7 +317,7 @@ function companyPage(id) {
    <h2>Activity</h2>${logActionForm(c)}
    <ul class="list timeline">${timeline(V, c.org).map((e) => `<li><span class="when">${day(e.at)}</span> <span class="badge">${esc(e.kind)}</span> ${e.direction === 'out' ? 'we reached out' : e.direction === 'in' ? '<strong>they replied</strong>' : 'note'}${e.person ? ' · ' + esc(who(e.person)) : ''} · ${esc(e.summary)}${e.simulated ? ' <span class="badge">simulated</span>' : ''}${e.by ? ` <span class="muted small">(${esc(e.by)})</span>` : ''}</li>`).join('') || '<li class="muted">Nothing logged yet.</li>'}</ul>
    <h2>People</h2>${addPersonForm(c.org)}
@@ -38,7 +42,7 @@ index fa986b6..7e3ee1d 100644
    <h2>Mail threads</h2>
    <ul class="list">${c.threads.map((t) => `<li id="t-${esc(t.id)}"><strong>${esc(t.subject)}</strong> <span class="muted">${day(t.last_date)} · ${t.direction === 'outbound' ? 'we wrote last' : 'they wrote last'} · ${esc(who(t.person))} · ${t.linked ? 'linked' : 'matched by address'}</span> ${linkButton(t.id, t.linked ? null : c.org, t.person)}</li>`).join('') || '<li class="muted">None</li>'}</ul>
    <h2>Drafts</h2>${writeEmailForm(c)}${outbox(V, c.org).length ? `<p><a href="#/outbox">${outbox(V, c.org).length} in the Outbox →</a></p>` : ''}
-@@ -533,15 +533,14 @@ async function forYouNote() {
+@@ -537,15 +537,14 @@ async function forYouNote() {
  function peoplePage() {
    const g = peopleByType(V), last = (p) => p.last ? `${esc(String(p.last.at).slice(0, 10))}: ${esc(p.last.summary.slice(0, 60))}${p.last.simulated ? ' <span class="badge">simulated</span>' : ''}` : '<span class="muted small">none</span>';
    const table = (rows, sim) => rows.length ? `<div class="scroll"><table class="grid people"><thead><tr><th>Name</th><th>Company</th><th>Role</th><th>Email</th><th>Twin inbox</th><th>Last action</th><th></th></tr></thead><tbody>
@@ -57,7 +61,7 @@ index fa986b6..7e3ee1d 100644
    return `<h1>People</h1>
    <p class="muted">The team, our agents and synthetic users, to try the workflows before real emails go out. Twin inboxes are not wired to the CRM yet.</p>
    ${n ? `<p>${n} other ${n === 1 ? 'contact is' : 'contacts are'} on Contacts.</p>${toContacts}` : ''}
-@@ -2018,7 +2017,7 @@ function dashboardPanel() {
+@@ -2076,7 +2075,7 @@ function dashboardPanel() {
    <div class="dash-cols">
      <div><h2>By stage</h2><ul class="bars">${d.stages.map((st) => `<li><a href="#/board?stage=${esc(st.id)}"><span class="bar-label">${esc(st.name)}</span><span class="bar-track"><span class="bar-fill w${Math.round((st.count / Math.max(1, s.companies)) * 10)}"></span></span><strong>${st.count}</strong></a></li>`).join('')}</ul>
        ${d.owners.length ? `<h2>By owner</h2><ul class="bars">${d.owners.map((o) => `<li><a href="#/board?owner=${esc(encodeURIComponent(o.owner))}"><span class="bar-label">${esc(o.owner)}</span><span class="bar-track"><span class="bar-fill w${Math.round((o.count / Math.max(1, s.companies)) * 10)}"></span></span><strong>${o.count}</strong></a></li>`).join('')}</ul>` : ''}
@@ -66,6 +70,19 @@ index fa986b6..7e3ee1d 100644
      <div><h2>What changed</h2>${d.recent.length ? `<ol class="recent">${d.recent.map((e) => `<li><span class="small muted">${esc(when(e.at))}</span> <a href="#/company/${esc(e.org)}">${esc(e.name)}</a>: ${esc(e.what === 'added' ? 'added' : e.what === 'lead' ? e.text : `${e.what}${e.text ? ', ' + e.text : ''}`)}${e.simulated ? ' <span class="badge">simulated</span>' : ''}${e.by ? ` <span class="small muted">by ${esc(e.by)}</span>` : ''}</li>`).join('')}</ol>` : '<p class="muted">Nothing yet.</p>'}
        ${d.stale.length ? `<h2>Gone quiet</h2><ul class="recent">${d.stale.slice(0, 6).map((r) => `<li><a href="#/company/${esc(r.org)}">${esc(r.name)}</a> <span class="small muted">untouched ${r.days} days · ${esc(stageName(r.stage))}</span></li>`).join('')}</ul>` : ''}</div>
    </div>
+diff --git a/crm/site/debriefs-view.mjs b/crm/site/debriefs-view.mjs
+index 45ae03d..1699629 100644
+--- a/crm/site/debriefs-view.mjs
++++ b/crm/site/debriefs-view.mjs
+@@ -137,7 +137,7 @@ export function debriefPage(v, date, slug, kind = 'person', opts = {}) {
+   const other = d.other.length ? `<section aria-labelledby="of-h"><h2 id="of-h">Other files</h2><ul class="small">${d.other.map((f) => `<li><code>${esc(f.name)}</code> <span class="muted">(${esc(f.kind)})</span></li>`).join('')}</ul></section>` : '';
+   const link = (label, x) => `<li>${label}: ${x || '<span class="muted">Not linked yet</span>'}</li>`;
+   const links = `<section aria-labelledby="links-h"><h2 id="links-h">Links</h2><ul>
+-    ${isCo ? '' : link('Contact', d.links.person ? `<a href="#/people">${esc(d.links.person.name)}</a>` : '')}
++    ${isCo ? '' : link('Contact', d.links.person ? `<a href="#/person/${enc(d.links.person.id)}">${esc(d.links.person.name)}</a>` : '')}
+     ${link('Company', d.links.org ? `<a href="#/company/${enc(d.links.org.id)}">${esc(d.links.org.name)}</a>` : '')}
+     ${link('Lead', d.links.lead ? `stage ${esc(d.links.lead.stage)}` : '')}
+     ${link('Day', `<a href="#/debriefs/${enc(d.date)}">${esc(dayName(v, d.date))}</a>`)}
 diff --git a/crm/tests/browser-firstvisit.cjs b/crm/tests/browser-firstvisit.cjs
 index 02aff42..9ec33ff 100644
 --- a/crm/tests/browser-firstvisit.cjs
@@ -90,10 +107,10 @@ index 02aff42..9ec33ff 100644
      check(/^Everyone in this vault, with their company, email threads and when we were last in touch\. People shows the team, our agents and synthetic users\.$/.test(((await p.textContent('main h1 + p.muted').catch(() => '')) || '').trim()), `${width} Contacts: no line on what it is`);
  
 diff --git a/crm/tests/browser-person.cjs b/crm/tests/browser-person.cjs
-index 3b15035..6edf43d 100644
+index 2621588..2f3272e 100644
 --- a/crm/tests/browser-person.cjs
 +++ b/crm/tests/browser-person.cjs
-@@ -78,6 +78,10 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
+@@ -79,6 +79,10 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
        const first = p.locator('#main table tbody tr td:first-child a').first(), href = await first.getAttribute('href'), name = await first.textContent();
        await first.click(); const opened = await p.waitForFunction((n) => document.querySelector('#main h1')?.textContent === n && /^#\/person\//.test(location.hash), name, { timeout: 5000 }).then(() => true, () => false);
        check(tag, 'a Contacts name opens their page', /^#\/person\//.test(href) && opened, href);
@@ -104,6 +121,20 @@ index 3b15035..6edf43d 100644
        await p.goto(`${ORIGIN}/#/person/nobody-here`); await p.waitForSelector('#main h1');
        check(tag, 'an unknown id says Not found', (await p.locator('#main h1').textContent()) === 'Not found');
        check(tag, 'nothing writes', !writes.length, writes.join(', '));
+diff --git a/crm/tests/person.test.mjs b/crm/tests/person.test.mjs
+index 93df970..7fd2a57 100644
+--- a/crm/tests/person.test.mjs
++++ b/crm/tests/person.test.mjs
+@@ -94,3 +94,9 @@ test('F5: the event person page links to the person page', async () => {
+   assert.match(EVV.eventPersonPage(CRM.readVault(base()), 'days-2026-12-09', 'ana-a'), /href="#\/person\/ana-a">Everything we captured about them/);
+   assert.equal(PD.personHref('ana-a'), '#/person/ana-a');
+ });
++
++test('P3: a debrief\'s Contact line opens the person page, not People', async () => {
++  const DBV = await import('../site/debriefs-view.mjs');
++  const h = DBV.debriefPage(CRM.readVault(base()), '2026-12-10', 'ana-a');
++  assert.match(h, /Contact: <a href="#\/person\/ana-a">Ana Example<\/a>/);
++});
 -- 
 2.43.0
 
