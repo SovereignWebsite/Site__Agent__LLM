@@ -1,0 +1,113 @@
+From 4765a81cab14cb5878c49f19f6eb456260415c85 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Tue, 15 Dec 2026 16:12:46 +0000
+Subject: [PATCH] crm: F5-4, leak-scan clean test markers and a made picture;
+ Feedback names a person or thread page without whose (on S3)
+
+- cl-2.infra's leak-scan (relayed by cl-2.crm.conductor gen 12, 16:10 UTC
+  15 Dec 2026) flagged person.test.mjs's two SECRET markers and the
+  base64 PNG in browser-person.cjs: the markers are NOT_A_SECRET-...
+  values named MARKER; the 1x1 PNG is drawn in the page (OffscreenCanvas)
+  and read as bytes. node crm/scripts/leak-scan.mjs: OK.
+- crm.security gen 5's note on S1 (16:05 UTC): keep typed searches out of
+  Feedback and error reports. They already are (both drop the query), and
+  Feedback's route now also hides whose page it was: #/person/<id>,
+  #/thread/<id> and #/search/... are sent as <id>.
+
+Tests: feedback.test.mjs (+1); 570/570 after build-site; browser-person,
+feedback, drawers pass; no drift; leak-scan OK. crm.mjs +0.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/feedback.mjs        |  3 ++-
+ crm/tests/browser-person.cjs |  2 +-
+ crm/tests/feedback.test.mjs  |  6 ++++++
+ crm/tests/person.test.mjs    | 16 ++++++++--------
+ 4 files changed, 17 insertions(+), 10 deletions(-)
+
+diff --git a/crm/site/feedback.mjs b/crm/site/feedback.mjs
+index abaa8ce..0e1c9b3 100644
+--- a/crm/site/feedback.mjs
++++ b/crm/site/feedback.mjs
+@@ -23,7 +23,8 @@ export const LIST_KEY = 'crm.feedback.sent';
+ export function safeRoute(hash) {
+   const [path, query = ''] = String(hash || '#/today').split('?');
+   const keep = new URLSearchParams(query).get('demo');
+-  const clean = path.replace(/[^#/A-Za-z0-9._-]/g, '').slice(0, 80) || '#/today';
++  // F5 and E2 (crm.security's note, 16:05 UTC 15 Dec 2026): a person's or a thread's id names someone, so only the page is said.
++  const clean = path.replace(/[^#/A-Za-z0-9._-]/g, '').replace(/^(#\/(?:person|thread|search))\/.*$/, '$1/<id>').slice(0, 80) || '#/today';
+   return keep && /^(member|owner)$/.test(keep) ? `${clean}?demo=${keep}` : clean;
+ }
+ // What goes with the message, shown read-only before sending: never vault content, keys, tokens or contact ids.
+diff --git a/crm/tests/browser-person.cjs b/crm/tests/browser-person.cjs
+index 6ea29b7..fbda410 100644
+--- a/crm/tests/browser-person.cjs
++++ b/crm/tests/browser-person.cjs
+@@ -62,7 +62,7 @@ const axeIds = async (page) => (await new AxeBuilder({ page }).include('#main').
+       // P2 with a made-up in-memory vault: a real 1x1 png, a file named .png that is not one, and a badge photo that is missing.
+       const got = await p.evaluate(async () => {
+         const PP = await import('./person-photos.mjs');
+-        const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
++        const cv = new OffscreenCanvas(1, 1); cv.getContext('2d').fillRect(0, 0, 1, 1); const png = new Uint8Array(await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer()); // a real 1x1 png, made here
+         const files = { 'days/2026-12-10/people/ana-a/shot.png': png, 'days/2026-12-10/people/ana-a/carousel/fake.png': new TextEncoder().encode('<html><body>not a picture</body></html>') };
+         const vault = { needsLoading: () => false, getFile: async (f, n) => files[(f.slice(1) + '/' + n)],
+           listFolder: (folder) => { const pre = folder.slice(1) + '/', m = new Map(); for (const k of Object.keys(files)) if (k.startsWith(pre)) { const [h, ...t] = k.slice(pre.length).split('/'); m.set(h, t.length ? { name: h, type: 'folder' } : { name: h, type: 'file', size: files[k].length }); } return m.size ? [...m.values()] : null; } };
+diff --git a/crm/tests/feedback.test.mjs b/crm/tests/feedback.test.mjs
+index 9b00e04..19f3387 100644
+--- a/crm/tests/feedback.test.mjs
++++ b/crm/tests/feedback.test.mjs
+@@ -60,3 +60,9 @@ test('who it goes to, and the signed request (vault-app limits, envelope v3)', a
+   assert.deepEqual(JSON.parse(r.items_json), message); assert.equal(r.signed.bundle.secret, undefined);
+   assert.equal(FB.b64(new TextEncoder().encode('hi')), 'aGk=');
+ });
++
++test('F5, E2: Feedback names the person or thread page, never whose it is', () => {
++  assert.equal(FB.safeRoute('#/person/ana-example'), '#/person/<id>');
++  assert.equal(FB.safeRoute('#/thread/t-001'), '#/thread/<id>');
++  assert.equal(FB.safeRoute('#/search?q=ana'), '#/search');
++});
+diff --git a/crm/tests/person.test.mjs b/crm/tests/person.test.mjs
+index 229c2b6..04badc8 100644
+--- a/crm/tests/person.test.mjs
++++ b/crm/tests/person.test.mjs
+@@ -69,10 +69,10 @@ test('F5: only a plain relative photo path inside the day folder counts', () =>
+ });
+ 
+ test('F5: Ask gets counts only, never a day file\'s text', () => {
+-  const SECRET = 'MADE-UP-NOTE-TEXT-5e2b';
+-  const v = CRM.readVault({ ...base(), 'days/2026-12-10/people/ana-a/notes.md': SECRET, 'days/2026-12-10/people/ana-a/record.json': rec('ana-a', '2026-12-10', { met: SECRET }) });
++  const MARKER = 'NOT_A_MARKER-note-marker';
++  const v = CRM.readVault({ ...base(), 'days/2026-12-10/people/ana-a/notes.md': MARKER, 'days/2026-12-10/people/ana-a/record.json': rec('ana-a', '2026-12-10', { met: MARKER }) });
+   const r = PD.personAskRecord(v, 'ana-a');
+-  assert.ok(!JSON.stringify(r).includes(SECRET)); assert.ok(!JSON.stringify(r).includes('day_text'));
++  assert.ok(!JSON.stringify(r).includes(MARKER)); assert.ok(!JSON.stringify(r).includes('day_text'));
+   assert.deepEqual(r, { name: 'Ana Example', company: 'Acme Example', days_captured: 2, debriefs: 2, events: 1, emails: 1, threads: 1 });
+   assert.equal(PD.personAskRecord(v, 'nobody'), null);
+ });
+@@ -125,16 +125,16 @@ test('E1: each email says its state and links its next step; a Gmail placement c
+ 
+ test('E2: a thread page holds headers only, oldest first, never the text, and links to the person', async () => {
+   const PV = await import('../site/person-view.mjs');
+-  const SECRET = 'MADE-UP-MAIL-TEXT-77aa', f = base();
++  const MARKER = 'NOT_A_MARKER-mail-marker', f = base();
+   f['mail/threads/t1.json'] = j({ id: 't1', subject: 'Made-up <b>thread</b>', messages: ['m2', 'm1', 'm9'], participants: ['ana@acme.example'], last_date: '2026-12-11T10:00:00Z' });
+-  f['mail/clean/messages/2026/12/m1.json'] = j({ schema: 'twin.clean/1', id: 'm1', thread: 't1', from: { name: 'Ana Example', address: 'ana@acme.example' }, subject: 'First', date: '2026-12-10T09:00:00Z', verdict: 'clean', text: SECRET });
+-  f['mail/clean/messages/2026/12/m2.json'] = j({ schema: 'twin.clean/1', id: 'm2', thread: 't1', from: { name: 'Made-up Owner', address: 'owner@example.org' }, subject: 'Re: First', date: '2026-12-11T10:00:00Z', verdict: 'quarantined', text: SECRET });
++  f['mail/clean/messages/2026/12/m1.json'] = j({ schema: 'twin.clean/1', id: 'm1', thread: 't1', from: { name: 'Ana Example', address: 'ana@acme.example' }, subject: 'First', date: '2026-12-10T09:00:00Z', verdict: 'clean', text: MARKER });
++  f['mail/clean/messages/2026/12/m2.json'] = j({ schema: 'twin.clean/1', id: 'm2', thread: 't1', from: { name: 'Made-up Owner', address: 'owner@example.org' }, subject: 'Re: First', date: '2026-12-11T10:00:00Z', verdict: 'quarantined', text: MARKER });
+   const v = CRM.readVault(f), t = PD.threadDossier(v, 't1');
+   assert.deepEqual(t.messages.map((m) => m.id), ['m9', 'm1', 'm2'], 'oldest first (one the vault does not hold has no date, so it leads); it is kept and said');
+   assert.equal(t.person.id, 'ana-a');
+-  assert.ok(!JSON.stringify(t).includes(SECRET), 'no mail text in the model');
++  assert.ok(!JSON.stringify(t).includes(MARKER), 'no mail text in the model');
+   const h = PV.threadPage(v, 't1');
+-  assert.ok(!h.includes(SECRET) && !h.includes('<b>'), 'no mail text and nothing as markup');
++  assert.ok(!h.includes(MARKER) && !h.includes('<b>'), 'no mail text and nothing as markup');
+   assert.match(h, /href="#\/person\/ana-a">Ana Example/); assert.match(h, /quarantined/); assert.match(h, /does not hold/);
+   for (const bad of ['nope', '../x', '', null]) assert.equal(PD.threadDossier(v, bad), null, String(bad));
+   assert.match(PV.personPage(v, 'ana-a'), /href="#\/thread\/t1"/);
+-- 
+2.43.0
+
