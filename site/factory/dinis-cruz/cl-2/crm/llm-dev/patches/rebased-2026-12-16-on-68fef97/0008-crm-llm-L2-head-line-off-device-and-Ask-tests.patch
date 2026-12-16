@@ -1,0 +1,200 @@
+From e02fb510edc316690f8c1bd0862a47298fb6bcbe Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Wed, 16 Dec 2026 02:04:18 +0000
+Subject: [PATCH] crm/llm: L2, Ask's head line names an off-device model and
+ the host's own reason; four Ask tests follow S12 (on L1)
+
+The conductor (01:47 UTC 16 Dec): find whether browser-ask-agent, ask-public and vault-app-ask's timeouts on the live base
+are bugs or test rot. Both:
+- Real (vault app): since S12 (748025c) the head line was llm.headLine(state) alone. With the SG/Vault host's model (questions
+  go to OpenRouter) it said "Answers with the model built into this browser, on this device", which is untrue; with no key
+  set it said "this browser has no built-in model" and dropped the host's reason. headLine(state, provider): an off-device
+  provider is named and the line says the question and the page's records leave this device; with no model it gives the
+  host's own reason and that Ask answers by searching the page's records meanwhile (S12 to S14). The CRM site is unchanged.
+- Test rot: ask-agent, ask-public, vault-app-ask and vault-app-agent waited for "Ready.", which S12 replaced; ask-agent also
+  missed R9's /data/requests.json (served empty, as browser-ask does since 60af54f); vault-app-ask expected Ask off with no
+  key (S12 to S14 keep it on, searching the page) and the demo's hint in the head line (it is under "Why no model here?").
+  vault-app-ask now also checks the host's model is named and never called the browser's own.
+
+Tests: llm.test.mjs (+3 headLine cases); browser-ask-agent, ask-public, vault-app-ask, vault-app-agent, ask and ask-notes
+pass (vault-app tests after node crm/vault-app/build.mjs). 601/601; leak-scan OK; tools/check.sh all passed. Not run here:
+CI's Chromium 131 (the changes are words and waits, not engine features).
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/llm/llm.mjs                       |  6 +++++-
+ crm/llm/panel.mjs                     |  2 +-
+ crm/tests/browser-ask-agent.cjs       |  4 +++-
+ crm/tests/browser-ask-public.cjs      |  2 +-
+ crm/tests/browser-vault-app-agent.cjs |  4 ++--
+ crm/tests/browser-vault-app-ask.cjs   | 17 +++++++++--------
+ crm/tests/llm.test.mjs                |  4 ++++
+ 7 files changed, 25 insertions(+), 14 deletions(-)
+
+diff --git a/crm/llm/llm.mjs b/crm/llm/llm.mjs
+index eb99e3d..f421ab5 100644
+--- a/crm/llm/llm.mjs
++++ b/crm/llm/llm.mjs
+@@ -362,8 +362,12 @@ export function searchLabel(sources) {
+ // ---------- Ask without a model, page first (cl-2.crm.sherpa walk 02, S12 and S13; flows D1a and D1b by cl-2.crm.ux gen 3,
+ // Site__Agent__UX 117f773 section 11). By cl-2.crm.llm-dev@dinis, 8 Dec 2026. ----------
+ // D1a: the one line at the head of Ask that says what answers here. state: the provider's available() result.
+-export function headLine(state) {
++// provider: the panel's provider. An off-device one (the vault app's SG/Vault host) is named, never called "built into this
++// browser" (cl-2.crm.llm-dev gen 12, 16 Dec 2026: the vault app's Ask said "on this device" while it sends to OpenRouter).
++export function headLine(state, provider = null) {
++  if (state?.ok && provider?.offDevice) return `Answers with ${provider.label}: your question and this page's records leave this device. Nothing is sent until you press Ask.`;
+   if (state?.ok) return 'Answers with the model built into this browser, on this device. Nothing is sent until you press Ask.';
++  if (provider?.offDevice) return `No model is available here: ${state?.reason || 'the host did not say why'} Until then, Ask answers by searching this page's records.`; // the host's own reason (no key, no consent), not the browser's
+   if (state?.canDownload) return 'Answers by searching the site\'s data until you download the browser\'s model (below).';
+   return 'Answers by searching the site\'s data: this browser has no built-in model.';
+ }
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index 3e7104f..6ad37b7 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -124,7 +124,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     download.hidden = !state.canDownload;
+     refresh();
+     status.className = 'small ' + (state.ok ? 'ok' : 'warn');
+-    status.textContent = llm.headLine ? llm.headLine(state) : state.ok ? 'Ready. Nothing is sent until you press Ask.' : `No model is available here: ${state.reason}${noModelHint ? ' ' + noModelHint : ''}`;
++    status.textContent = llm.headLine ? llm.headLine(state, provider) : state.ok ? 'Ready. Nothing is sent until you press Ask.' : `No model is available here: ${state.reason}${noModelHint ? ' ' + noModelHint : ''}`;
+     why.hidden = !llm.headLine || state.ok; who.hidden = !!llm.headLine && !state.ok; // no model: no "who sees it" line to puzzle over
+   }
+ 
+diff --git a/crm/tests/browser-ask-agent.cjs b/crm/tests/browser-ask-agent.cjs
+index 509c540..f6b5b04 100644
+--- a/crm/tests/browser-ask-agent.cjs
++++ b/crm/tests/browser-ask-agent.cjs
+@@ -50,9 +50,11 @@ const SCRIPT = [
+     p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+     await p.addInitScript(STAND_IN, SCRIPT);
+     for (const n of ['team', 'decisions', 'repos']) await p.route(`**/data/${n}.json`, (r) => r.fulfill({ path: path.join(__dirname, 'fixtures', `${n}.json`), contentType: 'application/json' }));
++    // R9 (963969a) added /data/requests.json as a fourth source: an empty list, as browser-ask serves it, so no 404.
++    await p.route('**/data/requests.json', (r) => r.fulfill({ body: JSON.stringify({ schema: 'crm.admin.requests/1', requests: [] }), contentType: 'application/json' }));
+     await p.goto(BASE + '#/board'); await p.waitForSelector('tbody tr');
+     await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
+-    await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent)); // S12's head line (was "Ready.")
+     check(tag, 'the agent is offered, not ticked, and nothing is sent', !(await p.$eval('.ask-agent', (x) => x.hidden)) && !(await p.$eval('#ask-agent', (x) => x.checked)) && !(await p.$eval('#ask-hello', (x) => x.hidden)) && (await p.evaluate(() => window.__prompts.length)) === 0);
+     await p.click('#ask-hello');
+     await p.waitForFunction(() => /Written by a model with tools/.test(document.querySelector('.ask-agent-turn .ask-label')?.textContent || ''));
+diff --git a/crm/tests/browser-ask-public.cjs b/crm/tests/browser-ask-public.cjs
+index dabd365..201531d 100644
+--- a/crm/tests/browser-ask-public.cjs
++++ b/crm/tests/browser-ask-public.cjs
+@@ -115,7 +115,7 @@ const box = (p) => p.evaluate(() => { const m = document.querySelector('main') |
+       // With a stand-in for Chrome's built-in model: a question sends the page's own text.
+       const C = await load(ctx, url, true, STAND_IN);
+       await C.p.click('#ask-toggle');
+-      await C.p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status')?.textContent || ''));
++      await C.p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status')?.textContent || '')); // S12's head line (was "Ready.")
+       await C.p.fill('#ask-q', 'What is this page about?'); await C.p.click('#ask-go');
+       await C.p.waitForSelector('.ask-answers li .ask-label');
+       const sent = JSON.stringify(await C.p.evaluate(() => window.__prompts));
+diff --git a/crm/tests/browser-vault-app-agent.cjs b/crm/tests/browser-vault-app-agent.cjs
+index 8da3d56..efff38a 100644
+--- a/crm/tests/browser-vault-app-agent.cjs
++++ b/crm/tests/browser-vault-app-agent.cjs
+@@ -60,7 +60,7 @@ function mockVault(opts) {
+   for (const [width, tag] of [[1200, 'wide'], [390, 'phone']]) {
+     const p = await open(width, { confidential: false, script: ['{"tool":"crm_summary","args":{},"why":"to see what is here"}', '{"tool":"board","args":{"stage":""}}', '{"answer":"Hello, Owner A. One lead is open: Example Analytics, the deck is due on 3 December."}', '{"tool":"find_person","args":{"name":"ana"}}', '{"answer":"Ana Costa is the CTO at Example Analytics."}', '{"tool":"draft_board_item","args":{"title":"Chase Example Analytics","about":"analytics"},"why":"asked"}', '{"answer":"Proposed: confirm it to get the text to add."}'] });
+     await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
+-    await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent)); // S12's head line (was "Ready.")
+     check(tag, 'the agent is offered, not ticked', await p.$eval('.ask-agent', (x) => !x.hidden) && !(await p.$eval('#ask-agent', (x) => x.checked)));
+     check(tag, '"Say hello" is offered, and nothing is sent before it is pressed', await p.$eval('#ask-hello', (x) => !x.hidden) && (await p.evaluate(() => window.__llm.calls.length)) === 0);
+     await p.click('#ask-hello');
+@@ -104,7 +104,7 @@ function mockVault(opts) {
+   {
+     const p = await open(1200, { confidential: true, script: ['{"answer":"never"}'] });
+     await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
+-    await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent)); // S12's head line (was "Ready.")
+     check('confidential', 'no "Say hello", Ask off, nothing sent', await p.$eval('#ask-hello', (x) => x.hidden) && await p.$eval('#ask-go', (x) => x.disabled) && (await p.evaluate(() => window.__llm.calls.length)) === 0);
+     await p.close();
+   }
+diff --git a/crm/tests/browser-vault-app-ask.cjs b/crm/tests/browser-vault-app-ask.cjs
+index 258009d..05768ef 100644
+--- a/crm/tests/browser-vault-app-ask.cjs
++++ b/crm/tests/browser-vault-app-ask.cjs
+@@ -69,8 +69,9 @@ function mockVault(llmMode) {
+     await p.click('main >> text=Ana Costa');
+     await p.waitForFunction(() => window.__crmView && window.__crmView.view === 'person');
+     await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
+-    await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent));
+     check(tag, 'says the question goes through the host\'s own LLM', /SG\/Vault host's own LLM/.test(await p.textContent('#ask-who')));
++    check(tag, 'the head line names the host\'s model and says the question leaves this device, never "built into this browser"', /Answers with OpenRouter through the SG\/Vault host: your question and this page's records leave this device/.test(await p.textContent('#ask-status')) && !/built into this browser|on this device\./.test(await p.textContent('#ask-status')));
+     const sent = await p.textContent('#ask-sent');
+     check(tag, 'shows the count and kinds before the first send', /What is sent with your first question on this page: \d+ records? \(.*person.*\)/.test(sent));
+     check(tag, 'nothing sent before Ask', (await p.evaluate(() => window.__llm.calls.length)) === 0);
+@@ -99,12 +100,12 @@ function mockVault(llmMode) {
+   {
+     const p = await open(1200, 'nokey');
+     await p.click('#ask-toggle'); await p.waitForFunction(() => /No model is available here/.test(document.querySelector('#ask-status').textContent));
+-    check('nokey', 'says no key is set, in plain words, and Ask is off', /No model key is set for this vault/.test(await p.textContent('#ask-status')) && await p.$eval('#ask-go', (x) => x.disabled));
++    check('nokey', 'says no key is set, in plain words; Ask still answers from the page (S12 to S14)', /No model key is set for this vault/.test(await p.textContent('#ask-status')) && /Ask answers by searching this page's records/.test(await p.textContent('#ask-status')) && !/built into this browser/.test(await p.textContent('#ask-status')));
+     await p.close();
+   }
+   {
+     const p = await open(1200, 'decline');
+-    await p.click('#ask-toggle'); await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    await p.click('#ask-toggle'); await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent));
+     await p.fill('#ask-q', 'Summarise'); await p.click('#ask-go');
+     await p.waitForFunction(() => /declined/.test(document.querySelector('.ask-text')?.textContent || ''));
+     check('decline', 'a declined consent prompt is said plainly', /Not sent: you declined the host's consent prompt/.test(await p.textContent('.ask-text')));
+@@ -113,7 +114,7 @@ function mockVault(llmMode) {
+   // Confidential vaults (cl-1.crm.vault-app's request, 1 Dec 2026): refused and nothing sent; a vault that does not say is cautioned.
+   {
+     const p = await open(1200, 'confidential');
+-    await p.click('#ask-toggle'); await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    await p.click('#ask-toggle'); await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent));
+     check('confidential', 'the view carries confidential: true', await p.evaluate(() => window.__crmView.confidential === true));
+     check('confidential', 'Ask is off, and says why', (await p.textContent('#ask-gate')) === 'This vault is marked confidential, so Ask is off. Dinis can change that.' && await p.$eval('#ask-go', (x) => x.disabled) && await p.$eval('#ask-q', (x) => x.disabled));
+     await p.evaluate(() => { const q = document.querySelector('#ask-q'); q.disabled = false; q.value = 'Summarise'; document.querySelector('.ask-form').requestSubmit(); });
+@@ -123,20 +124,20 @@ function mockVault(llmMode) {
+   }
+   {
+     const p = await open(1200, 'unsaid');
+-    await p.click('#ask-toggle'); await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    await p.click('#ask-toggle'); await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent));
+     check('unsaid', 'a one-line caution, and Ask still on', /does not say whether it is confidential/.test(await p.textContent('#ask-gate')) && !(await p.$eval('#ask-go', (x) => x.disabled)));
+     await p.close();
+   }
+   {
+     const p = await open(1200, 'ok');
+-    await p.click('#ask-toggle'); await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    await p.click('#ask-toggle'); await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent));
+     check('ok', 'no caution when the vault says confidential: false', await p.$eval('#ask-gate', (x) => x.hidden));
+     await p.close();
+   }
+   {
+     const p = await open(1200, 'demo');
+-    await p.click('#ask-toggle'); await p.waitForFunction(() => /No model is available here/.test(document.querySelector('#ask-status').textContent));
+-    check('demo', 'outside a vault, says only a browser\'s own model can be used', /Open this vault in SG\/Vault/.test(await p.textContent('#ask-status')));
++    await p.click('#ask-toggle'); await p.waitForFunction(() => /Answers by searching|No model is available here/.test(document.querySelector('#ask-status').textContent));
++    check('demo', 'outside a vault, says only a browser\'s own model can be used (under "Why no model here?", since S12 the head line says what answers)', /Open this vault in SG\/Vault/.test(await p.textContent('.ask-why')) && !(await p.$eval('.ask-why', (x) => x.hidden)));
+     await p.close();
+   }
+   console.log('errors:', errs); await b.close(); process.exit(bad || errs.length ? 1 : 0);
+diff --git a/crm/tests/llm.test.mjs b/crm/tests/llm.test.mjs
+index 0b8b623..4cc751f 100644
+--- a/crm/tests/llm.test.mjs
++++ b/crm/tests/llm.test.mjs
+@@ -194,6 +194,10 @@ test('D1a: one line says what answers here', () => {
+   assert.match(LLM.headLine({ ok: true }), /^Answers with the model built into this browser/);
+   assert.match(LLM.headLine({ ok: false, canDownload: true }), /^Answers by searching the site's data until you download/);
+   assert.equal(LLM.headLine({ ok: false }), "Answers by searching the site's data: this browser has no built-in model.");
++  // An off-device provider (the vault app's SG/Vault host) is named and never called the browser's own (gen 12, 16 Dec 2026).
++  assert.match(LLM.headLine({ ok: true }, { offDevice: true, label: 'OpenRouter through the SG/Vault host' }), /^Answers with OpenRouter through the SG\/Vault host: your question and this page's records leave this device\. Nothing is sent until you press Ask\.$/);
++  assert.match(LLM.headLine({ ok: true }, { offDevice: false, label: 'this device (Chrome built-in model)' }), /^Answers with the model built into this browser/);
++  assert.equal(LLM.headLine({ ok: false, reason: 'No model key is set for this vault.' }, { offDevice: true, label: 'x' }), 'No model is available here: No model key is set for this vault. Until then, Ask answers by searching this page\'s records.');
+ });
+ 
+ test('D1b: the page\'s own records are searched first, decisions by kind', () => {
+-- 
+2.43.0
+

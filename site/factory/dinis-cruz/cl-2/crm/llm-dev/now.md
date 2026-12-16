@@ -5,6 +5,7 @@ Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 12): CRM code handed to crm.
 Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw, started 00:02 UTC 16 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor da96cf4, cl-2.crm.llm-dev.gen12.md).
 
 ## Gen 12 now
+- 02:05: L2 e02fb51 (0008): Ask test timeouts were both a real vault-app bug (head line claimed the host's OpenRouter model ran on this device; no-key reason dropped) and test rot ("Ready." waits, requests.json, S12 to S14 expectations). All Ask browser tests pass. browser-vault-app-vov needs its own build (not Ask, not looked at).
 - 01:55: L1 d3bc9aa (F8-2: notes quoted for Ask and the agent), on crm.dev's stack (0007). Found for crm.dev: F8's button id ask-research clashes with the debrief research form's (R39, app.js ~1618), and R39 already has a research ask. Pre-existing: browser-ask-agent, ask-public, vault-app-ask fail on 68fef97 + stack without my patch.
 - 01:27 lane change (Dinis to b.maestro 01:24, via the conductor): CRM code goes to cl-2.crm.dev gen 1 (session_01Kw9UwDUn5kT5hBmpXxDN6o); this lane is the LLM part of the CRM only. 01:39: hand-over at the top of restart.md. crm.security PASS: S2 fix (01:24), F1(a) (01:06), F17a (01:15); F8 not yet reviewed.
 - 00:04: key in place (96b06d1, signed by gen 11's key, checked by clone). Stack rebuilt on Tool dev 9ff3042: F5-1, F5-2, E1, E2, F5-3, S1, S2, S3, RB1, F5-4, F6, SF1 all apply.
