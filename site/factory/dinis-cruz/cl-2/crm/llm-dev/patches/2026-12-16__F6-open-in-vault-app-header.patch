@@ -1,0 +1,119 @@
+From fc72813e7f93b1624e292f90558f7ab36ea63fbd Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Wed, 16 Dec 2026 00:01:01 +0000
+Subject: [PATCH] crm: F6, "Open in the vault app" beside the open vault's name
+ (on Tool dev 9ff3042)
+
+Dinis, 15 Dec 2026 (F6, again ~23:56 UTC via cl-2.crm.workflow): "I don't
+see a link to open the vault in a new window because I want to open the
+vault directly." The button existed only on You, in the list of vaults.
+The vault header now shows it beside the open vault's name, the same way:
+the key goes only after '#' in https://dev.vault.sgraph.ai/en-gb/#...
+(the vault app's only way to open a vault; a browser never sends the part
+after '#' to a server), in a new tab without an opener, and only for a
+vault this browser keeps (ME.vaultKey); otherwise it says the key is not
+kept here. Not in the demo. crm.mjs +0.
+
+Tests: browser-vault-app-link (new; a made-up vault on the stand-in vault
+service, window.open recorded): the header button in a kept vault, none
+in the demo, the vault app's page with no query, the key only after '#'
+ending with the vault id, a new tab with noopener; at 390 and 1440.
+routes, ux pass; check.sh all passed; leak-scan OK.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/app.js                      |  9 ++++-
+ crm/tests/browser-vault-app-link.cjs | 52 ++++++++++++++++++++++++++++
+ 2 files changed, 60 insertions(+), 1 deletion(-)
+ create mode 100644 crm/tests/browser-vault-app-link.cjs
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 9714b5a..5280e61 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -1672,6 +1672,9 @@ function wireActions() {
+       // The first open of this vault in this browser goes to its welcome; later opens go home (crm-ux-030).
+       const first = FV.firstOpen(store(), vid); FV.markOpened(store(), vid);
+       location.hash = FV.landingFor(first, homeRoute()); route(); } catch (e) { st('Could not open: ' + e.message, true); } });
++  $('#vh-app')?.addEventListener('click', async () => { const s = $('#vh-app-st'); // F6: the vault header's button
++    try { const key = await ME.vaultKey(VAULT_ID); if (!key) throw new Error('no key'); window.open(`https://dev.vault.sgraph.ai/en-gb/#${String(key).replace(/^sgit_private_vault_/, '')}`, '_blank', 'noopener'); if (s) s.textContent = ''; }
++    catch { if (s) { s.className = 'small warn'; s.textContent = 'This browser does not keep this vault\'s key, so it cannot open it there: open the vault app and enter your key.'; } } });
+   for (const b of document.querySelectorAll('[data-vaultapp]')) b.addEventListener('click', async () => {
+     // The vault app takes the key after '#', which a browser never sends to a server. Opened in a new tab, without an opener.
+     try { const key = await ME.vaultKey(b.dataset.vaultapp); const bare = String(key).replace(/^sgit_private_vault_/, ''); window.open(`https://dev.vault.sgraph.ai/en-gb/#${bare}`, '_blank', 'noopener'); }
+@@ -2037,7 +2040,11 @@ function drawVaultHead(page = null, query = '') {
+   el.hidden = false;
+   // The vault's name only (org-task0064, crm-ux-033): its id and owner are under Show the record on the welcome.
+   el.classList.add('vhead');
+-  setHTML(el, `<p class="vh-name vhead-name">${esc(name)}</p>${warns.length ? `<details class="vh-warn"><summary>${warns.length} ${warns.length === 1 ? 'thing' : 'things'} to tidy in this vault</summary><ul>${warns.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}`);
++  // F6 (Dinis, 15 Dec 2026: "I don't see a link to open the vault in a new window ... I want to open the vault directly"): the
++  // You page's "Open in the vault app" for the open vault, beside its name. The same way: the key goes after '#' (a browser
++  // never sends it to a server), in a new tab without an opener; only for a vault this browser keeps (ME.vaultKey).
++  const appBtn = MODE === 'vault' && VAULT_ID ? ` <button type="button" class="small quiet vh-app" id="vh-app" title="Open this vault in the SG/Send vault app, in a new tab">Open in the vault app ↗</button> <span id="vh-app-st" class="small" role="status"></span>` : '';
++  setHTML(el, `<p class="vh-name vhead-name">${esc(name)}${appBtn}</p>${warns.length ? `<details class="vh-warn"><summary>${warns.length} ${warns.length === 1 ? 'thing' : 'things'} to tidy in this vault</summary><ul>${warns.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}`);
+   document.title = `${name} · CRM`;
+ }
+ 
+diff --git a/crm/tests/browser-vault-app-link.cjs b/crm/tests/browser-vault-app-link.cjs
+new file mode 100644
+index 0000000..adc79cc
+--- /dev/null
++++ b/crm/tests/browser-vault-app-link.cjs
+@@ -0,0 +1,52 @@
++// Browser check of F6 (Dinis, 15 Dec 2026: "I want to open the vault directly"): with a vault this browser keeps open, the
++// vault header shows "Open in the vault app"; pressing it opens the SG/Send vault app in a new tab, without an opener, with
++// the key only after '#' (never in the path or query, which a browser sends); in the demo there is no such button. A made-up
++// vault on the stand-in vault service (lib/fake-vault-service.cjs); window.open is recorded, not followed. At 390 and 1440.
++//   node crm/tests/browser-vault-app-link.cjs   (built site at http://localhost:8765, or CRM_BASE)
++// By cl-2.crm.llm-dev@dinis gen 11, 15 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++const { go, settle } = require('./lib/go.cjs');
++const { fakeVaultService } = require('./lib/fake-vault-service.cjs');
++const BASE = process.env.CRM_BASE || 'http://localhost:8765/';
++const errors = [];
++const check = (ok, what) => { if (!ok) errors.push(what); };
++const TOKEN = 'made-up-token-of-pat';
++function setup() {
++  try { localStorage.setItem('crm.passkey', 'AAAA'); } catch {}
++  Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get: async () => ({}), create: async () => ({ rawId: new Uint8Array([1]) }) } });
++  window.__opened = []; window.open = (url, target, features) => { window.__opened.push({ url: String(url), target, features }); return null; };
++}
++
++(async () => {
++  const b = await chromium.launch();
++  for (const width of [390, 1440]) {
++    const service = fakeVaultService({ tokens: [TOKEN] });
++    const ctx = await b.newContext({ viewport: { width, height: 900 } });
++    await ctx.addInitScript(setup); await service.attach(ctx);
++    const P = await ctx.newPage(); P.setDefaultTimeout(20000);
++    P.on('pageerror', (e) => errors.push(`${width}: page error ${e.message}`));
++    await P.goto(BASE + '#/today'); await settle(P, 'main h1');
++    check(await P.locator('#vh-app').count() === 0, `${width}: the demo shows no vault app button`);
++    await P.goto(BASE + '#/me'); await P.waitForSelector('#li-name'); await P.fill('#li-name', 'Pat Maker'); await P.click('#login [type=submit]'); await P.waitForSelector('img.qr', { timeout: 30000 });
++    const vid = await P.evaluate(async ({ token }) => {
++      const V = await import('./vault.js'), M = await import('./crm.mjs'), ME = await import('./me.js'), K = await import('./pki.js');
++      const fp = (await K.existingIdentity()).bundle.signing_fingerprint, at = '2026-12-15T22:00:00Z';
++      const { key } = await V.createCrmVault(token, M.newVaultFiles({ owner: 'Pat Maker', at, name: 'Vault app link (made up)', owner_fp: fp, access: 'people' }), { name: 'Vault app link (made up)' });
++      await ME.addVault(key, 'Vault app link (made up)', 'crm', { created: true });
++      return key.split(':').pop();
++    }, { token: TOKEN });
++    await go(P, BASE + '#/me'); await settle(P, `[data-openv="${vid}"]`);
++    await P.click(`[data-openv="${vid}"]`); await P.waitForSelector('#vh-app', { timeout: 30000 });
++    check(await P.locator('#vh-app').isVisible(), `${width}: the vault header shows "Open in the vault app"`);
++    await P.click('#vh-app'); await P.waitForFunction(() => window.__opened.length > 0, null, { timeout: 10000 }).catch(() => {});
++    const o = (await P.evaluate(() => window.__opened))[0] || {};
++    const u = (() => { try { return new URL(o.url); } catch { return null; } })();
++    check(!!u && u.origin === 'https://dev.vault.sgraph.ai' && u.pathname === '/en-gb/' && !u.search, `${width}: opens the vault app's page (${o.url ? o.url.split('#')[0] : 'nothing'})`);
++    check(!!u && u.hash.length > 10 && u.hash.endsWith(':' + vid) && !/sgit_private_vault_/.test(o.url), `${width}: the key goes only after '#', ending with the vault id`);
++    check(o.target === '_blank' && /noopener/.test(o.features || ''), `${width}: a new tab without an opener`);
++    await ctx.close();
++  }
++  await b.close();
++  console.log(errors.length ? `FAIL: ${errors.join(' | ')}` : 'PASS: browser-vault-app-link (header button in a kept vault, none in the demo; key only after #; new tab, noopener; 390 and 1440)');
++  process.exit(errors.length ? 1 : 0);
++})();
+-- 
+2.43.0
+
