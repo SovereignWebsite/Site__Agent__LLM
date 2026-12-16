@@ -1,0 +1,383 @@
+From 9796e52a4e56025c68c5fef0f10dbcb6cd7bfc7e Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Wed, 16 Dec 2026 00:50:49 +0000
+Subject: [PATCH 2/5] crm: F15, the Vault page (#/vault), from More: the open
+ vault's details, read only (on F16)
+
+Dinis, 15 Dec 2026, pointing at the More menu: "can you add a vault option there? Because I want to see the details of
+the vault."
+- crm/site/vault-view.mjs: what it is (name, id, owner and whether you are it, made when and by, who may hold its key,
+  mail twin, confidential or synthetic, whether this browser can write, record format); who it was shared with
+  (crm/holders.json: names and kinds only; the limit said); what is in it (people, companies, days, debriefs, events,
+  tasks, decisions, emails, files read); how this browser read it (C1's line) with Read again; the reader's warnings.
+  Never a key or a fingerprint. The demo's page says it is made up.
+- "Open in the vault app" on the page presses F6's header button (same rules: key only after '#', new tab, noopener).
+- Menu: "Vault" at the end of an owner's More (section vault: SECTIONS, crm.vault/1 x-known, MENU_HREFS, MENU_TITLES);
+  VIEW_EXEMPT names why it has no agent view (an agent reads manifest.json and crm/holders.json).
+- The facts list wraps and stacks on a phone (no sideways scroll at 390).
+- crm.mjs +0 lines.
+
+Tests: vault-view.test.mjs (2); ux-menu.test.mjs and browser-ux.cjs expect Vault at the end of an owner's More;
+browser-vault-page.cjs (new, stand-in vault service, 390 and 1440, axe). 587/587.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs                  |  4 +-
+ crm/model/schemas/crm.vault-1.json |  3 +-
+ crm/site/app.js                    | 20 +++++++--
+ crm/site/firstvisit.mjs            |  4 +-
+ crm/site/style.css                 |  3 ++
+ crm/site/vault-view.mjs            | 44 +++++++++++++++++++
+ crm/tests/browser-ux.cjs           |  4 +-
+ crm/tests/browser-vault-page.cjs   | 69 ++++++++++++++++++++++++++++++
+ crm/tests/ux-menu.test.mjs         |  4 +-
+ crm/tests/vault-view.test.mjs      | 36 ++++++++++++++++
+ 10 files changed, 178 insertions(+), 13 deletions(-)
+ create mode 100644 crm/site/vault-view.mjs
+ create mode 100644 crm/tests/browser-vault-page.cjs
+ create mode 100644 crm/tests/vault-view.test.mjs
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 70a062c..c9e8c72 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -275,7 +275,7 @@ export const SECTIONS = [
+   { id: 'follow-ups', title: 'Follow-ups' }, { id: 'contacts', title: 'Contacts' }, { id: 'people', title: 'People' },
+   { id: 'outbox', title: 'Outbox' }, { id: 'import', title: 'Import' }, { id: 'threads', title: 'Unlinked threads' },
+   { id: 'inbox', title: 'Inbox' }, { id: 'calendar', title: 'Calendar' }, { id: 'drive', title: 'Drive' }, { id: 'files', title: 'Files' },
+-  { id: 'decisions', title: 'Decisions' }, { id: 'events', title: 'Events' }, { id: 'tasks', title: 'Tasks board' }, // F16: #/tasks
++  { id: 'decisions', title: 'Decisions' }, { id: 'events', title: 'Events' }, { id: 'tasks', title: 'Tasks board' }, { id: 'vault', title: 'Vault' }, // F16: #/tasks; F15: #/vault
+ ];
+ export const DEFAULT_SECTIONS = ['today', 'hot', 'board', 'follow-ups', 'contacts', 'people', 'outbox', 'import', 'threads'];
+ const SECTION_TITLE = new Map(SECTIONS.map((x) => [x.id, x.title]));
+@@ -2802,7 +2802,7 @@ export const VIEW_PAGES = ['waiting', 'flows', 'today', 'board', 'hot', 'follow-
+ const VIEWS_ELSEWHERE = {};
+ export function registerPageView(page, fn) { VIEWS_ELSEWHERE[page] = fn; }
+ // Menu sections with no agent view yet, and why (the drift check wants every SECTIONS id in one list or the other).
+-export const VIEW_EXEMPT = { import: 'a form that writes; nothing to read', inbox: 'no model data yet (agent mail is read by emailThreads)', calendar: 'no model data yet', drive: 'no model data yet', files: 'no model data yet' };
++export const VIEW_EXEMPT = { import: 'a form that writes; nothing to read', vault: "the open vault's own details: an agent reads manifest.json and crm/holders.json", inbox: 'no model data yet (agent mail is read by emailThreads)', calendar: 'no model data yet', drive: 'no model data yet', files: 'no model data yet' };
+ // The agent view leads with what the human page says in one line, and lists what can be done there (cl-1.crm.sherpa's
+ // agent-view walk, via cl-1.conductor.crm, 1 Dec 2026). summary: { line, counts, next: { label, id } | null }, worked out
+ // from the view's own data, so it cannot say anything the page does not. actions: [{ id, label, who, writes, via }]:
+diff --git a/crm/model/schemas/crm.vault-1.json b/crm/model/schemas/crm.vault-1.json
+index 1fcb79a..54760b4 100644
+--- a/crm/model/schemas/crm.vault-1.json
++++ b/crm/model/schemas/crm.vault-1.json
+@@ -88,7 +88,8 @@
+               "files",
+               "decisions",
+               "events",
+-              "tasks"
++              "tasks",
++              "vault"
+             ]
+           },
+           "title": {
+diff --git a/crm/site/app.js b/crm/site/app.js
+index e1111bb..8db659a 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -12,6 +12,7 @@ import { keyKind, openVault, readAll, readWithCopy, merge, whyNotWritable, write
+ import * as STALE from './stale.mjs'; // no silent overwrite: the vault is checked before each write (R17 S4)
+ import * as WR from './writeresult.mjs'; // whether a write went through, said where it was pressed (Dinis, 8 Dec)
+ import { identity, existingIdentity, keep, recall, forget, kept } from './pki.js';
++import * as VP from './vault-view.mjs'; // F15: the Vault page
+ import * as KB from './tasks-board.mjs'; // F16: the Tasks board
+ import * as CACHE from './vault-cache.mjs'; // C1: this browser's sealed copy of a remembered vault, so a reload does not read it all again
+ import * as ME from './me.js';
+@@ -1917,7 +1918,7 @@ function wireActions() {
+   $('#add-hot')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Start a case?', () => onboardingFile(V, newCaseId(), { stage: 'invited', org: $('#h-org').value || null, by: me(), at: nowIso() })); });
+   $('#welcome-hide')?.addEventListener('click', () => { try { localStorage.setItem(WELCOME_KEY, '1'); } catch {} $('.welcome')?.remove(); });
+   $('#decide')?.addEventListener('submit', (ev) => { ev.preventDefault(); const option = ev.submitter?.value; if (!option) return; askAnswer(ev.target.dataset.org, option, ($('#d-note')?.value || '').trim()); });
+-  wireFollowUp(); wireCrud(); wireCreate(); wireAdd(); wireTasksBoard();
++  wireFollowUp(); wireCrud(); wireCreate(); wireAdd(); wireTasksBoard(); wireVaultPage();
+   $('#edit-lead')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Change this lead?', () => leadEditFile(V, ev.target.dataset.org, { stage: $('#l-stage').value, owner: $('#l-owner').value.trim(), next_step: $('#l-next').value.trim(), next_step_due: $('#l-due').value, links: $('#l-links')?.value, at: nowIso() })); });
+   $('#add-org')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Add this company?', () => companyFiles(V, { id: newId('o'), name: $('#o-name').value, domain: $('#o-domain').value, kind: $('#o-kind').value, next_step: $('#o-next').value.trim(), owner: me(), at: nowIso() })); });
+   checkKeys();
+@@ -1975,7 +1976,7 @@ function wireActions() {
+ // Where you have been (Dinis Cruz, 1 Dec 2026: "breadcrumbs or even where I was, like trail ... I arrive here from the
+ // contacts ... but the only link back is to the lead board"). Kept for this tab only (sessionStorage), never sent.
+ const TRAIL_KEY = 'crm.trail', TRAIL_MAX = 8;
+-const PAGE_TITLES = { decisions: 'Decisions', welcome: 'Welcome', for: 'For you', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', tasks: 'Tasks board', initiatives: 'Initiatives', me: 'You', open: 'Open with a vault key', draft: 'Draft', create: 'Make a vault' };
++const PAGE_TITLES = { decisions: 'Decisions', welcome: 'Welcome', for: 'For you', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', tasks: 'Tasks board', vault: 'Vault', initiatives: 'Initiatives', me: 'You', open: 'Open with a vault key', draft: 'Draft', create: 'Make a vault' };
+ function readTrail() { try { const t = JSON.parse(sessionStorage.getItem(TRAIL_KEY) || '[]'); return Array.isArray(t) ? t.filter((e) => e && typeof e.h === 'string' && e.h.startsWith('#/')) : []; } catch { return []; } }
+ function pageTitle(page, id, query) {
+   if (page === 'company') return V?.orgs.find((o) => o.id === id)?.name || 'Company';
+@@ -2072,6 +2073,17 @@ function boardItemsSections() {
+   <p><a class="button quiet" href="#/decisions">${dec.length > 3 ? `All ${dec.length} on Decisions` : 'Open Decisions'}</a></p></section>` : ''}`;
+ }
+ function board() { return (design() === 'board' ? boardColumns() : boardTable()) + boardItemsSections(); }
++// F15: the Vault page (#/vault, vault-view.mjs): the open vault's details, read only; never a key.
++function vaultDetailsPage() {
++  if (!V) return '<h1>Vault</h1><p class="muted">Open a vault first.</p>';
++  const c = HV.homeCounts(V), n = (x) => (Array.isArray(x) ? x.length : 0);
++  const counts = { People: c.people, Companies: c.companies, 'Days captured': c.days, Debriefs: c.debriefs, Events: c.events, Tasks: n(allTasks()), Decisions: n(V.decisions), 'Emails not sent yet': c.emails.draft + c.emails.approved, 'Emails sent': c.emails.sent };
++  return VP.vaultPage({ esc, shortDay, demo: MODE === 'demo', name: MODE === 'demo' ? 'Demo CRM' : VAULT_NAME, vaultId: VAULT_ID || '', manifest: CRM_MANIFEST, owns: OWNS, holders: V.holders, counts, files: Object.keys(FILES || {}).length, readLine: READ_LINE, warnings: MODE === 'demo' ? [] : crmWarnings(V), canWrite: canEdit(), appButton: MODE === 'vault' && !!VAULT_ID });
++}
++function wireVaultPage() {
++  $('#vp-app')?.addEventListener('click', () => $('#vh-app')?.click()); // F6's own button and rules, in the header
++  $('#vp-reread')?.addEventListener('click', () => rereadVault());
++}
+ // F16: the Tasks board (#/tasks, tasks-board.mjs). A card can move when the vault can be written here and its file is one of
+ // the vault's own tasks (editTaskFiles writes only those); the demo moves nothing for real (its usual confirm step).
+ function tasksBoardPage(query) {
+@@ -2383,7 +2395,7 @@ async function agentView(page, query, kind) {
+ const agentViewLinks = (page) => ((VIEW_PAGES.includes(page) || AGENT_ONLY(page)) && !NO_HUMAN_PAGE.includes(page) ? `<p class="agent-view-links muted small">For agents: this page as <a href="#/${page}?view=agent">JSON</a> or <a href="#/${page}?view=md">Markdown</a>.</p>` : '');
+ 
+ // The pages a route can name; anything else is "That page is not here", never a silent Lead board.
+-const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread', 'search', 'home', 'tasks'];
++const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread', 'search', 'home', 'tasks', 'vault'];
+ const knownPage = (page) => KNOWN_PAGES.includes(page || '') || AV.AGENT_PAGES.includes(page) || NO_HUMAN_PAGE.includes(page);
+ const notHerePage = (path) => { const shown = path.length > 40 ? path.slice(0, 39) + '…' : path;
+   return `<h1>That page is not here</h1>
+@@ -2416,7 +2428,7 @@ async function route() {
+   if (page && demoMemberOn()) { const st = dmStore(); if (st && page !== 'me') FV.noteSeen(st, DM_SEEN, 'visited', '#' + path); }
+   else if (page && !(page === 'me' && demoMember(query))) FV.noteSeen(store(), VAULT_ID, 'visited', '#' + path); // for done_when visited (Next for you); never from the demo member's You
+   if (!page || page === 'today' || page === 'welcome') SEEN_VAULT_CREATED = (await ME.vaults().catch(() => [])).some((x) => x.role === 'crm' || x.role === 'personal');
+-  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'tasks' ? tasksBoardPage(query) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'home' ? (V ? HV.homePage(V, { name: VAULT_NAME, recent: (() => { const r = dashboard(CV(), NOW, { me: me() }).recent.slice(0, 5); return r.length ? recentList(r) : ''; })() }) : '<h1>Home</h1><p class="muted">Open a vault first.</p>') : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
++  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'tasks' ? tasksBoardPage(query) : page === 'vault' ? vaultDetailsPage() : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'home' ? (V ? HV.homePage(V, { name: VAULT_NAME, recent: (() => { const r = dashboard(CV(), NOW, { me: me() }).recent.slice(0, 5); return r.length ? recentList(r) : ''; })() }) : '<h1>Home</h1><p class="muted">Open a vault first.</p>') : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
+   setHTML($('#main'), newKeyPanel() + pendingPanel() + body + (knownPage(page) ? agentViewLinks(page || 'today') : ''));
+   if (PENDING && !$('#pending')) ($('#main h1') ? addHTML($('#main h1'), 'afterend', pendingAway()) : addHTML($('#main'), 'afterbegin', pendingAway()));
+   // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
+diff --git a/crm/site/firstvisit.mjs b/crm/site/firstvisit.mjs
+index 585d302..4f83a72 100644
+--- a/crm/site/firstvisit.mjs
++++ b/crm/site/firstvisit.mjs
+@@ -140,8 +140,8 @@ export function keepAll(profile, menu, usable, opts = {}) {
+ }
+ // The pages this site has, by menu id (the app's menu and the agent views share it).
+ // The pages' own names, for a page the vault's menu does not list (sectionsFor gives the rest).
+-export const MENU_TITLES = { decisions: 'Decisions', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', tasks: 'Tasks board' };
+-export const MENU_HREFS = { me: '#/me', decisions: '#/decisions', today: '#/today', hot: '#/hot', board: '#/board', 'follow-ups': '#/follow-ups', contacts: '#/contacts', people: '#/people', outbox: '#/outbox', import: '#/import', threads: '#/threads', tasks: '#/tasks' }; // tasks: F16's board
++export const MENU_TITLES = { decisions: 'Decisions', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', tasks: 'Tasks board', vault: 'Vault' };
++export const MENU_HREFS = { me: '#/me', decisions: '#/decisions', today: '#/today', hot: '#/hot', board: '#/board', 'follow-ups': '#/follow-ups', contacts: '#/contacts', people: '#/people', outbox: '#/outbox', import: '#/import', threads: '#/threads', tasks: '#/tasks', vault: '#/vault' }; // tasks: F16's board; vault: F15's Vault page
+ // The menu a person sees, from the model's uxFor (or null) and the vault's sections (the model's sectionsFor).
+ export const myMenu = (profile, ux, sections, opts = {}) => menuFor(profile, ux, (sections || []).filter((x) => MENU_HREFS[x?.id]), opts);
+ // The same menu for the agent views (org-task0044: /app/agent/ shows the menu the person sees).
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 30a6f81..6f5d817 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -780,3 +780,6 @@ details.strand summary { cursor: pointer; }
+ .kb-move select { max-width: 100%; }
+ @media (max-width: 900px) { .kb { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(200px, 70%); overflow-x: auto; padding-bottom: 6px; } }
+ @media (max-width: 600px) { .kb { grid-auto-flow: row; grid-auto-columns: auto; overflow-x: visible; } }
++/* F15: the Vault page's facts (vault-view.mjs): no browser margin on dd, long values wrap; one column on a phone. */
++.vp-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
++@media (max-width: 480px) { .vp-facts { grid-template-columns: 1fr; gap: 2px; } .vp-facts dd { margin-bottom: 6px; } }
+diff --git a/crm/site/vault-view.mjs b/crm/site/vault-view.mjs
+new file mode 100644
+index 0000000..e0d3e83
+--- /dev/null
++++ b/crm/site/vault-view.mjs
+@@ -0,0 +1,44 @@
++// F15: the Vault page (#/vault), from the More menu (Dinis, 15 Dec 2026, pointing at More: "can you add a vault option there?
++// Because I want to see the details of the vault."). Read only. What the open vault is (its manifest), who it was shared with
++// (crm/holders.json, names and kinds only), what is in it (counts), how this browser read it (C1's line), and what the
++// reader warns about. Never a key: the vault id only. Pure: app.js passes everything in.
++// By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++
++const ACCESS = { people: 'People only, no agents', 'people-and-agents': 'People and agents' };
++
++// counts: { label: number } in display order; holders: crm.holders/1's list or null; warnings: plain lines.
++export function vaultPage({ esc, shortDay = (d) => d, demo = false, name = '', vaultId = '', manifest = null, owns = null, holders = null, counts = {}, files = 0, readLine = '', warnings = [], canWrite = false, appButton = false }) {
++  const m = manifest || {};
++  if (demo) return `<h1>Vault: Demo CRM</h1>
++  <p class="lead">The demo is a made-up vault built into this site. Nothing here is read from or written to the vault service.</p>
++  ${countsHtml(counts, files, esc)}`;
++  const row = (dt, dd) => (dd ? `<dt>${esc(dt)}</dt><dd>${dd}</dd>` : '');
++  const who = owns === 'owner' ? 'you are its owner' : owns === 'root' ? 'you hold its trust root' : owns === 'created' ? 'made in this browser' : '';
++  const twin = m.twin && typeof m.twin === 'object' && m.twin.vault ? esc(String(m.twin.vault)) : 'None';
++  const hs = Array.isArray(holders?.holders) ? holders.holders.filter((h) => h && typeof h.name === 'string') : null;
++  return `<h1>Vault: ${esc(name || vaultId)}</h1>
++  ${m.about ? `<p class="lead">${esc(String(m.about).slice(0, 200))}</p>` : ''}
++  <section aria-labelledby="vp-what"><h2 id="vp-what">What it is</h2><dl class="facts vp-facts">
++    ${row('Name', esc(m.name || name || '–'))}
++    ${row('Vault id', `<span class="mono">${esc(vaultId)}</span>`)}
++    ${row('Owner', esc(m.owner || '–') + (who ? ` <span class="small muted">(${esc(who)})</span>` : ''))}
++    ${row('Made', m.created_at ? esc(shortDay(m.created_at)) + (m.created_by ? ` <span class="small muted">by ${esc(m.created_by)}</span>` : '') : '–')}
++    ${row('Who may hold its key', esc(ACCESS[m.access] || (m.access ? String(m.access) : 'Not said (made before this was recorded)')))}
++    ${row('Mail twin', twin)}
++    ${row('Marked', [m.confidential === true ? 'confidential (asks for the passkey every time)' : '', m.synthetic ? 'synthetic (made up)' : ''].filter(Boolean).map(esc).join(', ') || 'Nothing')}
++    ${row('From here', canWrite ? 'You can write to it from this browser' : 'Read only from this browser')}
++    ${row('Record format', `<span class="mono">${esc(m.schema || '–')}</span>`)}
++  </dl>
++  ${appButton ? '<p><button type="button" class="quiet" id="vp-app">Open in the vault app ↗</button> <span class="small muted">a new tab; the key goes only after # and never to a server</span></p>' : ''}</section>
++  <section aria-labelledby="vp-shared"><h2 id="vp-shared">Shared with</h2>
++  ${hs == null ? '<p class="muted">This vault keeps no list of who it was shared with.</p>' : hs.length ? `<ul class="list">${hs.map((h) => `<li>${esc(h.name)} <span class="small muted">${h.kind === 'agent' ? 'agent' : 'person'}${h.added_at ? ', since ' + esc(shortDay(h.added_at)) : ''}</span></li>`).join('')}</ul><p class="small muted">The owner is not listed. This records who it was shared with; anyone holding the key could pass it on.</p>` : '<p class="muted">Nobody yet besides the owner.</p>'}</section>
++  <section aria-labelledby="vp-in"><h2 id="vp-in">What is in it</h2>${countsHtml(counts, files, esc)}</section>
++  <section aria-labelledby="vp-read"><h2 id="vp-read">How this browser read it</h2><p>${esc(readLine || 'Read in full from the vault service, in this browser only.')}</p>
++  <p><button type="button" class="quiet" id="vp-reread">Read again from the vault</button></p></section>
++  ${warnings.length ? `<section aria-labelledby="vp-warn"><h2 id="vp-warn">What the reader warns about <span class="small muted">${warnings.length}</span></h2><ul class="list">${warnings.slice(0, 50).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>${warnings.length > 50 ? `<p class="small muted">and ${warnings.length - 50} more</p>` : ''}</section>` : ''}`;
++}
++
++function countsHtml(counts, files, esc) {
++  const rows = Object.entries(counts || {}).filter(([, n]) => Number.isFinite(n));
++  return `<dl class="facts vp-facts">${rows.map(([k, n]) => `<dt>${esc(k)}</dt><dd>${n}</dd>`).join('')}<dt>Files read</dt><dd>${files}</dd></dl>`;
++}
+diff --git a/crm/tests/browser-ux.cjs b/crm/tests/browser-ux.cjs
+index 05503bd..9469a26 100644
+--- a/crm/tests/browser-ux.cjs
++++ b/crm/tests/browser-ux.cjs
+@@ -30,7 +30,7 @@ async function context(b, width, ux) {
+   return { ctx, p };
+ }
+ // The demo's menu without the file's sections, in its order; then Decisions, which an owner always keeps.
+-const MORE = 'Hot list,Follow-ups,Contacts,People,Outbox,Import,Unlinked threads,Decisions,Tasks board'; // F16: the Tasks board ends More
++const MORE = 'Hot list,Follow-ups,Contacts,People,Outbox,Import,Unlinked threads,Decisions,Tasks board,Vault'; // F16 Tasks board and F15 Vault end More
+ const menuOf = (p) => p.$$eval('header.bar nav > a', (as) => as.map((a) => a.textContent.trim()));
+ const moreOf = (p) => p.$$eval('header.bar nav .nav-more-panel a', (as) => as.map((a) => a.textContent.trim()));
+ const text = async (p, sel) => ((await p.textContent(sel).catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+@@ -44,7 +44,7 @@ const opener = async (p, width) => { if (width < 641 && await p.isVisible('.menu
+       await go(p, BASE + '#/today'); await settle(p, 'header.bar nav a[href="#/me"]');
+       check((await menuOf(p)).join(',') === 'Decisions,Today,Lead board,People,You', `${width} no file: menu ${(await menuOf(p)).join(', ')}`);
+       // org-task0087: nothing the owner may use leaves the menu; the demo's other sections are under More.
+-      check((await moreOf(p)).join(',') === 'Hot list,Follow-ups,Contacts,Outbox,Import,Unlinked threads,Tasks board', `${width} no file: More ${(await moreOf(p)).join(', ')}`);
++      check((await moreOf(p)).join(',') === 'Hot list,Follow-ups,Contacts,Outbox,Import,Unlinked threads,Tasks board,Vault', `${width} no file: More ${(await moreOf(p)).join(', ')}`);
+       // org-task0088 (b): Add your first contact's Add a company lands on the board with its form open and focused.
+       await go(p, BASE + '#/board?add=1'); await settle(p, '#add-org');
+       check(await p.$eval('#add-org', (f) => f.closest('details').open) && await p.evaluate(() => document.activeElement?.id) === 'o-name', `${width} #/board?add=1: the Add a company form is not open with focus in it`);
+diff --git a/crm/tests/browser-vault-page.cjs b/crm/tests/browser-vault-page.cjs
+new file mode 100644
+index 0000000..b9cbff3
+--- /dev/null
++++ b/crm/tests/browser-vault-page.cjs
+@@ -0,0 +1,69 @@
++// Browser check of F15 (Dinis, 15 Dec 2026, pointing at the More menu: "can you add a vault option there? Because I want to
++// see the details of the vault."). The demo's Vault page says it is made up; a made-up vault on the stand-in vault service
++// (lib/fake-vault-service.cjs), opened from You: More has "Vault"; #/vault shows its name, id, owner (you), who may hold its
++// key, what is in it; the vault key is nowhere in the page; "Open in the vault app" there uses F6's button (key only after
++// '#', new tab, noopener); "Read again from the vault" reads it again; axe finds nothing in #main. At 390 and 1440.
++//   node crm/tests/browser-vault-page.cjs   (built site at http://localhost:8765, or CRM_BASE)
++// By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++const { go, settle } = require('./lib/go.cjs');
++const { fakeVaultService } = require('./lib/fake-vault-service.cjs');
++let AxeBuilder; try { ({ AxeBuilder } = require('@axe-core/playwright')); } catch { console.log('NOT RUN: @axe-core/playwright@4.10.1 is not on NODE_PATH'); process.exit(2); }
++const BASE = process.env.CRM_BASE || 'http://localhost:8765/';
++const errors = [];
++const check = (ok, what) => { if (!ok) errors.push(what); };
++const TOKEN = 'made-up-token-of-pat';
++function setup() {
++  try { localStorage.setItem('crm.passkey', 'AAAA'); localStorage.setItem('crm.name', 'Pat Maker'); } catch {}
++  Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get: async () => ({}), create: async () => ({ rawId: new Uint8Array([1]) }) } });
++  window.__opened = []; window.open = (url, target, features) => { window.__opened.push({ url: String(url), target, features }); return null; };
++}
++
++(async () => {
++  const b = await chromium.launch();
++  for (const width of [390, 1440]) {
++    const service = fakeVaultService({ tokens: [TOKEN] });
++    const ctx = await b.newContext({ viewport: { width, height: 900 } });
++    await ctx.addInitScript(setup); await service.attach(ctx);
++    const P = await ctx.newPage(); P.setDefaultTimeout(20000);
++    P.on('pageerror', (e) => errors.push(`${width}: page error ${e.message}`));
++    await go(P, BASE + '#/vault'); await settle(P, 'main h1');
++    check(/Vault: Demo CRM/.test(await P.textContent('main h1')) && /made-up vault/.test(await P.textContent('#main')), `${width}: the demo's Vault page says it is made up`);
++
++    await go(P, BASE + '#/me'); await P.waitForSelector('#li-name'); await P.fill('#li-name', 'Pat Maker'); await P.click('#login [type=submit]'); await P.waitForSelector('img.qr', { timeout: 30000 });
++    const made = await P.evaluate(async ({ token }) => {
++      const V = await import('./vault.js'), M = await import('./crm.mjs'), ME = await import('./me.js'), K = await import('./pki.js');
++      const fp = (await K.existingIdentity()).bundle.signing_fingerprint, at = '2026-12-15T22:00:00Z';
++      const { key } = await V.createCrmVault(token, M.newVaultFiles({ owner: 'Pat Maker', at, name: 'Vault page (made up)', owner_fp: fp, access: 'people' }), { name: 'Vault page (made up)' });
++      await ME.addVault(key, 'Vault page (made up)', 'crm', { created: true });
++      return { vid: key.split(':').pop(), secret: key.split(':')[0].slice(-16) };
++    }, { token: TOKEN });
++    await go(P, BASE + '#/me'); await settle(P, `[data-openv="${made.vid}"]`);
++    await P.click(`[data-openv="${made.vid}"]`); await P.locator('main h1', { hasText: 'Welcome' }).waitFor({ timeout: 30000 });
++
++    const menu = await P.$$eval('header.bar nav a', (as) => as.map((a) => [a.textContent.trim(), a.getAttribute('href')]));
++    check(menu.some(([t, h]) => t === 'Vault' && h === '#/vault'), `${width}: More has Vault (${menu.map((x) => x[0]).join(', ')})`);
++    await go(P, BASE + '#/vault'); await settle(P, '#vp-what');
++    const main = await P.textContent('#main');
++    check(/Vault: Vault page \(made up\)/.test(await P.textContent('main h1')), `${width}: the heading names the vault`);
++    check(main.includes(made.vid) && /Pat Maker\s*\(you are its owner\)/.test(main) && /People only, no agents/.test(main) && /Files read/.test(main), `${width}: id, owner (you), who may hold its key, what is in it`);
++    check(!(await P.content()).includes(made.secret), `${width}: the vault key is nowhere in the page`);
++    const ax = (await new AxeBuilder({ page: P }).include('#main').analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`);
++    check(!ax.length, `${width}: axe finds nothing in #main (${ax.join(', ')})`);
++    const wide = await P.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
++    check(wide <= 0, `${width}: the page does not scroll sideways (${wide} px over)`);
++
++    await P.click('#vp-app'); await P.waitForFunction(() => window.__opened.length > 0, null, { timeout: 10000 }).catch(() => {});
++    const o = (await P.evaluate(() => window.__opened))[0] || {};
++    const u = (() => { try { return new URL(o.url); } catch { return null; } })();
++    check(!!u && u.origin === 'https://dev.vault.sgraph.ai' && !u.search && u.hash.endsWith(':' + made.vid) && o.target === '_blank' && /noopener/.test(o.features || ''), `${width}: Open in the vault app goes the F6 way (${o.url ? o.url.split('#')[0] : 'nothing'})`);
++
++    await P.click('#vp-reread');
++    await P.waitForFunction(() => /Read in this browser/.test(document.querySelector('#foot-vault')?.textContent || ''), null, { timeout: 30000 }).catch(() => {});
++    check(/Vault: Vault page \(made up\)/.test(await P.textContent('main h1')), `${width}: Read again stays on the Vault page`);
++    await ctx.close();
++  }
++  await b.close();
++  console.log(errors.length ? `FAIL: ${errors.join(' | ')}` : 'PASS: browser-vault-page (demo says made up; More has Vault; name, id, owner, access, counts; no key in the page; Open in the vault app the F6 way; Read again; axe, no sideways scroll; 390 and 1440)');
++  process.exit(errors.length ? 1 : 0);
++})().catch((e) => { console.log('FAILED', e.message.replace(/sgit_\w+_[0-9a-z]{16,}/g, '[MASKED]')); process.exit(1); });
+diff --git a/crm/tests/ux-menu.test.mjs b/crm/tests/ux-menu.test.mjs
+index 90e37b3..eedff7f 100644
+--- a/crm/tests/ux-menu.test.mjs
++++ b/crm/tests/ux-menu.test.mjs
+@@ -49,7 +49,7 @@ test('the menu rule: Today and You kept, unusable pages skipped, More in file or
+   assert.deepEqual(FV.menuFor('member', { from: 'built-in member', sections: ['board', 'people'], more: ['hot'] }, NO_TODAY).items.map((x) => x.id), ['today', 'board', 'me'], 'before the model adds it: Today first all the same');
+   assert.deepEqual(FV.menuFor('invitee', ux, MEMBER), { items: [], more: [] }, 'no menu for an invitee until a vault is open');
+   assert.equal(FV.menuFor('owner', ux, ALL).items[0].title, 'Lead board', 'the owner keeps the menu\'s own names');
+-  assert.deepEqual(FV.menuFor('owner', { from: 'ux/p.json', sections: ['board'], more: ['hot'] }, S(['today', 'board', 'hot'])).more.map((x) => x.id), ['hot', 'decisions', 'people', 'follow-ups', 'contacts', 'outbox', 'import', 'threads', 'tasks'], 'an owner keeps Decisions and People, and every other page, under More');
++  assert.deepEqual(FV.menuFor('owner', { from: 'ux/p.json', sections: ['board'], more: ['hot'] }, S(['today', 'board', 'hot'])).more.map((x) => x.id), ['hot', 'decisions', 'people', 'follow-ups', 'contacts', 'outbox', 'import', 'threads', 'tasks', 'vault'], 'an owner keeps Decisions and People, and every other page, under More');
+ });
+ 
+ test('home: the UX\'s home only if it is in the menu, else the profile\'s default', () => {
+@@ -160,7 +160,7 @@ test('a real team vault with no recorded owner reads as power, and its menu hide
+   const v = crm.readVault({ 'manifest.json': j(manifest) });
+   const m = FV.myMenu(p, crm.uxFor(v, null, { profile: p }), crm.sectionsFor(v.manifest), { team: true });
+   assert.deepEqual(m.items.map((x) => x.title), ['Today', 'Work board', 'People', 'Follow-ups', 'You']);
+-  assert.deepEqual(m.more.map((x) => x.title), ['Decisions', 'Hot list', 'Contacts', 'Outbox', 'Import', 'Unlinked threads', 'Tasks board']); // F16: the Tasks board, under More
++  assert.deepEqual(m.more.map((x) => x.title), ['Decisions', 'Hot list', 'Contacts', 'Outbox', 'Import', 'Unlinked threads', 'Tasks board', 'Vault']); // F16 Tasks board, F15 Vault, under More
+   assert.equal(FV.uxLine(null, p), 'Built-in for power users');
+   // Made in this browser, or its key is the trust root: owner.
+   assert.equal(FV.profileFor({ mode: 'vault', manifest, vaultRole: 'team', owns: 'created' }), 'owner');
+diff --git a/crm/tests/vault-view.test.mjs b/crm/tests/vault-view.test.mjs
+new file mode 100644
+index 0000000..a3a1001
+--- /dev/null
++++ b/crm/tests/vault-view.test.mjs
+@@ -0,0 +1,36 @@
++// F15: the Vault page's markup (crm/site/vault-view.mjs). By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { vaultPage } from '../site/vault-view.mjs';
++
++const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++const M = { schema: 'crm.vault/1', name: 'Made <up>', owner: 'Pat Maker', owner_fp: 'sha256:0123456789abcdef', access: 'people', created_at: '2026-12-15T22:00:00Z', created_by: 'CRM tool site', twin: null };
++
++test('the details: name escaped, id, owner and you, made, access, twin, marks, counts, read line; no key anywhere', () => {
++  const h = vaultPage({ esc, name: 'Made <up>', vaultId: 'abcd1234', manifest: M, owns: 'owner', counts: { People: 3, Tasks: 2 }, files: 9, readLine: "Opened from this browser's copy, checked against the vault at 00:30 UTC.", canWrite: true, appButton: true,
++    holders: { schema: 'crm.holders/1', holders: [{ fp: 'sha256:1111111111111111', kind: 'person', name: 'Bo (made up)', added_at: '2026-12-15T23:00:00Z' }, { fp: 'sha256:2222222222222222', kind: 'agent', name: 'note-taker (made up)' }] } });
++  assert.match(h, /<h1>Vault: Made &lt;up&gt;<\/h1>/);
++  assert.match(h, /abcd1234/);
++  assert.match(h, /Pat Maker <span class="small muted">\(you are its owner\)/);
++  assert.match(h, /People only, no agents/);
++  assert.match(h, /<dt>Mail twin<\/dt><dd>None/);
++  assert.match(h, /You can write to it from this browser/);
++  assert.match(h, /<dt>People<\/dt><dd>3<\/dd><dt>Tasks<\/dt><dd>2<\/dd><dt>Files read<\/dt><dd>9<\/dd>/);
++  assert.match(h, /Bo \(made up\) <span class="small muted">person, since 2026-12-15T23:00:00Z/);
++  assert.match(h, /note-taker \(made up\) <span class="small muted">agent/);
++  assert.match(h, /Opened from this browser&#39;s copy/);
++  assert.match(h, /id="vp-app"/); assert.match(h, /id="vp-reread"/);
++  assert.doesNotMatch(h, /sgit_|sha256:/, 'no key and no fingerprint on the page');
++});
++
++test('no holders file, a read-only vault, warnings, and the demo', () => {
++  const h = vaultPage({ esc, name: 'X', vaultId: 'x', manifest: { ...M, confidential: true, synthetic: true, access: undefined }, warnings: ['a <b>warning</b>'] });
++  assert.match(h, /keeps no list of who it was shared with/);
++  assert.match(h, /Read only from this browser/);
++  assert.match(h, /confidential \(asks for the passkey every time\), synthetic \(made up\)/);
++  assert.match(h, /Not said/);
++  assert.match(h, /a &lt;b&gt;warning&lt;\/b&gt;/);
++  assert.doesNotMatch(h, /id="vp-app"/);
++  const d = vaultPage({ esc, demo: true, counts: { People: 5 }, files: 3 });
++  assert.match(d, /Vault: Demo CRM/); assert.match(d, /made-up vault/); assert.doesNotMatch(d, /vp-reread/);
++});
+-- 
+2.43.0
+

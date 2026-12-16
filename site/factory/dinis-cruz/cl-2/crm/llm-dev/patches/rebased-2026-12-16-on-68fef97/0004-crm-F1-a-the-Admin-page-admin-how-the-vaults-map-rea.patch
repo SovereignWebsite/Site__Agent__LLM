@@ -1,0 +1,322 @@
+From f2573398f092c2ea0eebfb6a67ef04f702f978e0 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Wed, 16 Dec 2026 01:04:43 +0000
+Subject: [PATCH 4/5] crm: F1(a), the Admin page (#/admin): how the vaults map,
+ read only (on F17)
+
+Dinis, 15 Dec 2026: "an admin section where we put all sorts of details including specific mappings that will exist in
+side the vault (or vaults)". The conductor (00:52 UTC 16 Dec): build the read-only mappings now; the CRM-team
+observatory (F1(b)) only as a plan.
+- crm/site/admin-view.mjs: the vaults this browser keeps (You's list: name, id, kind; the open one marked); the open
+  vault's links (mail twin; who holds its key, from crm/holders.json, names and kinds); where things live (each folder,
+  two levels, its files by kind, and what the CRM reads there); the days (day folder, people, the event that covers it,
+  a record or made from the days). Never a key or a fingerprint. In the demo it says the demo is built in.
+- Menu: "Admin" at the end of an owner's More (section admin, as tasks and vault; VIEW_EXEMPT with a reason).
+- crm.mjs +0 lines.
+
+Tests: admin-view.test.mjs (3); ux-menu.test.mjs and browser-ux.cjs expect Admin at the end of an owner's More;
+browser-vault-page.cjs (+ Admin: vaults with the open one marked, where files live, no key, axe, no sideways scroll,
+at 390 and 1440). 591/591.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs                  |  4 +-
+ crm/model/schemas/crm.vault-1.json |  3 +-
+ crm/site/admin-view.mjs            | 61 ++++++++++++++++++++++++++++++
+ crm/site/app.js                    | 16 ++++++--
+ crm/site/firstvisit.mjs            |  4 +-
+ crm/tests/admin-view.test.mjs      | 34 +++++++++++++++++
+ crm/tests/browser-ux.cjs           |  4 +-
+ crm/tests/browser-vault-page.cjs   | 12 +++++-
+ crm/tests/ux-menu.test.mjs         |  4 +-
+ 9 files changed, 129 insertions(+), 13 deletions(-)
+ create mode 100644 crm/site/admin-view.mjs
+ create mode 100644 crm/tests/admin-view.test.mjs
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index c9e8c72..3413178 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -275,7 +275,7 @@ export const SECTIONS = [
+   { id: 'follow-ups', title: 'Follow-ups' }, { id: 'contacts', title: 'Contacts' }, { id: 'people', title: 'People' },
+   { id: 'outbox', title: 'Outbox' }, { id: 'import', title: 'Import' }, { id: 'threads', title: 'Unlinked threads' },
+   { id: 'inbox', title: 'Inbox' }, { id: 'calendar', title: 'Calendar' }, { id: 'drive', title: 'Drive' }, { id: 'files', title: 'Files' },
+-  { id: 'decisions', title: 'Decisions' }, { id: 'events', title: 'Events' }, { id: 'tasks', title: 'Tasks board' }, { id: 'vault', title: 'Vault' }, // F16: #/tasks; F15: #/vault
++  { id: 'decisions', title: 'Decisions' }, { id: 'events', title: 'Events' }, { id: 'tasks', title: 'Tasks board' }, { id: 'vault', title: 'Vault' }, { id: 'admin', title: 'Admin' }, // F16: #/tasks; F15: #/vault; F1(a): #/admin
+ ];
+ export const DEFAULT_SECTIONS = ['today', 'hot', 'board', 'follow-ups', 'contacts', 'people', 'outbox', 'import', 'threads'];
+ const SECTION_TITLE = new Map(SECTIONS.map((x) => [x.id, x.title]));
+@@ -2802,7 +2802,7 @@ export const VIEW_PAGES = ['waiting', 'flows', 'today', 'board', 'hot', 'follow-
+ const VIEWS_ELSEWHERE = {};
+ export function registerPageView(page, fn) { VIEWS_ELSEWHERE[page] = fn; }
+ // Menu sections with no agent view yet, and why (the drift check wants every SECTIONS id in one list or the other).
+-export const VIEW_EXEMPT = { import: 'a form that writes; nothing to read', vault: "the open vault's own details: an agent reads manifest.json and crm/holders.json", inbox: 'no model data yet (agent mail is read by emailThreads)', calendar: 'no model data yet', drive: 'no model data yet', files: 'no model data yet' };
++export const VIEW_EXEMPT = { import: 'a form that writes; nothing to read', vault: "the open vault's own details: an agent reads manifest.json and crm/holders.json", admin: "where the vault's files live and how its days map: an agent reads the vault's own paths", inbox: 'no model data yet (agent mail is read by emailThreads)', calendar: 'no model data yet', drive: 'no model data yet', files: 'no model data yet' };
+ // The agent view leads with what the human page says in one line, and lists what can be done there (cl-1.crm.sherpa's
+ // agent-view walk, via cl-1.conductor.crm, 1 Dec 2026). summary: { line, counts, next: { label, id } | null }, worked out
+ // from the view's own data, so it cannot say anything the page does not. actions: [{ id, label, who, writes, via }]:
+diff --git a/crm/model/schemas/crm.vault-1.json b/crm/model/schemas/crm.vault-1.json
+index 54760b4..475c851 100644
+--- a/crm/model/schemas/crm.vault-1.json
++++ b/crm/model/schemas/crm.vault-1.json
+@@ -89,7 +89,8 @@
+               "decisions",
+               "events",
+               "tasks",
+-              "vault"
++              "vault",
++              "admin"
+             ]
+           },
+           "title": {
+diff --git a/crm/site/admin-view.mjs b/crm/site/admin-view.mjs
+new file mode 100644
+index 0000000..7420010
+--- /dev/null
++++ b/crm/site/admin-view.mjs
+@@ -0,0 +1,61 @@
++// F1(a): the Admin page (#/admin), from More (Dinis, 15 Dec 2026: "an admin section where we put all sorts of details including
++// specific mappings that will exist in side the vault (or vaults)"). Read only, and only what this browser already holds:
++//   - the vaults this browser keeps (You's list: name, id, kind; which one is open), never a key;
++//   - the open vault's links: its mail twin, and who holds its key (crm/holders.json: names and kinds);
++//   - where things live in it: each folder, its files by kind (.json, .md, pictures, other), and what the reader takes from it;
++//   - the days: each day folder, its people, and the event that covers it (a record, or one made from the days).
++// The CRM-team observatory (F1(b)) is not here: it needs data from outside the vault, and waits on Dinis.
++// Pure: app.js passes everything in. By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++
++// What the reader takes from each folder (crm.mjs readVault and the day reader), by path prefix; the first match wins.
++export const READS = [
++  ['manifest.json', 'the vault manifest (crm.vault/1)'], ['crm/holders.json', 'who it was shared with (crm.holders/1)'],
++  ['crm/tasks/', 'tasks (crm.task/1)'], ['board/tasks/', 'board tasks (crm.task/1)'], ['crm/decisions/', 'decisions'], ['crm/initiatives/', 'initiatives'],
++  ['crm/comments/', 'comments'], ['crm/people/', 'people'], ['people/', 'people (mail twin layout)'], ['crm/orgs/', 'companies'], ['orgs/', 'companies (mail twin layout)'],
++  ['crm/leads/', 'leads'], ['crm/actions/', 'actions'], ['crm/links/', 'thread links'], ['crm/drafts/', 'email drafts'], ['crm/outbox/', 'the Outbox'],
++  ['crm/follow-up/', 'follow-up due dates and ticks'], ['crm/materials/', 'materials requests'], ['crm/picks/', 'article picks'], ['crm/events/', 'event records'],
++  ['days/', 'the days: captured people, debriefs and pictures'], ['threads/', 'mail threads'], ['ux/', 'menus and looks per person'], ['crm/', 'other CRM records'],
++];
++const kindOf = (p) => (/\.json$/i.test(p) ? 'json' : /\.md$/i.test(p) ? 'md' : /\.(png|jpe?g|webp|gif)$/i.test(p) ? 'picture' : 'other');
++export function readsFor(path) { return READS.find(([pre]) => (pre.endsWith('/') ? path.startsWith(pre) : path === pre))?.[1] || 'not read by the CRM'; }
++
++// paths: every path the open vault holds (the page's own read; pictures are listed by the day reader). -> folders, two levels.
++export function folderMap(paths) {
++  const by = new Map();
++  for (const p of paths || []) {
++    const parts = String(p).split('/'), folder = parts.length > 2 ? parts.slice(0, 2).join('/') + '/' : parts.length === 2 ? parts[0] + '/' : '(top)';
++    const at = by.get(folder) || { folder, json: 0, md: 0, picture: 0, other: 0, reads: readsFor(parts.length > 1 ? folder : p) };
++    at[kindOf(p)]++; by.set(folder, at);
++  }
++  return [...by.values()].sort((a, b) => a.folder.localeCompare(b.folder));
++}
++
++// days: [{ day, people: [slug] }]; events: gatherings(v). -> [{ day, folder, people, event }]
++export function dayMap(days, events) {
++  return (days || []).map((d) => {
++    const e = (events || []).find((g) => d.day >= g.starts && d.day <= g.ends);
++    return { day: d.day, folder: `days/${d.day}/`, people: d.people || [], event: e ? { id: e.id, name: e.name, derived: !!e.derived } : null };
++  }).sort((a, b) => b.day.localeCompare(a.day));
++}
++
++export function adminPage({ esc, demo = false, vaultName = '', vaultId = '', manifest = null, holders = null, browserVaults = [], paths = [], days = [], events = [] }) {
++  const m = manifest || {}, folders = folderMap(paths), dm = dayMap(days, events);
++  const hs = Array.isArray(holders?.holders) ? holders.holders.filter((h) => h && typeof h.name === 'string') : null;
++  const n = (x, one, many) => `${x} ${x === 1 ? one : many}`;
++  return `<h1>Admin</h1>
++  <p class="lead">How ${demo ? 'the demo' : 'your vaults'} map${demo ? 's' : ''} together, read from what this browser holds. Nothing here writes, and no key is shown.</p>
++  <section aria-labelledby="ad-vaults"><h2 id="ad-vaults">Vaults this browser keeps</h2>
++  ${demo ? '<p class="muted">In the demo, none: it is built into this site.</p>' : browserVaults.length ? `<table class="grid"><thead><tr><th scope="col">Name</th><th scope="col">Id</th><th scope="col">Kind</th><th scope="col">Here</th></tr></thead><tbody>
++  ${browserVaults.map((b) => `<tr><td>${esc(b.name || b.id)}</td><td class="mono small">${esc(b.id)}</td><td>${esc(b.role === 'crm' ? 'CRM vault' : b.role === 'personal' ? 'your personal vault' : String(b.role || '–'))}</td><td>${b.id === vaultId ? 'open now' : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">None kept on this browser; vaults opened by key are listed under You once kept.</p>'}</section>
++  ${demo ? '' : `<section aria-labelledby="ad-links"><h2 id="ad-links">${esc(vaultName || vaultId)}: its links</h2><dl class="facts vp-facts">
++    <dt>Mail twin</dt><dd>${m.twin && m.twin.vault ? `<span class="mono">${esc(String(m.twin.vault))}</span>` : 'None'}</dd>
++    <dt>Who holds its key</dt><dd>${hs == null ? 'No list kept in this vault' : hs.length ? hs.map((h) => `${esc(h.name)} <span class="small muted">(${h.kind === 'agent' ? 'agent' : 'person'})</span>`).join(', ') + ', and the owner' : 'Only the owner'}</dd>
++  </dl></section>`}
++  <section aria-labelledby="ad-where"><h2 id="ad-where">Where things live</h2>
++  ${folders.length ? `<table class="grid ad-folders"><thead><tr><th scope="col">Folder</th><th scope="col">Files</th><th scope="col">What the CRM reads there</th></tr></thead><tbody>
++  ${folders.map((f) => `<tr><td class="mono small">${esc(f.folder)}</td><td class="small">${[f.json && n(f.json, 'record', 'records'), f.md && n(f.md, 'note', 'notes'), f.picture && n(f.picture, 'picture', 'pictures'), f.other && `${f.other} other`].filter(Boolean).join(', ')}</td><td>${esc(f.reads)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No files read.</p>'}</section>
++  <section aria-labelledby="ad-days"><h2 id="ad-days">The days</h2>
++  ${dm.length ? `<table class="grid"><thead><tr><th scope="col">Day</th><th scope="col">Folder</th><th scope="col">People</th><th scope="col">Event</th></tr></thead><tbody>
++  ${dm.map((d) => `<tr><td><a href="#/debriefs/${esc(d.day)}">${esc(d.day)}</a></td><td class="mono small">${esc(d.folder)}</td><td>${d.people.length}</td><td>${d.event ? `<a href="#/event/${encodeURIComponent(d.event.id)}">${esc(d.event.name)}</a>${d.event.derived ? ' <span class="small muted">(made from the days)</span>' : ''}` : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No day folders in this vault.</p>'}</section>
++  <p class="small muted">The CRM team's own state (each agent, what it is doing) is not here yet: it needs data from outside the vault, and waits on Dinis.</p>`;
++}
+diff --git a/crm/site/app.js b/crm/site/app.js
+index c8d0346..4dbca72 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -12,6 +12,8 @@ import { keyKind, openVault, readAll, readWithCopy, merge, whyNotWritable, write
+ import * as STALE from './stale.mjs'; // no silent overwrite: the vault is checked before each write (R17 S4)
+ import * as WR from './writeresult.mjs'; // whether a write went through, said where it was pressed (Dinis, 8 Dec)
+ import { identity, existingIdentity, keep, recall, forget, kept } from './pki.js';
++import * as AD from './admin-view.mjs'; // F1(a): the Admin page, the vault mappings
++import { allDebriefs as allDebriefs_, debriefDays as debriefDays_ } from './debriefs.mjs';
+ import * as VP from './vault-view.mjs'; // F15: the Vault page
+ import * as KB from './tasks-board.mjs'; // F16: the Tasks board
+ import * as CACHE from './vault-cache.mjs'; // C1: this browser's sealed copy of a remembered vault, so a reload does not read it all again
+@@ -1976,7 +1978,7 @@ function wireActions() {
+ // Where you have been (Dinis Cruz, 1 Dec 2026: "breadcrumbs or even where I was, like trail ... I arrive here from the
+ // contacts ... but the only link back is to the lead board"). Kept for this tab only (sessionStorage), never sent.
+ const TRAIL_KEY = 'crm.trail', TRAIL_MAX = 8;
+-const PAGE_TITLES = { decisions: 'Decisions', welcome: 'Welcome', for: 'For you', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', tasks: 'Tasks board', vault: 'Vault', initiatives: 'Initiatives', me: 'You', open: 'Open with a vault key', draft: 'Draft', create: 'Make a vault' };
++const PAGE_TITLES = { decisions: 'Decisions', welcome: 'Welcome', for: 'For you', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', tasks: 'Tasks board', vault: 'Vault', admin: 'Admin', initiatives: 'Initiatives', me: 'You', open: 'Open with a vault key', draft: 'Draft', create: 'Make a vault' };
+ function readTrail() { try { const t = JSON.parse(sessionStorage.getItem(TRAIL_KEY) || '[]'); return Array.isArray(t) ? t.filter((e) => e && typeof e.h === 'string' && e.h.startsWith('#/')) : []; } catch { return []; } }
+ function pageTitle(page, id, query) {
+   if (page === 'company') return V?.orgs.find((o) => o.id === id)?.name || 'Company';
+@@ -2073,6 +2075,14 @@ function boardItemsSections() {
+   <p><a class="button quiet" href="#/decisions">${dec.length > 3 ? `All ${dec.length} on Decisions` : 'Open Decisions'}</a></p></section>` : ''}`;
+ }
+ function board() { return (design() === 'board' ? boardColumns() : boardTable()) + boardItemsSections(); }
++// F1(a): the Admin page (#/admin, admin-view.mjs): the vaults this browser keeps, the open vault's links, where its files live,
++// and its days. Read only; never a key.
++async function adminDetailsPage() {
++  if (!V) return '<h1>Admin</h1><p class="muted">Open a vault first.</p>';
++  const demo = MODE === 'demo', list = demo ? [] : await ME.vaults().catch(() => []);
++  const deb = allDebriefs_(V), days = debriefDays_(V).map((day) => ({ day, people: [...new Set(deb.filter((d) => d.date === day && d.kind === 'person').map((d) => d.slug))] }));
++  return AD.adminPage({ esc, demo, vaultName: VAULT_NAME, vaultId: VAULT_ID || '', manifest: CRM_MANIFEST, holders: V.holders, browserVaults: list.map((b) => ({ id: b.id, name: b.name, role: b.role })), paths: Object.keys(FILES || {}), days, events: EV.gatherings(V) });
++}
+ // F15: the Vault page (#/vault, vault-view.mjs): the open vault's details, read only; never a key.
+ function vaultDetailsPage() {
+   if (!V) return '<h1>Vault</h1><p class="muted">Open a vault first.</p>';
+@@ -2400,7 +2410,7 @@ async function agentView(page, query, kind) {
+ const agentViewLinks = (page) => ((VIEW_PAGES.includes(page) || AGENT_ONLY(page)) && !NO_HUMAN_PAGE.includes(page) ? `<p class="agent-view-links muted small">For agents: this page as <a href="#/${page}?view=agent">JSON</a> or <a href="#/${page}?view=md">Markdown</a>.</p>` : '');
+ 
+ // The pages a route can name; anything else is "That page is not here", never a silent Lead board.
+-const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread', 'search', 'home', 'tasks', 'vault'];
++const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread', 'search', 'home', 'tasks', 'vault', 'admin'];
+ const knownPage = (page) => KNOWN_PAGES.includes(page || '') || AV.AGENT_PAGES.includes(page) || NO_HUMAN_PAGE.includes(page);
+ const notHerePage = (path) => { const shown = path.length > 40 ? path.slice(0, 39) + '…' : path;
+   return `<h1>That page is not here</h1>
+@@ -2433,7 +2443,7 @@ async function route() {
+   if (page && demoMemberOn()) { const st = dmStore(); if (st && page !== 'me') FV.noteSeen(st, DM_SEEN, 'visited', '#' + path); }
+   else if (page && !(page === 'me' && demoMember(query))) FV.noteSeen(store(), VAULT_ID, 'visited', '#' + path); // for done_when visited (Next for you); never from the demo member's You
+   if (!page || page === 'today' || page === 'welcome') SEEN_VAULT_CREATED = (await ME.vaults().catch(() => [])).some((x) => x.role === 'crm' || x.role === 'personal');
+-  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'tasks' ? tasksBoardPage(query) : page === 'vault' ? vaultDetailsPage() : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'home' ? (V ? HV.homePage(V, { name: VAULT_NAME, recent: (() => { const r = dashboard(CV(), NOW, { me: me() }).recent.slice(0, 5); return r.length ? recentList(r) : ''; })() }) : '<h1>Home</h1><p class="muted">Open a vault first.</p>') : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
++  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'tasks' ? tasksBoardPage(query) : page === 'vault' ? vaultDetailsPage() : page === 'admin' ? await adminDetailsPage() : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'home' ? (V ? HV.homePage(V, { name: VAULT_NAME, recent: (() => { const r = dashboard(CV(), NOW, { me: me() }).recent.slice(0, 5); return r.length ? recentList(r) : ''; })() }) : '<h1>Home</h1><p class="muted">Open a vault first.</p>') : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
+   setHTML($('#main'), newKeyPanel() + pendingPanel() + body + (knownPage(page) ? agentViewLinks(page || 'today') : ''));
+   if (PENDING && !$('#pending')) ($('#main h1') ? addHTML($('#main h1'), 'afterend', pendingAway()) : addHTML($('#main'), 'afterbegin', pendingAway()));
+   // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
+diff --git a/crm/site/firstvisit.mjs b/crm/site/firstvisit.mjs
+index 4f83a72..f04c2f5 100644
+--- a/crm/site/firstvisit.mjs
++++ b/crm/site/firstvisit.mjs
+@@ -140,8 +140,8 @@ export function keepAll(profile, menu, usable, opts = {}) {
+ }
+ // The pages this site has, by menu id (the app's menu and the agent views share it).
+ // The pages' own names, for a page the vault's menu does not list (sectionsFor gives the rest).
+-export const MENU_TITLES = { decisions: 'Decisions', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', tasks: 'Tasks board', vault: 'Vault' };
+-export const MENU_HREFS = { me: '#/me', decisions: '#/decisions', today: '#/today', hot: '#/hot', board: '#/board', 'follow-ups': '#/follow-ups', contacts: '#/contacts', people: '#/people', outbox: '#/outbox', import: '#/import', threads: '#/threads', tasks: '#/tasks', vault: '#/vault' }; // tasks: F16's board; vault: F15's Vault page
++export const MENU_TITLES = { decisions: 'Decisions', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', tasks: 'Tasks board', vault: 'Vault', admin: 'Admin' };
++export const MENU_HREFS = { me: '#/me', decisions: '#/decisions', today: '#/today', hot: '#/hot', board: '#/board', 'follow-ups': '#/follow-ups', contacts: '#/contacts', people: '#/people', outbox: '#/outbox', import: '#/import', threads: '#/threads', tasks: '#/tasks', vault: '#/vault', admin: '#/admin' }; // tasks: F16's board; vault: F15's Vault page; admin: F1(a)
+ // The menu a person sees, from the model's uxFor (or null) and the vault's sections (the model's sectionsFor).
+ export const myMenu = (profile, ux, sections, opts = {}) => menuFor(profile, ux, (sections || []).filter((x) => MENU_HREFS[x?.id]), opts);
+ // The same menu for the agent views (org-task0044: /app/agent/ shows the menu the person sees).
+diff --git a/crm/tests/admin-view.test.mjs b/crm/tests/admin-view.test.mjs
+new file mode 100644
+index 0000000..dd25318
+--- /dev/null
++++ b/crm/tests/admin-view.test.mjs
+@@ -0,0 +1,34 @@
++// F1(a): the Admin page's markup and mappings (crm/site/admin-view.mjs). By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as AD from '../site/admin-view.mjs';
++
++const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++
++test('folders: two levels, files by kind, what the CRM reads there', () => {
++  const f = AD.folderMap(['manifest.json', 'crm/tasks/a.json', 'crm/tasks/b.json', 'crm/holders.json', 'days/2026-12-15/people/ada/record.json', 'days/2026-12-15/people/ada/debrief.md', 'notes.txt']);
++  const by = Object.fromEntries(f.map((x) => [x.folder, x]));
++  assert.equal(by['crm/tasks/'].json, 2); assert.equal(by['crm/tasks/'].reads, 'tasks (crm.task/1)');
++  assert.equal(by['days/2026-12-15/'].json, 1); assert.equal(by['days/2026-12-15/'].md, 1); assert.match(by['days/2026-12-15/'].reads, /the days/);
++  assert.equal(by['(top)'].json, 1); assert.equal(by['(top)'].other, 1);
++  assert.equal(AD.readsFor('crm/holders.json'), 'who it was shared with (crm.holders/1)');
++  assert.equal(AD.readsFor('elsewhere/x.json'), 'not read by the CRM');
++});
++
++test('days map to their folder, people and covering event, newest first', () => {
++  const d = AD.dayMap([{ day: '2026-12-14', people: ['a'] }, { day: '2026-12-15', people: ['a', 'b'] }], [{ id: 'ev1', name: 'Made-up Summit', starts: '2026-12-15', ends: '2026-12-16' }, { id: 'days-2026-12-14', name: '14 Dec', starts: '2026-12-14', ends: '2026-12-14', derived: true }]);
++  assert.deepEqual(d.map((x) => [x.day, x.folder, x.people.length, x.event.id, x.event.derived]), [['2026-12-15', 'days/2026-12-15/', 2, 'ev1', false], ['2026-12-14', 'days/2026-12-14/', 1, 'days-2026-12-14', true]]);
++});
++
++test('the page: browser vaults with the open one marked, links, holders, escaped; no key; the demo', () => {
++  const h = AD.adminPage({ esc, vaultName: 'Made <up>', vaultId: 'v1', manifest: { twin: { vault: 'tw1' } }, holders: { holders: [{ name: 'Bo (made up)', kind: 'person', fp: 'sha256:1111111111111111' }, { name: 'note-taker', kind: 'agent' }] },
++    browserVaults: [{ id: 'v1', name: 'Made <up>', role: 'crm' }, { id: 'p1', name: 'Mine', role: 'personal' }], paths: ['crm/tasks/a.json'], days: [], events: [] });
++  assert.match(h, /<td>Made &lt;up&gt;<\/td><td class="mono small">v1<\/td><td>CRM vault<\/td><td>open now<\/td>/);
++  assert.match(h, /your personal vault/);
++  assert.match(h, /tw1/);
++  assert.match(h, /Bo \(made up\) <span class="small muted">\(person\)<\/span>, note-taker <span class="small muted">\(agent\)<\/span>, and the owner/);
++  assert.match(h, /No day folders/);
++  assert.doesNotMatch(h, /sha256:|sgit_/);
++  const d = AD.adminPage({ esc, demo: true, paths: ['manifest.json'] });
++  assert.match(d, /it is built into this site/); assert.doesNotMatch(d, /its links/);
++});
+diff --git a/crm/tests/browser-ux.cjs b/crm/tests/browser-ux.cjs
+index 9469a26..7d808a9 100644
+--- a/crm/tests/browser-ux.cjs
++++ b/crm/tests/browser-ux.cjs
+@@ -30,7 +30,7 @@ async function context(b, width, ux) {
+   return { ctx, p };
+ }
+ // The demo's menu without the file's sections, in its order; then Decisions, which an owner always keeps.
+-const MORE = 'Hot list,Follow-ups,Contacts,People,Outbox,Import,Unlinked threads,Decisions,Tasks board,Vault'; // F16 Tasks board and F15 Vault end More
++const MORE = 'Hot list,Follow-ups,Contacts,People,Outbox,Import,Unlinked threads,Decisions,Tasks board,Vault,Admin'; // F16 Tasks board and F15 Vault end More
+ const menuOf = (p) => p.$$eval('header.bar nav > a', (as) => as.map((a) => a.textContent.trim()));
+ const moreOf = (p) => p.$$eval('header.bar nav .nav-more-panel a', (as) => as.map((a) => a.textContent.trim()));
+ const text = async (p, sel) => ((await p.textContent(sel).catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+@@ -44,7 +44,7 @@ const opener = async (p, width) => { if (width < 641 && await p.isVisible('.menu
+       await go(p, BASE + '#/today'); await settle(p, 'header.bar nav a[href="#/me"]');
+       check((await menuOf(p)).join(',') === 'Decisions,Today,Lead board,People,You', `${width} no file: menu ${(await menuOf(p)).join(', ')}`);
+       // org-task0087: nothing the owner may use leaves the menu; the demo's other sections are under More.
+-      check((await moreOf(p)).join(',') === 'Hot list,Follow-ups,Contacts,Outbox,Import,Unlinked threads,Tasks board,Vault', `${width} no file: More ${(await moreOf(p)).join(', ')}`);
++      check((await moreOf(p)).join(',') === 'Hot list,Follow-ups,Contacts,Outbox,Import,Unlinked threads,Tasks board,Vault,Admin', `${width} no file: More ${(await moreOf(p)).join(', ')}`);
+       // org-task0088 (b): Add your first contact's Add a company lands on the board with its form open and focused.
+       await go(p, BASE + '#/board?add=1'); await settle(p, '#add-org');
+       check(await p.$eval('#add-org', (f) => f.closest('details').open) && await p.evaluate(() => document.activeElement?.id) === 'o-name', `${width} #/board?add=1: the Add a company form is not open with focus in it`);
+diff --git a/crm/tests/browser-vault-page.cjs b/crm/tests/browser-vault-page.cjs
+index b9cbff3..6566af5 100644
+--- a/crm/tests/browser-vault-page.cjs
++++ b/crm/tests/browser-vault-page.cjs
+@@ -61,9 +61,19 @@ function setup() {
+     await P.click('#vp-reread');
+     await P.waitForFunction(() => /Read in this browser/.test(document.querySelector('#foot-vault')?.textContent || ''), null, { timeout: 30000 }).catch(() => {});
+     check(/Vault: Vault page \(made up\)/.test(await P.textContent('main h1')), `${width}: Read again stays on the Vault page`);
++    // F1(a): the Admin page, from More
++    check(menu.some(([tx, h]) => tx === 'Admin' && h === '#/admin'), `${width}: More has Admin`);
++    await go(P, BASE + '#/admin'); await settle(P, '#ad-where');
++    const adm = await P.textContent('#main');
++    check(/Vault page \(made up\)\s*/.test(adm) && /open now/.test(adm) && /manifest\.json|\(top\)/.test(adm) && /the vault manifest/.test(adm), `${width}: Admin lists this browser's vaults (open one marked) and where files live`);
++    check(!(await P.content()).includes(made.secret), `${width}: no vault key on the Admin page`);
++    const axA = (await new AxeBuilder({ page: P }).include('#main').analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`);
++    check(!axA.length, `${width}: axe finds nothing on Admin (${axA.join(', ')})`);
++    const wideA = await P.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
++    check(wideA <= 0, `${width}: Admin does not scroll sideways (${wideA} px over)`);
+     await ctx.close();
+   }
+   await b.close();
+-  console.log(errors.length ? `FAIL: ${errors.join(' | ')}` : 'PASS: browser-vault-page (demo says made up; More has Vault; name, id, owner, access, counts; no key in the page; Open in the vault app the F6 way; Read again; axe, no sideways scroll; 390 and 1440)');
++  console.log(errors.length ? `FAIL: ${errors.join(' | ')}` : 'PASS: browser-vault-page (demo says made up; More has Vault; name, id, owner, access, counts; no key in the page; Open in the vault app the F6 way; Read again; axe, no sideways scroll; F1(a) Admin: vaults, open one marked, where files live, no key, axe; 390 and 1440)');
+   process.exit(errors.length ? 1 : 0);
+ })().catch((e) => { console.log('FAILED', e.message.replace(/sgit_\w+_[0-9a-z]{16,}/g, '[MASKED]')); process.exit(1); });
+diff --git a/crm/tests/ux-menu.test.mjs b/crm/tests/ux-menu.test.mjs
+index eedff7f..6eda28d 100644
+--- a/crm/tests/ux-menu.test.mjs
++++ b/crm/tests/ux-menu.test.mjs
+@@ -49,7 +49,7 @@ test('the menu rule: Today and You kept, unusable pages skipped, More in file or
+   assert.deepEqual(FV.menuFor('member', { from: 'built-in member', sections: ['board', 'people'], more: ['hot'] }, NO_TODAY).items.map((x) => x.id), ['today', 'board', 'me'], 'before the model adds it: Today first all the same');
+   assert.deepEqual(FV.menuFor('invitee', ux, MEMBER), { items: [], more: [] }, 'no menu for an invitee until a vault is open');
+   assert.equal(FV.menuFor('owner', ux, ALL).items[0].title, 'Lead board', 'the owner keeps the menu\'s own names');
+-  assert.deepEqual(FV.menuFor('owner', { from: 'ux/p.json', sections: ['board'], more: ['hot'] }, S(['today', 'board', 'hot'])).more.map((x) => x.id), ['hot', 'decisions', 'people', 'follow-ups', 'contacts', 'outbox', 'import', 'threads', 'tasks', 'vault'], 'an owner keeps Decisions and People, and every other page, under More');
++  assert.deepEqual(FV.menuFor('owner', { from: 'ux/p.json', sections: ['board'], more: ['hot'] }, S(['today', 'board', 'hot'])).more.map((x) => x.id), ['hot', 'decisions', 'people', 'follow-ups', 'contacts', 'outbox', 'import', 'threads', 'tasks', 'vault', 'admin'], 'an owner keeps Decisions and People, and every other page, under More');
+ });
+ 
+ test('home: the UX\'s home only if it is in the menu, else the profile\'s default', () => {
+@@ -160,7 +160,7 @@ test('a real team vault with no recorded owner reads as power, and its menu hide
+   const v = crm.readVault({ 'manifest.json': j(manifest) });
+   const m = FV.myMenu(p, crm.uxFor(v, null, { profile: p }), crm.sectionsFor(v.manifest), { team: true });
+   assert.deepEqual(m.items.map((x) => x.title), ['Today', 'Work board', 'People', 'Follow-ups', 'You']);
+-  assert.deepEqual(m.more.map((x) => x.title), ['Decisions', 'Hot list', 'Contacts', 'Outbox', 'Import', 'Unlinked threads', 'Tasks board', 'Vault']); // F16 Tasks board, F15 Vault, under More
++  assert.deepEqual(m.more.map((x) => x.title), ['Decisions', 'Hot list', 'Contacts', 'Outbox', 'Import', 'Unlinked threads', 'Tasks board', 'Vault', 'Admin']); // F16 Tasks board, F15 Vault, F1(a) Admin, under More
+   assert.equal(FV.uxLine(null, p), 'Built-in for power users');
+   // Made in this browser, or its key is the trust root: owner.
+   assert.equal(FV.profileFor({ mode: 'vault', manifest, vaultRole: 'team', owns: 'created' }), 'owner');
+-- 
+2.43.0
+
