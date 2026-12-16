@@ -1,0 +1,45 @@
+From 1501760d1300c0f1011a2d4572e076301379cd42 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Wed, 16 Dec 2026 02:11:40 +0000
+Subject: [PATCH] tests only: browser-ask-public waits by locator, so it runs
+ on CI's Playwright 1.49.1 / Chromium 131 (on L1a)
+
+On Playwright 1.49.1 page.waitForFunction evaluates a string, which the public Ask page's CSP (no 'unsafe-eval') refuses:
+EvalError, and the test failed in CI's Chromium 131 (infra's finding, 01:50 UTC 16 Dec; lib/go.cjs warns of the same). Its
+two waits on #ask-status are now locators (matched without eval), as browser-ask's are.
+
+Run on both Playwright 1.49.1 / Chromium 131.0.6778.33 (CI's) and this container's own: browser-ask, ask-agent, ask-public,
+vault-app-ask, vault-app-agent and ask-notes all pass; recent-words and routes pass on 131 too.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/tests/browser-ask-public.cjs | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/crm/tests/browser-ask-public.cjs b/crm/tests/browser-ask-public.cjs
+index 201531d..9757b88 100644
+--- a/crm/tests/browser-ask-public.cjs
++++ b/crm/tests/browser-ask-public.cjs
+@@ -103,7 +103,7 @@ const box = (p) => p.evaluate(() => { const m = document.querySelector('main') |
+       const before = B.reqs.length;
+       await B.p.click('#ask-toggle');
+       await B.p.waitForSelector('#ask:not([hidden]) #ask-status');
+-      await B.p.waitForFunction(() => /model/i.test(document.querySelector('#ask-status')?.textContent || ''));
++      await B.p.locator('#ask-status').filter({ hasText: /model/i }).first().waitFor({ state: 'attached' }); // a locator: no eval under the page's CSP (Playwright 1.49, CI)
+       const after = B.reqs.slice(before);
+       check(tag, 'the press loads the panel\'s stylesheet, code and the page\'s index.json, from this site only', after.includes(ORIGIN + '/app/ask-public.css') && after.includes(ORIGIN + '/app/ask.js') && after.includes(ORIGIN + url + 'index.json') && after.every((u) => u.startsWith(ORIGIN)), JSON.stringify(after.filter((u) => !u.startsWith(ORIGIN))));
+       check(tag, 'with no model, the panel says so', /no model|not a model|built into/i.test(await B.p.textContent('#ask')));
+@@ -115,7 +115,7 @@ const box = (p) => p.evaluate(() => { const m = document.querySelector('main') |
+       // With a stand-in for Chrome's built-in model: a question sends the page's own text.
+       const C = await load(ctx, url, true, STAND_IN);
+       await C.p.click('#ask-toggle');
+-      await C.p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status')?.textContent || '')); // S12's head line (was "Ready.")
++      await C.p.locator('#ask-status').filter({ hasText: /Nothing is sent until you press Ask/ }).first().waitFor({ state: 'attached' }); // S12's head line (was "Ready."); a locator: no eval under the CSP
+       await C.p.fill('#ask-q', 'What is this page about?'); await C.p.click('#ask-go');
+       await C.p.waitForSelector('.ask-answers li .ask-label');
+       const sent = JSON.stringify(await C.p.evaluate(() => window.__prompts));
+-- 
+2.43.0
+
