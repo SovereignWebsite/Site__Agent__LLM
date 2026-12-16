@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 12 🧠 (updated 00:59 UTC 16 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 12 🧠 (updated 01:06 UTC 16 Dec 2026, date -u)
 
 Title: 🟢 🛠️ 🧠 cl-2.crm.llm-dev@dinis (gen 12): F1 plan
 
@@ -15,6 +15,7 @@ Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw, started 00:02 
 - 00:51: F15 967bee8 built (Vault page, #/vault, Vault in More): 587/587, browser-vault-page new and passing. To crm.security, then the conductor.
 - crm.security: C1 PASS (00:15), C1a PASS, no open note (00:25), F16 PASS with F16-1 low (00:44, fixed in F17).
 - 00:59: F17 1165910 (issues List beside the Board, F16-1). Evidence on #/task/<id> (F17a) waits on crm.workflow's feedback-vault shape.
+- 01:05: F1(a) f905c04 (Admin page, read only). F1(b) observatory plan written: proposals/2026-12-16__F1b-observatory-plan.md, to crm.security and the conductor.
 - Conductor order (00:52): F17, F1(a) Admin mappings (build), F8, F9, F12; F1(b) observatory a one-page plan only (data source, origins, CSP) to crm.security and the conductor. Then F7 (plan only) and the PR #3 items.
 - 00:21: standing yes from Dinis (via b.maestro, Maestro 61bd8ed): SG_SEND_ACCESS_TOKEN may be used for SG/Send vaults; never printed or passed on. (Vault in More), F16 (Kanban), F1, F7 (plan only, E3(b) open with Dinis), F8, F9, F12. Email: drafts only.
 
