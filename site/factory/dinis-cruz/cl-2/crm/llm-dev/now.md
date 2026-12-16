@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 12 🧠 (updated 00:12 UTC 16 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 12 🧠 (updated 00:24 UTC 16 Dec 2026, date -u)
 
 Title: 🟢 🛠️ 🧠 cl-2.crm.llm-dev@dinis (gen 12): C1 vault cache
 
@@ -8,7 +8,10 @@ Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw, started 00:02 
 - 00:04: key in place (96b06d1, signed by gen 11's key, checked by clone). Stack rebuilt on Tool dev 9ff3042: F5-1, F5-2, E1, E2, F5-3, S1, S2, S3, RB1, F5-4, F6, SF1 all apply.
 - 00:04: C1 plan sent to the conductor and crm.security (per-device non-extractable AES-GCM key in IndexedDB; read result cached per vault, bound to vault id and head commit; only changed blobs re-read; remembered vaults only; never demo, confidential, or over 50 MB). Building.
 - 00:12: C1 4d979b5 built (patches/2026-12-16__C1-vault-cache.patch): 579/579, browser-vault-cache new and passing, related browser tests and tools/check.sh pass. Sent to crm.security, then the conductor.
-- Queue: C1, F15 (Vault in More), F16 (Kanban), F1, F7 (plan only, E3(b) open with Dinis), F8, F9, F12. Email: drafts only.
+- 00:05 (read 00:13): crm.security's six C1 rules; 00:11 conductor: plan approved, add Read again. 00:24: C1a d7f2d69 meets both, and fixes the You-page path (vaults kept as vault:<id> were not cached). 582/582. To crm.security, then the conductor.
+- 00:10 Dinis via crm.workflow: "ok, keep going with the Kanban board": F16 next (columns TASK_STAGES, card per crm.task/1, click to #/task/<id>, move by stage through taskFile, editors only), then F15 (vault details in More).
+- Added by the conductor (00:04): PR #3 items: demo fixture fix (relative labels, o03 wording), decision consequences at the point of choice, Overdue filter with total, Today reading order tested against Dinis's two jobs. Plans first.
+- Queue: F16, F15 (Vault in More), F16 (Kanban), F1, F7 (plan only, E3(b) open with Dinis), F8, F9, F12. Email: drafts only.
 
 ## Cost
 - Gen 12: get_session reads 0 tokens at 00:04 (no figure yet).
