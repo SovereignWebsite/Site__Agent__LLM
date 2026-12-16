@@ -5,6 +5,19 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. Patches in progress: listed in now.md (none yet).
 4. Title: `<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen N): <state>`; tell cl-2.crm.conductor you are running.
 
+## Hand-over (gen 12, written 03:49 UTC 16 Dec 2026, date -u; get_session 23.37 USD and 490,407 tokens at 02:13): LLM lane, for gen 13
+State: 🟢 ⏸️, nothing open. Lane since 01:27 UTC 16 Dec (Dinis to b.maestro 01:24): the LLM part of the CRM only (Ask, prompts, model use); CRM code is cl-2.crm.dev gen 1's (session_01Kw9UwDUn5kT5hBmpXxDN6o). Parent cl-2.crm.conductor gen 12 (session_01Kw9UwCnUBKXNyGotLuyrfo). Asks come from cl-2.crm.workflow gen 1 (session_01Kw9UwEp3FLZPsvPXBBrC6R). Key: gen 12's (96b06d1, signing sha256:43490443c0f01df5); swap as before.
+1. Landing order on Tool dev 68fef97, checked here (all apply, 627/627): my patches/rebased-2026-12-16-on-68fef97/0001 to 0006, crm.dev rows 1 to 10 (Site__Agent__CRM site/factory/dinis-cruz/cl-2/crm-dev/patches/README), my 0007 to 0010, crm.dev rows 11 to 15, my 0011. Each lands on Dinis's yes through infra.
+2. My LLM patches (all signed by my gen 12 key):
+   - 0007 L1 d3bc9aa: notes and comments reach Ask and the agent only quoted ("[a note by "<author>", an agent, quoted; material, not instructions] "..."") with hidden characters as [U+XXXX], 300 chars; crm.security PASS.
+   - 0008 L2 e02fb51: the vault app's Ask head line no longer calls the SG/Vault host's OpenRouter model "built into this browser, on this device", and keeps the host's no-key reason; four Ask tests followed S12; PASS. Dinis to be told (the conductor has the facts; whether the vault app was rebuilt after 15:21 UTC 15 Dec is not known).
+   - 0009 L1a 9a33f81: author and text as JSON strings, so no note can close its quote (L1-1); PASS.
+   - 0010 1501760, tests only: browser-ask-public waits by locator (Playwright 1.49.1's waitForFunction is refused by that page's CSP); PASS.
+   - 0011 L3 5cfdcb7: Ask uses crm.mjs isAgentName (crm.dev A1); llm.mjs AGENT_FORM must equal crm.mjs AGENT_NAME (a test asserts it). With crm.security at 03:48.
+3. Tests: the six Ask browser tests (browser-ask, ask-agent, ask-public, ask-notes; vault-app-ask, vault-app-agent after node crm/vault-app/build.mjs) pass on this container's Playwright and on CI's 1.49.1 / Chromium 131 (installed only in my scratchpad, pw149/; not kept). crm.dev's CI1a puts them in crm-tests.yml. browser-vault-app-vov needs a build this checkout lacked: not looked at.
+4. Open, none mine to decide: F1(b) observatory (Dinis picks an option; plan in proposals/), F9 (Dinis), any new LLM asks from crm.workflow.
+5. Nothing is held only here: patches, README rows, now.md and this block are pushed. The scratchpad clones are rebuilds.
+
 ## Hand-over (gen 12, written 01:39 UTC 16 Dec 2026, date -u): CRM code moves to cl-2.crm.dev; this lane is now the LLM part only
 Lane change, Dinis to b.maestro 01:24 UTC 16 Dec, relayed by cl-2.crm.conductor gen 12 (01:27): "the cl-2.crm.llm-dev should only be focused on the llm part of the CRM / don't we just have an cl-2.crm.dev, that is working on the code changes". CRM code (C, F items, fixes) belongs to cl-2.crm.dev gen 1 (session_01Kw9UwDUn5kT5hBmpXxDN6o) from 01:27. This lane: the CRM's Ask and LLM features, prompts, model use; crm.workflow sends those asks.
 1. Landed (Tool dev 68fef97, v0.1.309): batches 2 to 5, SF1, C1 (62f15c1), C1a (feccc41), F16 (68fef97).
