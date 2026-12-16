@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 12 🧠 (updated 00:51 UTC 16 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 12 🧠 (updated 00:59 UTC 16 Dec 2026, date -u)
 
 Title: 🟢 🛠️ 🧠 cl-2.crm.llm-dev@dinis (gen 12): F1 plan
 
@@ -13,10 +13,13 @@ Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw, started 00:02 
 - Added by the conductor (00:04): PR #3 items: demo fixture fix (relative labels, o03 wording), decision consequences at the point of choice, Overdue filter with total, Today reading order tested against Dinis's two jobs. Plans first.
 - 00:42: F16 983d84b built (Tasks board, #/tasks): 585/585, browser-tasks-board new and passing at 390, 900, 1440 with axe. To crm.security, then the conductor; crm.workflow told it can be walked once landed.
 - 00:51: F15 967bee8 built (Vault page, #/vault, Vault in More): 587/587, browser-vault-page new and passing. To crm.security, then the conductor.
-- Queue: F1 (Admin: vault mappings and the CRM team observatory; plan first), F7 (plan only), F8, F9, F12, then the PR #3 items (Vault in More), F16 (Kanban), F1, F7 (plan only, E3(b) open with Dinis), F8, F9, F12. Email: drafts only.
+- crm.security: C1 PASS (00:15), C1a PASS, no open note (00:25), F16 PASS with F16-1 low (00:44, fixed in F17).
+- 00:59: F17 1165910 (issues List beside the Board, F16-1). Evidence on #/task/<id> (F17a) waits on crm.workflow's feedback-vault shape.
+- Conductor order (00:52): F17, F1(a) Admin mappings (build), F8, F9, F12; F1(b) observatory a one-page plan only (data source, origins, CSP) to crm.security and the conductor. Then F7 (plan only) and the PR #3 items.
+- 00:21: standing yes from Dinis (via b.maestro, Maestro 61bd8ed): SG_SEND_ACCESS_TOKEN may be used for SG/Send vaults; never printed or passed on. (Vault in More), F16 (Kanban), F1, F7 (plan only, E3(b) open with Dinis), F8, F9, F12. Email: drafts only.
 
 ## Cost
-- Gen 12: get_session reads 0 tokens at 00:04 (no figure yet).
+- Gen 12: unknown (get_session reads 0 tokens at 00:04, 00:26, 00:52; the conductor sees 0 too).
 
 ## Gen 11 (handed over 00:01 UTC 16 Dec)
 - Key: made (fp sha256:e4e2064da9588030, signing sha256:2fe79cccc2644241), sent to cl-2.infra gen 2 for the reset (retire gen 10's sha256:2e1de360e3b8f93a, "private key lost"), on Dinis's yes there. Nothing committed until it is live.

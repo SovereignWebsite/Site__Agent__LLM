@@ -1,0 +1,224 @@
+From 11659106ac3bfc51a9ed90f2bc36f0c2c32f9198 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Wed, 16 Dec 2026 00:58:35 +0000
+Subject: [PATCH] crm: F17, the tasks as an issues list beside the Board
+ (#/tasks?show=list), and F16-1 (on F15)
+
+Dinis, 16 Dec 2026 ~00:13 UTC: "this UI here should kind of look like, an issues management system, right? Like GitHub
+issues or GitLab". The conductor: a List view beside the Board, with filters and a search.
+- tasks-board.mjs: Board and List tabs; the List's rows (id, title with next step, stage and who it waits on, owner,
+  updated), open first, newest change first; filters by stage (Open, Done or parked, All, or one stage) and owner, a
+  search over title, next step, waiting on and id; "Showing n of m"; rows stack on a phone. The filters live in the
+  route (#/tasks?show=list&stage=&owner=&q=), so a filtered list can be linked and reloaded.
+- F16-1 (crm.security, low): a drop moves a card only when it was dragged from this board; a stage not in TASK_STAGES is
+  refused before asking.
+- Evidence on #/task/<id> follows as F17a, once the feedback vault's shape for screenshots and mail is known.
+- crm.mjs +0.
+
+Tests: tasks-board.test.mjs (+1, 4); browser-tasks-board.cjs (+ the List: tab, open rows, search, stage filter, axe,
+no sideways scroll, at 390, 900, 1440). 588/588.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/app.js                   | 13 ++++---
+ crm/site/style.css                |  9 +++++
+ crm/site/tasks-board.mjs          | 56 +++++++++++++++++++++++++++++--
+ crm/tests/browser-tasks-board.cjs | 19 ++++++++++-
+ crm/tests/tasks-board.test.mjs    | 21 ++++++++++++
+ 5 files changed, 111 insertions(+), 7 deletions(-)
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index ff50329..a949432 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -2086,17 +2086,22 @@ function wireVaultPage() {
+ function tasksBoardPage(query) {
+   if (!V) return '<h1>Tasks board</h1><p class="muted">Open a vault first.</p>';
+   const own = new Set((V.tasks || []).map((t) => t.id)), writable = canEdit();
+-  const all = new URLSearchParams(query || '').get('all') === '1';
+-  return KB.boardPage(allTasks(), TASK_STAGES, { esc, shortDay, today: today(), all, writable, canMove: (t) => writable && own.has(t.id), title: sectionsFor(MODE === 'demo' ? null : CRM_MANIFEST).find((x) => x.id === 'tasks')?.title || 'Tasks board' });
++  const q = new URLSearchParams(query || ''), all = q.get('all') === '1';
++  const title = sectionsFor(MODE === 'demo' ? null : CRM_MANIFEST).find((x) => x.id === 'tasks')?.title || 'Tasks board';
++  // F17: the List view (issues-style rows, filters and a search) beside the Board.
++  if (q.get('show') === 'list') return KB.listPage(allTasks(), TASK_STAGES, { esc, shortDay, title, writable, filters: { stage: q.get('stage') || 'open', owner: q.get('owner') || '', q: q.get('q') || '' } });
++  return KB.boardPage(allTasks(), TASK_STAGES, { esc, shortDay, today: today(), all, writable, canMove: (t) => writable && own.has(t.id), title });
+ }
+ // Move a card: only its stage, through editTaskFiles and the confirm step (then Write it: freshen, write, read-back).
+ function askMoveTask(id, stage) {
+-  const t = allTasks().find((x) => x.id === id); if (!t || t.stage === stage) return;
++  const t = allTasks().find((x) => x.id === id); if (!t || t.stage === stage || !TASK_STAGES.some((s) => s.id === stage)) return; // F16-1: a known stage only
+   const name = TASK_STAGES.find((s) => s.id === stage)?.name || stage;
+   if (!me()) return askName();
+   ask(`Move this task to ${name}?`, () => editTaskFiles(V, id, { stage }, { by: me(), by_id: myPersonId() || '', at: nowIso() }), `<p>${esc(t.title || id)}: ${esc(taskStage(t.stage))} to ${esc(name)}. Nothing else on the task changes.</p>`);
+ }
+ function wireTasksBoard() {
++  $('#kb-filter')?.addEventListener('submit', (ev) => { ev.preventDefault(); const f = ev.target; location.hash = KB.listHref({ stage: f.stage.value, owner: f.owner.value, q: f.q.value }); });
++  for (const s of document.querySelectorAll('#kb-filter select')) s.addEventListener('change', () => $('#kb-filter').requestSubmit());
+   for (const f of document.querySelectorAll('form.kb-move')) f.addEventListener('submit', (ev) => { ev.preventDefault(); askMoveTask(f.dataset.kbTask, f.querySelector('select').value); });
+   let dragged = null;
+   for (const c of document.querySelectorAll('[data-kb-drag]')) {
+@@ -2106,7 +2111,7 @@ function wireTasksBoard() {
+   for (const col of document.querySelectorAll('.kb-col[data-kb-stage]')) {
+     col.addEventListener('dragover', (ev) => { if (dragged) { ev.preventDefault(); col.classList.add('kb-over'); } });
+     col.addEventListener('dragleave', () => col.classList.remove('kb-over'));
+-    col.addEventListener('drop', (ev) => { ev.preventDefault(); col.classList.remove('kb-over'); const id = dragged || ev.dataTransfer?.getData('text/plain'); dragged = null; if (id) askMoveTask(id, col.dataset.kbStage); });
++    col.addEventListener('drop', (ev) => { ev.preventDefault(); col.classList.remove('kb-over'); const id = dragged; dragged = null; if (id) askMoveTask(id, col.dataset.kbStage); }); // F16-1: only a card dragged from this board
+   }
+ }
+ 
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 6f5d817..f86b0f4 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -783,3 +783,12 @@ details.strand summary { cursor: pointer; }
+ /* F15: the Vault page's facts (vault-view.mjs): no browser margin on dd, long values wrap; one column on a phone. */
+ .vp-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+ @media (max-width: 480px) { .vp-facts { grid-template-columns: 1fr; gap: 2px; } .vp-facts dd { margin-bottom: 6px; } }
++/* F17: Board and List tabs, and the List's filters (tasks-board.mjs). */
++.kb-tabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
++.kb-tab { padding: 6px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; text-decoration: none; }
++.kb-tab.here { border-color: var(--line); background: var(--bg); font-weight: 600; margin-bottom: -1px; }
++.kb-filter { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 8px 0; }
++.kb-filter label { display: grid; gap: 2px; font-size: 13px; }
++.kb-filter input[type=search] { min-width: 0; width: 16em; max-width: 100%; }
++.kb-list td { overflow-wrap: anywhere; }
++@media (max-width: 600px) { .kb-list thead { display: none; } .kb-list tr { display: grid; grid-template-columns: 1fr; padding: 6px 0; border-bottom: 1px solid var(--line); } .kb-list td { border: 0; padding: 2px 0; } }
+diff --git a/crm/site/tasks-board.mjs b/crm/site/tasks-board.mjs
+index 67a3ce2..9a7eb00 100644
+--- a/crm/site/tasks-board.mjs
++++ b/crm/site/tasks-board.mjs
+@@ -42,10 +42,62 @@ export function boardPage(tasks, stages, { esc, shortDay, today = '', canMove =
+   const head = `<h1>${esc(title)}</h1>
+   <p class="lead">${(tasks || []).length ? `${(tasks || []).length} ${(tasks || []).length === 1 ? 'task' : 'tasks'}, ${open} open.` : 'No tasks in this vault yet.'} ${writable ? 'Move a card with its Move to, or drag it to another column; only its stage changes, after you confirm.' : 'Read only: this vault cannot be written from here.'}</p>`;
+   if (!(tasks || []).length) return head;
+-  return `${head}
+-  <div class="kb">${cols.map((c) => `<section class="kb-col" aria-labelledby="kb-h-${esc(c.id)}" data-kb-stage="${esc(c.id)}">
++  return head.replace('</h1>', '</h1>\n  ' + tabs('board', esc)) + body(cols, stages, { esc, shortDay, today, canMove, title });
++}
++function body(cols, stages, { esc, shortDay, today, canMove, title }) {
++  return `
++<div class="kb">${cols.map((c) => `<section class="kb-col" aria-labelledby="kb-h-${esc(c.id)}" data-kb-stage="${esc(c.id)}">
+     <h2 id="kb-h-${esc(c.id)}">${esc(c.name)} <span class="kb-count small">${c.total}</span></h2>
+     ${c.tasks.length ? `<ul class="kb-cards">${c.tasks.map((t) => card(t, stages, { esc, shortDay, today, movable: canMove(t) })).join('')}</ul>` : '<p class="kb-empty small muted">None</p>'}
+     ${c.more ? `<p class="small"><a href="#/tasks?all=1">and ${c.more} more</a></p>` : ''}
+   </section>`).join('')}</div>`;
+ }
++
++// F17 (Dinis, 16 Dec 2026 ~00:13 UTC: "this UI here should kind of look like, an issues management system, right? Like GitHub
++// issues or GitLab"): the same tasks as an issues-style list, #/tasks?show=list. Rows: id, title, stage, owner, updated; open
++// first (newest change first), then done and parked; filters by stage (or open / closed) and owner, and a search over the
++// title, next step, waiting on and id. Pure, like the board.
++export const isOpen = (t) => !FOLDED.has(t?.stage);
++export function filterTasks(tasks, { stage = '', owner = '', q = '' } = {}) {
++  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
++  return (tasks || []).filter((t) => t
++    && (!stage || stage === 'all' || (stage === 'open' ? isOpen(t) : stage === 'closed' ? !isOpen(t) : t.stage === stage))
++    && (!owner || t.owner === owner)
++    && words.every((w) => [t.id, t.title, t.next_step, t.waiting_on].some((x) => String(x || '').toLowerCase().includes(w))));
++}
++export function sortTasks(list) { return [...list].sort((a, b) => (isOpen(b) - isOpen(a)) || newest(a, b) || String(a.id).localeCompare(String(b.id))); }
++
++export function tabs(show, esc, keep = '') {
++  const tab = (id, label, href) => `<a href="${href}"${show === id ? ' aria-current="page" class="kb-tab here"' : ' class="kb-tab"'}>${esc(label)}</a>`;
++  return `<nav class="kb-tabs" aria-label="Tasks views">${tab('board', 'Board', '#/tasks')}${tab('list', 'List', '#/tasks?show=list' + keep)}</nav>`;
++}
++
++export function listPage(tasks, stages, { esc, shortDay = (d) => d, filters = {}, title = 'Tasks board', writable = false }) {
++  const all = tasks || [], f = { stage: filters.stage || 'open', owner: filters.owner || '', q: filters.q || '' };
++  const shown = sortTasks(filterTasks(all, f));
++  const owners = [...new Set(all.map((t) => t?.owner).filter(Boolean))].sort();
++  const openN = all.filter(isOpen).length;
++  const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
++  const stageName = (id) => stages.find((s) => s.id === id)?.name || id;
++  return `<h1>${esc(title)}</h1>
++  ${tabs('list', esc)}
++  <p class="lead">${all.length} ${all.length === 1 ? 'task' : 'tasks'}: ${openN} open, ${all.length - openN} closed. ${writable ? 'Open one to change it, or move it on the Board.' : 'Read only.'}</p>
++  <form class="kb-filter" id="kb-filter" role="search">
++    <label>Stage <select name="stage">${opt('open', 'Open', f.stage)}${opt('closed', 'Done or parked', f.stage)}${opt('all', 'All', f.stage)}${stages.map((s) => opt(s.id, s.name, f.stage)).join('')}</select></label>
++    <label>Owner <select name="owner">${opt('', 'Anyone', f.owner)}${owners.map((o) => opt(o, o, f.owner)).join('')}</select></label>
++    <label>Search <input name="q" type="search" value="${esc(f.q)}" placeholder="title, next step, id"></label>
++    <button type="submit" class="small">Show</button>
++  </form>
++  <p class="small muted" role="status">${shown.length === all.length ? `Showing all ${all.length}.` : `Showing ${shown.length} of ${all.length}.`}</p>
++  ${shown.length ? `<table class="grid kb-list"><thead><tr><th scope="col">Id</th><th scope="col">Title</th><th scope="col">Stage</th><th scope="col">Owner</th><th scope="col">Updated</th></tr></thead><tbody>
++  ${shown.map((t) => `<tr><td class="mono small">${esc(t.id)}</td><td><a href="#/task/${esc(t.id)}">${esc(t.title || t.id)}</a>${t.next_step ? `<br><span class="small muted">Next: ${esc(t.next_step)}</span>` : ''}</td><td>${esc(stageName(t.stage))}${t.stage === 'waiting' && t.waiting_on ? ` <span class="small muted">on ${esc(t.waiting_on)}</span>` : ''}</td><td>${esc(t.owner || '–')}</td><td class="small">${t.updated_at ? esc(shortDay(t.updated_at)) : '–'}</td></tr>`).join('')}
++  </tbody></table>` : '<p class="muted">No task matches.</p>'}`;
++}
++// The list's filters as a route (empty ones left out; Open is the default stage).
++export function listHref({ stage = 'open', owner = '', q = '' } = {}) {
++  const p = new URLSearchParams({ show: 'list' });
++  if (stage && stage !== 'open') p.set('stage', stage);
++  if (owner) p.set('owner', owner);
++  if (String(q).trim()) p.set('q', String(q).trim());
++  return '#/tasks?' + p.toString();
++}
+diff --git a/crm/tests/browser-tasks-board.cjs b/crm/tests/browser-tasks-board.cjs
+index e7f50c1..a183f08 100644
+--- a/crm/tests/browser-tasks-board.cjs
++++ b/crm/tests/browser-tasks-board.cjs
+@@ -67,6 +67,23 @@ function setup() {
+     const ax = (await new AxeBuilder({ page: P }).include('#main').analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`);
+     check(!ax.length, `${width}: axe finds nothing in #main (${ax.join(', ')})`);
+ 
++    // F17: the List view
++    await P.click('a.kb-tab:has-text("List")'); await settle(P, '#kb-filter');
++    check(/#\/tasks\?show=list$/.test(await P.evaluate(() => location.hash)), `${width}: the List tab opens ?show=list`);
++    check(await P.locator('.kb-list tbody tr').count() === 4 && /Showing 4 of 5/.test(await P.textContent('#main')), `${width}: the list shows the 4 open tasks of 5`);
++    await P.fill('#kb-filter input[name=q]', 'agenda'); await P.click('#kb-filter button[type=submit]');
++    await P.waitForFunction(() => /q=agenda/.test(location.hash), null, { timeout: 5000 }).catch(() => {}); await settle(P, '#kb-filter');
++    check(await P.locator('.kb-list tbody tr').count() === 1 && await P.locator('.kb-list a[href="#/task/task0002"]').count() === 1, `${width}: a search finds the one task`);
++    await go(P, BASE + '#/tasks?show=list'); await settle(P, '#kb-filter');
++    await P.selectOption('#kb-filter select[name=stage]', 'done');
++    await P.waitForFunction(() => /stage=done/.test(location.hash), null, { timeout: 5000 }).catch(() => {}); await settle(P, '#kb-filter');
++    check(await P.locator('.kb-list tbody tr').count() === 1 && await P.locator('.kb-list a[href="#/task/task0004"]').count() === 1, `${width}: choosing a stage filters at once`);
++    const wideL = await P.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
++    check(wideL <= 0, `${width}: the list does not scroll sideways (${wideL} px over)`);
++    const axL = (await new AxeBuilder({ page: P }).include('#main').analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`);
++    check(!axL.length, `${width}: axe finds nothing in the list (${axL.join(', ')})`);
++    await go(P, BASE + '#/tasks'); await settle(P, '.kb');
++
+     if (width === 1440) {
+       // Move to: Asked -> Working, through the confirm step, written and read back
+       await P.selectOption('form[data-kb-task="task0001"] select', 'working');
+@@ -86,6 +103,6 @@ function setup() {
+     await ctx.close();
+   }
+   await b.close();
+-  console.log(errors.length ? `FAIL: ${errors.join(' | ')}` : 'PASS: browser-tasks-board (menu entry, six columns with counts, cards link and say waits and overdue, Lead board link, no sideways scroll, axe clean at 390, 900, 1440; Move to and drag ask first, the move is written with only the stage changed)');
++  console.log(errors.length ? `FAIL: ${errors.join(' | ')}` : 'PASS: browser-tasks-board (menu entry, six columns with counts, cards link and say waits and overdue, Lead board link, no sideways scroll, axe clean at 390, 900, 1440; Move to and drag ask first, the move is written with only the stage changed; F17 List: tab, open rows, search, stage filter, axe, no sideways scroll)');
+   process.exit(errors.length ? 1 : 0);
+ })().catch((e) => { console.log('FAILED', e.message); process.exit(1); });
+diff --git a/crm/tests/tasks-board.test.mjs b/crm/tests/tasks-board.test.mjs
+index 4edd1d2..80f3b5d 100644
+--- a/crm/tests/tasks-board.test.mjs
++++ b/crm/tests/tasks-board.test.mjs
+@@ -41,3 +41,24 @@ test('the page: read-only says so; an empty vault says so; no Move without canMo
+   assert.match(rw, /2 tasks, 1 open/);
+   assert.equal((rw.match(/class="kb-move"/g) || []).length, 1);
+ });
++
++test('F17 list: open first, newest change first; filters by stage, owner and words; escaped; the route keeps only what is set', () => {
++  const tasks = [T('a', 'working', { d: 1, owner: 'Ada (made up)', next_step: 'Call the printer' }), T('b', 'asked', { d: 3, owner: 'Bo (made up)' }), T('c', 'done', { d: 5 }), T('e', 'waiting', { d: 2, title: 'Fix <i>it</i>', waiting_on: 'Venue' })];
++  assert.deepEqual(KB.sortTasks(tasks).map((t) => t.id), ['b', 'e', 'a', 'c']);
++  assert.deepEqual(KB.filterTasks(tasks, { stage: 'open' }).map((t) => t.id).sort(), ['a', 'b', 'e']);
++  assert.deepEqual(KB.filterTasks(tasks, { stage: 'closed' }).map((t) => t.id), ['c']);
++  assert.equal(KB.filterTasks(tasks, { stage: 'all' }).length, 4);
++  assert.deepEqual(KB.filterTasks(tasks, { owner: 'Bo (made up)' }).map((t) => t.id), ['b']);
++  assert.deepEqual(KB.filterTasks(tasks, { q: 'printer CALL' }).map((t) => t.id), ['a']);
++  assert.deepEqual(KB.filterTasks(tasks, { q: 'venue' }).map((t) => t.id), ['e']);
++  const h = KB.listPage(tasks, TASK_STAGES, { esc, filters: {} });
++  assert.match(h, /4 tasks: 3 open, 1 closed/);
++  assert.match(h, /Showing 3 of 4/);
++  assert.match(h, /Fix &lt;i&gt;it&lt;\/i&gt;/);
++  assert.match(h, /aria-current="page" class="kb-tab here">List/);
++  assert.doesNotMatch(h, /href="#\/task\/c"/, 'done is not in the open list');
++  assert.match(KB.listPage(tasks, TASK_STAGES, { esc, filters: { q: 'nothing like it' } }), /No task matches/);
++  assert.equal(KB.listHref({}), '#/tasks?show=list');
++  assert.equal(KB.listHref({ stage: 'done', owner: 'Bo (made up)', q: ' x ' }), '#/tasks?show=list&stage=done&owner=Bo+%28made+up%29&q=x');
++  assert.match(KB.boardPage(tasks, TASK_STAGES, { esc }), /class="kb-tab here">Board/);
++});
+-- 
+2.43.0
+
