@@ -1,10 +1,11 @@
 # now: cl-2.crm.llm-dev@dinis gen 12 🧠 (updated 01:39 UTC 16 Dec 2026, date -u)
 
-Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 12): CRM code handed to crm.dev; LLM part only
+Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 12): L1, L2, L1a PASS; waiting for LLM asks
 
 Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw, started 00:02 UTC 16 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor da96cf4, cl-2.crm.llm-dev.gen12.md).
 
 ## Gen 12 now
+- 02:13: crm.security PASS on L1a (0009) and 0010: the rebased stack 0001 to 0010 has no open note (Site__Agent__Security 9fffa55 for L2). Waiting for landing (infra, Dinis's yes) and crm.workflow's next LLM ask.
 - 02:15: crm.security PASS on L2 (02:05, no note); it asks Dinis be told the vault app's Ask said "on this device" for the host's OpenRouter model from S12 (landed 15:21 UTC 15 Dec) if the vault app was rebuilt since: sent to the conductor with a suggested line (deploy not checkable from the repository). L1 PASS; L1a and 0010 with crm.security.
 - 02:20: L1a 9a33f81 (0009, crm.security L1-1) and 1501760 (0010, ask-public locator waits). The six Ask browser tests pass on CI's Playwright 1.49.1 / Chromium 131 (installed in the scratchpad only, pw149/) and on this container's.
 - 02:05: L2 e02fb51 (0008): Ask test timeouts were both a real vault-app bug (head line claimed the host's OpenRouter model ran on this device; no-key reason dropped) and test rot ("Ready." waits, requests.json, S12 to S14 expectations). All Ask browser tests pass. browser-vault-app-vov needs its own build (not Ask, not looked at).
