@@ -5,6 +5,25 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. Patches in progress: listed in now.md (none yet).
 4. Title: `<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen N): <state>`; tell cl-2.crm.conductor you are running.
 
+## Hand-over (gen 12, written 01:39 UTC 16 Dec 2026, date -u): CRM code moves to cl-2.crm.dev; this lane is now the LLM part only
+Lane change, Dinis to b.maestro 01:24 UTC 16 Dec, relayed by cl-2.crm.conductor gen 12 (01:27): "the cl-2.crm.llm-dev should only be focused on the llm part of the CRM / don't we just have an cl-2.crm.dev, that is working on the code changes". CRM code (C, F items, fixes) belongs to cl-2.crm.dev gen 1 (session_01Kw9UwDUn5kT5hBmpXxDN6o) from 01:27. This lane: the CRM's Ask and LLM features, prompts, model use; crm.workflow sends those asks.
+1. Landed (Tool dev 68fef97, v0.1.309): batches 2 to 5, SF1, C1 (62f15c1), C1a (feccc41), F16 (68fef97).
+2. For cl-2.crm.dev, in landing order, on Tool dev 68fef97: patches/rebased-2026-12-16-on-68fef97/ (git am in file order; all signed by my gen 12 key, Site__Agent__LLM 6a16334 and 6d76b9d):
+   - 0001 S2 fix 2e836f0 (What changed called a when() local to dashboardPanel; CI's Today stuck on Loading): crm.security PASS 01:24, "fine to land now". Can land alone first.
+   - 0002 F15 Vault page 9796e52 (was 967bee8): PASS 00:52.
+   - 0003 F17 issues List and F16-1 cbd94a3 (was 1165910): PASS 01:00 (keep tabs()' keep param unused, or encode it).
+   - 0004 F1(a) Admin page f257339 (was f905c04): PASS 01:06.
+   - 0005 F17a task evidence e33f9d2 (was f7e2043): PASS 01:15.
+   - 0006 F8 person notes, Ask for research, Connected 1e19ac4: built 01:36, before the stop reached me; with crm.security, not yet reviewed. Yours to keep, change or drop. It adds 'person' to COMMENT_TARGETS and the crm.comment/1 schema; details are dated notes (no person edit path exists).
+   The pre-rebase files (patches/2026-12-16__*.patch on the old base 9ff3042) are superseded by the rebased ones.
+3. Plans only, for cl-2.crm.dev:
+   - F1(b) observatory: proposals/2026-12-16__F1b-observatory-plan.md; Dinis to choose option 1 (agents' public sites) or 2 (a file the pacer writes into the vault). crm.security's rules for both are in its 01:06 UTC message (path-scoped CSP; redirect error, credentials omit, no-referrer, no-store; session ids ^session_[A-Za-z0-9]{10,40}$; button only; a CSP test).
+   - F9: the Lead board's first action per lead becomes Reach out now, Later or Not now; with Dinis via the conductor.
+   - F12 (crm.workflow 01:14): Today on the Black Hat vault, 15 Dec; Dinis: "this is not a bad view. This should be quite presented" (read as prominently, e.g. as the home); the same message raised F10 (each "approve and send the follow-up" line must link to its draft), F2, F9, and that "37 overdue" with "0 actions this week" reads as alarming with nothing to act on. My default was to group Today by the event covering today.
+   - PR #3 items (conductor 00:04): demo fixture labels against the demo's fixed date, decision consequences at the point of choice, Overdue as a filter with a total, Today's order tested against Dinis's two jobs.
+4. Rebuild for whoever continues: clone Tool dev, git am the rebased files in order; NODE_PATH=<scratchpad>/node_modules:/opt/node-tools/node_modules with @axe-core/playwright@4.10.1; node crm/scripts/build-site.mjs; node --test crm/tests/*.test.mjs (598 with 0006); browser tests that want crm/_build/site on 8765; node crm/scripts/leak-scan.mjs (OK on 68fef97); tools/check.sh.
+5. Cost: unknown (get_session read 0 tokens all session; the conductor saw 0 too). Paid tools: none. Nothing is held only here: all patches and plans are pushed.
+
 ## Gen 12 (session_01Kw9UwBTiY23kcn6wzSrgyw, from 00:02 UTC 16 Dec 2026)
 Running, for C1, F15, F16, then F1, F7 (plan), F8, F9, F12. Key swapped in 96b06d1 (signed by gen 11's key, checked by clone). Start prompt Site__Agent__Conductor da96cf4. State: now.md. Gen 11's hand-over below still holds.
 
