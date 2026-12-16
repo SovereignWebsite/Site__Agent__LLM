@@ -1,0 +1,460 @@
+From 983d84b778c756385dab0b7a8f9ffaa28ac246ff Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Wed, 16 Dec 2026 00:41:45 +0000
+Subject: [PATCH] crm: F16, the Tasks board (#/tasks), a Kanban view of
+ crm.task/1 by stage (on C1a)
+
+Dinis, 15 Dec 2026: "Now we need a nice Kanban board with this, and we need a nice way to visualize all of this stuff";
+16 Dec ~00:10 UTC: "ok, keep going with the Kanban board".
+- crm/site/tasks-board.mjs: one column per stage of TASK_STAGES, in its order, with counts; a card per task (title linking
+  to #/task/<id>, owner, next step with due day, overdue marked, waiting on); open columns by due day, Done and Parked
+  newest first (12, then "and N more" to ?all=1).
+- Move: a per-card "Move to" (keyboard and phone) or drag to a column (wide screens); either asks first ("Move this task
+  to Working?", both stages named, nothing else changes) and writes only the stage through editTaskFiles, then the
+  usual freshen, write and read-back. Only for a writable vault and the vault's own task files; read-only says so.
+- Menu: "Tasks board" (section tasks: SECTIONS, crm.vault/1 x-known, MENU_HREFS, MENU_TITLES); an owner finds it at
+  the end of More; the Lead board's Tasks list links to it. #/tasks was agent-only (Markdown); ?view=md and ?view=agent
+  stay for agents.
+- Columns side by side from 900 px, a sideways-scrolling row between 600 and 900, stacked below 600; the page never
+  scrolls sideways.
+- crm.mjs +0 lines (one section on SECTIONS' last line).
+
+Tests: tasks-board.test.mjs (3); ux-menu.test.mjs and browser-ux.cjs expect Tasks board at the end of an owner's More;
+browser-tasks-board.cjs (new, stand-in vault service, 390/900/1440, axe; Move to written and read back, drag asks). 585/585.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs                  |  2 +-
+ crm/model/schemas/crm.vault-1.json |  3 +-
+ crm/site/app.js                    | 40 +++++++++++--
+ crm/site/firstvisit.mjs            |  4 +-
+ crm/site/style.css                 | 17 ++++++
+ crm/site/tasks-board.mjs           | 51 +++++++++++++++++
+ crm/tests/browser-tasks-board.cjs  | 91 ++++++++++++++++++++++++++++++
+ crm/tests/browser-ux.cjs           |  4 +-
+ crm/tests/tasks-board.test.mjs     | 43 ++++++++++++++
+ crm/tests/ux-menu.test.mjs         |  4 +-
+ 10 files changed, 246 insertions(+), 13 deletions(-)
+ create mode 100644 crm/site/tasks-board.mjs
+ create mode 100644 crm/tests/browser-tasks-board.cjs
+ create mode 100644 crm/tests/tasks-board.test.mjs
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 04f45ba..70a062c 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -275,7 +275,7 @@ export const SECTIONS = [
+   { id: 'follow-ups', title: 'Follow-ups' }, { id: 'contacts', title: 'Contacts' }, { id: 'people', title: 'People' },
+   { id: 'outbox', title: 'Outbox' }, { id: 'import', title: 'Import' }, { id: 'threads', title: 'Unlinked threads' },
+   { id: 'inbox', title: 'Inbox' }, { id: 'calendar', title: 'Calendar' }, { id: 'drive', title: 'Drive' }, { id: 'files', title: 'Files' },
+-  { id: 'decisions', title: 'Decisions' }, { id: 'events', title: 'Events' },
++  { id: 'decisions', title: 'Decisions' }, { id: 'events', title: 'Events' }, { id: 'tasks', title: 'Tasks board' }, // F16: #/tasks
+ ];
+ export const DEFAULT_SECTIONS = ['today', 'hot', 'board', 'follow-ups', 'contacts', 'people', 'outbox', 'import', 'threads'];
+ const SECTION_TITLE = new Map(SECTIONS.map((x) => [x.id, x.title]));
+diff --git a/crm/model/schemas/crm.vault-1.json b/crm/model/schemas/crm.vault-1.json
+index 680f0bc..1fcb79a 100644
+--- a/crm/model/schemas/crm.vault-1.json
++++ b/crm/model/schemas/crm.vault-1.json
+@@ -87,7 +87,8 @@
+               "drive",
+               "files",
+               "decisions",
+-              "events"
++              "events",
++              "tasks"
+             ]
+           },
+           "title": {
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 3a45fe4..d24800e 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -12,6 +12,7 @@ import { keyKind, openVault, readAll, readWithCopy, merge, whyNotWritable, write
+ import * as STALE from './stale.mjs'; // no silent overwrite: the vault is checked before each write (R17 S4)
+ import * as WR from './writeresult.mjs'; // whether a write went through, said where it was pressed (Dinis, 8 Dec)
+ import { identity, existingIdentity, keep, recall, forget, kept } from './pki.js';
++import * as KB from './tasks-board.mjs'; // F16: the Tasks board
+ import * as CACHE from './vault-cache.mjs'; // C1: this browser's sealed copy of a remembered vault, so a reload does not read it all again
+ import * as ME from './me.js';
+ import * as OBS from './observe.js'; // the observability lane (crm.event/1): on in demo, off for real users (see observe.js)
+@@ -1913,7 +1914,7 @@ function wireActions() {
+   $('#add-hot')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Start a case?', () => onboardingFile(V, newCaseId(), { stage: 'invited', org: $('#h-org').value || null, by: me(), at: nowIso() })); });
+   $('#welcome-hide')?.addEventListener('click', () => { try { localStorage.setItem(WELCOME_KEY, '1'); } catch {} $('.welcome')?.remove(); });
+   $('#decide')?.addEventListener('submit', (ev) => { ev.preventDefault(); const option = ev.submitter?.value; if (!option) return; askAnswer(ev.target.dataset.org, option, ($('#d-note')?.value || '').trim()); });
+-  wireFollowUp(); wireCrud(); wireCreate(); wireAdd();
++  wireFollowUp(); wireCrud(); wireCreate(); wireAdd(); wireTasksBoard();
+   $('#edit-lead')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Change this lead?', () => leadEditFile(V, ev.target.dataset.org, { stage: $('#l-stage').value, owner: $('#l-owner').value.trim(), next_step: $('#l-next').value.trim(), next_step_due: $('#l-due').value, links: $('#l-links')?.value, at: nowIso() })); });
+   $('#add-org')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Add this company?', () => companyFiles(V, { id: newId('o'), name: $('#o-name').value, domain: $('#o-domain').value, kind: $('#o-kind').value, next_step: $('#o-next').value.trim(), owner: me(), at: nowIso() })); });
+   checkKeys();
+@@ -1971,7 +1972,7 @@ function wireActions() {
+ // Where you have been (Dinis Cruz, 1 Dec 2026: "breadcrumbs or even where I was, like trail ... I arrive here from the
+ // contacts ... but the only link back is to the lead board"). Kept for this tab only (sessionStorage), never sent.
+ const TRAIL_KEY = 'crm.trail', TRAIL_MAX = 8;
+-const PAGE_TITLES = { decisions: 'Decisions', welcome: 'Welcome', for: 'For you', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', initiatives: 'Initiatives', me: 'You', open: 'Open with a vault key', draft: 'Draft', create: 'Make a vault' };
++const PAGE_TITLES = { decisions: 'Decisions', welcome: 'Welcome', for: 'For you', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', tasks: 'Tasks board', initiatives: 'Initiatives', me: 'You', open: 'Open with a vault key', draft: 'Draft', create: 'Make a vault' };
+ function readTrail() { try { const t = JSON.parse(sessionStorage.getItem(TRAIL_KEY) || '[]'); return Array.isArray(t) ? t.filter((e) => e && typeof e.h === 'string' && e.h.startsWith('#/')) : []; } catch { return []; } }
+ function pageTitle(page, id, query) {
+   if (page === 'company') return V?.orgs.find((o) => o.id === id)?.name || 'Company';
+@@ -2059,6 +2060,7 @@ function boardItemsSections() {
+   const stages = TASK_STAGES.filter((st) => tasks.some((t) => t.stage === st.id));
+   const item = (t) => `<li><a href="#/task/${esc(t.id)}">${esc(t.title || t.id)}</a> <span class="small muted">${esc(t.owner || 'nobody yet')}${t.next_step ? ' · next: ' + esc(t.next_step) : ''}${t.next_step_due ? ` (due ${esc(shortDay(t.next_step_due))})` : ''}</span></li>`;
+   return `${tasks.length ? `<section class="board-tasks" aria-labelledby="tasks-head"><h2 id="tasks-head">Tasks <span class="small muted">${tasks.length} open</span></h2>
++  <p><a class="button quiet" href="#/tasks">See them on the Tasks board</a></p>
+   ${stages.map((st) => { const list = tasks.filter((t) => t.stage === st.id); const waits = st.id === 'waiting' ? [...new Set(list.map((t) => t.waiting_on).filter(Boolean))] : [];
+     return `<h3>${esc(st.name)}${waits.length === 1 ? ` on ${esc(waits[0])}` : ''} <span class="small muted">${list.length}</span></h3>
+ <ul class="list">${list.map(item).join('')}</ul>`; }).join('')}</section>` : ''}
+@@ -2067,6 +2069,34 @@ function boardItemsSections() {
+   <p><a class="button quiet" href="#/decisions">${dec.length > 3 ? `All ${dec.length} on Decisions` : 'Open Decisions'}</a></p></section>` : ''}`;
+ }
+ function board() { return (design() === 'board' ? boardColumns() : boardTable()) + boardItemsSections(); }
++// F16: the Tasks board (#/tasks, tasks-board.mjs). A card can move when the vault can be written here and its file is one of
++// the vault's own tasks (editTaskFiles writes only those); the demo moves nothing for real (its usual confirm step).
++function tasksBoardPage(query) {
++  if (!V) return '<h1>Tasks board</h1><p class="muted">Open a vault first.</p>';
++  const own = new Set((V.tasks || []).map((t) => t.id)), writable = canEdit();
++  const all = new URLSearchParams(query || '').get('all') === '1';
++  return KB.boardPage(allTasks(), TASK_STAGES, { esc, shortDay, today: today(), all, writable, canMove: (t) => writable && own.has(t.id), title: sectionsFor(MODE === 'demo' ? null : CRM_MANIFEST).find((x) => x.id === 'tasks')?.title || 'Tasks board' });
++}
++// Move a card: only its stage, through editTaskFiles and the confirm step (then Write it: freshen, write, read-back).
++function askMoveTask(id, stage) {
++  const t = allTasks().find((x) => x.id === id); if (!t || t.stage === stage) return;
++  const name = TASK_STAGES.find((s) => s.id === stage)?.name || stage;
++  if (!me()) return askName();
++  ask(`Move this task to ${name}?`, () => editTaskFiles(V, id, { stage }, { by: me(), by_id: myPersonId() || '', at: nowIso() }), `<p>${esc(t.title || id)}: ${esc(taskStage(t.stage))} to ${esc(name)}. Nothing else on the task changes.</p>`);
++}
++function wireTasksBoard() {
++  for (const f of document.querySelectorAll('form.kb-move')) f.addEventListener('submit', (ev) => { ev.preventDefault(); askMoveTask(f.dataset.kbTask, f.querySelector('select').value); });
++  let dragged = null;
++  for (const c of document.querySelectorAll('[data-kb-drag]')) {
++    c.addEventListener('dragstart', (ev) => { dragged = c.dataset.kbDrag; ev.dataTransfer?.setData('text/plain', dragged); });
++    c.addEventListener('dragend', () => { dragged = null; document.querySelectorAll('.kb-over').forEach((x) => x.classList.remove('kb-over')); });
++  }
++  for (const col of document.querySelectorAll('.kb-col[data-kb-stage]')) {
++    col.addEventListener('dragover', (ev) => { if (dragged) { ev.preventDefault(); col.classList.add('kb-over'); } });
++    col.addEventListener('dragleave', () => col.classList.remove('kb-over'));
++    col.addEventListener('drop', (ev) => { ev.preventDefault(); col.classList.remove('kb-over'); const id = dragged || ev.dataTransfer?.getData('text/plain'); dragged = null; if (id) askMoveTask(id, col.dataset.kbStage); });
++  }
++}
+ 
+ function boardColumns() {
+   const rows = leadBoard(CV(), NOW), f = boardQuery(), { stage: _drop, ...rest } = f;
+@@ -2323,7 +2353,7 @@ function draftPage(person) {
+ // page on the CRM should have both a human and an agent view"): #/<page>?view=agent is crm.view/1 as JSON, ?view=md the
+ // same as Markdown. The page's other query keys are its filters. Waiting, Flows and Tasks have no human page yet, so they
+ // open as Markdown. Shown in the page only: nothing is sent anywhere.
+-const NO_HUMAN_PAGE = ['waiting', 'flows', 'tasks'];
++const NO_HUMAN_PAGE = ['waiting', 'flows']; // tasks: F16 gives it the Tasks board; ?view=md and ?view=agent stay for agents
+ // Who Waiting is for. waits (whose onboarding cases wait on them) is set only when the person's role in this vault is one
+ // of the model's WAITS values, never guessed from a first name (cl-1.crm.ontologist, 1 Dec 2026; it becomes decider later).
+ function viewWho() {
+@@ -2350,7 +2380,7 @@ async function agentView(page, query, kind) {
+ const agentViewLinks = (page) => ((VIEW_PAGES.includes(page) || AGENT_ONLY(page)) && !NO_HUMAN_PAGE.includes(page) ? `<p class="agent-view-links muted small">For agents: this page as <a href="#/${page}?view=agent">JSON</a> or <a href="#/${page}?view=md">Markdown</a>.</p>` : '');
+ 
+ // The pages a route can name; anything else is "That page is not here", never a silent Lead board.
+-const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread', 'search', 'home'];
++const KNOWN_PAGES = ['', 'today', 'open', 'welcome', 'decisions', 'company', 'decision', 'task', 'create', 'initiatives', 'initiative', 'draft', 'threads', 'import', 'me', 'follow-ups', 'contacts', 'people', 'hot', 'outbox', 'for', 'board', 'events', 'event', 'debriefs', 'debrief', 'person', 'thread', 'search', 'home', 'tasks'];
+ const knownPage = (page) => KNOWN_PAGES.includes(page || '') || AV.AGENT_PAGES.includes(page) || NO_HUMAN_PAGE.includes(page);
+ const notHerePage = (path) => { const shown = path.length > 40 ? path.slice(0, 39) + '…' : path;
+   return `<h1>That page is not here</h1>
+@@ -2383,7 +2413,7 @@ async function route() {
+   if (page && demoMemberOn()) { const st = dmStore(); if (st && page !== 'me') FV.noteSeen(st, DM_SEEN, 'visited', '#' + path); }
+   else if (page && !(page === 'me' && demoMember(query))) FV.noteSeen(store(), VAULT_ID, 'visited', '#' + path); // for done_when visited (Next for you); never from the demo member's You
+   if (!page || page === 'today' || page === 'welcome') SEEN_VAULT_CREATED = (await ME.vaults().catch(() => [])).some((x) => x.role === 'crm' || x.role === 'personal');
+-  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'home' ? (V ? HV.homePage(V, { name: VAULT_NAME, recent: (() => { const r = dashboard(CV(), NOW, { me: me() }).recent.slice(0, 5); return r.length ? recentList(r) : ''; })() }) : '<h1>Home</h1><p class="muted">Open a vault first.</p>') : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
++  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'tasks' ? tasksBoardPage(query) : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'home' ? (V ? HV.homePage(V, { name: VAULT_NAME, recent: (() => { const r = dashboard(CV(), NOW, { me: me() }).recent.slice(0, 5); return r.length ? recentList(r) : ''; })() }) : '<h1>Home</h1><p class="muted">Open a vault first.</p>') : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
+   setHTML($('#main'), newKeyPanel() + pendingPanel() + body + (knownPage(page) ? agentViewLinks(page || 'today') : ''));
+   if (PENDING && !$('#pending')) ($('#main h1') ? addHTML($('#main h1'), 'afterend', pendingAway()) : addHTML($('#main'), 'afterbegin', pendingAway()));
+   // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
+diff --git a/crm/site/firstvisit.mjs b/crm/site/firstvisit.mjs
+index 2a72f0f..585d302 100644
+--- a/crm/site/firstvisit.mjs
++++ b/crm/site/firstvisit.mjs
+@@ -140,8 +140,8 @@ export function keepAll(profile, menu, usable, opts = {}) {
+ }
+ // The pages this site has, by menu id (the app's menu and the agent views share it).
+ // The pages' own names, for a page the vault's menu does not list (sectionsFor gives the rest).
+-export const MENU_TITLES = { decisions: 'Decisions', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads' };
+-export const MENU_HREFS = { me: '#/me', decisions: '#/decisions', today: '#/today', hot: '#/hot', board: '#/board', 'follow-ups': '#/follow-ups', contacts: '#/contacts', people: '#/people', outbox: '#/outbox', import: '#/import', threads: '#/threads' };
++export const MENU_TITLES = { decisions: 'Decisions', today: 'Today', hot: 'Hot list', board: 'Lead board', 'follow-ups': 'Follow-ups', contacts: 'Contacts', people: 'People', outbox: 'Outbox', import: 'Import', threads: 'Unlinked threads', tasks: 'Tasks board' };
++export const MENU_HREFS = { me: '#/me', decisions: '#/decisions', today: '#/today', hot: '#/hot', board: '#/board', 'follow-ups': '#/follow-ups', contacts: '#/contacts', people: '#/people', outbox: '#/outbox', import: '#/import', threads: '#/threads', tasks: '#/tasks' }; // tasks: F16's board
+ // The menu a person sees, from the model's uxFor (or null) and the vault's sections (the model's sectionsFor).
+ export const myMenu = (profile, ux, sections, opts = {}) => menuFor(profile, ux, (sections || []).filter((x) => MENU_HREFS[x?.id]), opts);
+ // The same menu for the agent views (org-task0044: /app/agent/ shows the menu the person sees).
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 34890fa..30a6f81 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -763,3 +763,20 @@ details.strand summary { cursor: pointer; }
+ .home-tile b { display: block; font-size: 28px; } .home-tile span { color: var(--muted); }
+ .home-days { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; padding: 0; }
+ .home-search input { min-width: min(320px, 60vw); }
++/* F16: the Tasks board (tasks-board.mjs). Columns side by side from 900 px; a row that scrolls sideways between 600 and
++   900 px; stacked under 600 px, so the page itself never scrolls sideways. */
++.kb { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 12px; align-items: start; }
++.kb-col { background: var(--chip); border-radius: 8px; padding: 10px; min-width: 0; }
++.kb-col.kb-over { outline: 2px dashed var(--accent); }
++.kb-col h2 { font-size: 15px; margin: 0 0 8px; display: flex; justify-content: space-between; gap: 8px; }
++.kb-count { color: var(--muted); font-weight: 400; }
++.kb-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
++.kb-card { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: grid; gap: 4px; overflow-wrap: anywhere; }
++.kb-card[draggable="true"] { cursor: grab; }
++.kb-title { font-weight: 600; }
++.kb-meta, .kb-wait { color: var(--muted); }
++.kb-overdue { color: var(--warn); font-weight: 600; }
++.kb-move { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
++.kb-move select { max-width: 100%; }
++@media (max-width: 900px) { .kb { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(200px, 70%); overflow-x: auto; padding-bottom: 6px; } }
++@media (max-width: 600px) { .kb { grid-auto-flow: row; grid-auto-columns: auto; overflow-x: visible; } }
+diff --git a/crm/site/tasks-board.mjs b/crm/site/tasks-board.mjs
+new file mode 100644
+index 0000000..67a3ce2
+--- /dev/null
++++ b/crm/site/tasks-board.mjs
+@@ -0,0 +1,51 @@
++// F16: the tasks as a Kanban board (Dinis, 15 Dec 2026: "Now we need a nice Kanban board with this, and we need a nice way to
++// visualize all of this stuff"; 16 Dec ~00:10 UTC: "ok, keep going with the Kanban board"). #/tasks: one column per stage of
++// the model's TASK_STAGES, in its order, with a count; a card per crm.task/1 (title linking to #/task/<id>, owner, next step
++// with its due day, waiting on). Someone who can write moves a card with its "Move to" control (keyboard and phone), or by
++// dragging it to another column on a wide screen; either way only the stage changes, through editTaskFiles and the page's
++// confirm step, then the vault's freshen and read-back. Read-only viewers see the board without controls.
++// Pure: it returns markup; app.js wires it. By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++
++export const DONE_SHOWN = 12; // Done and Parked show their newest cards first, this many unless ?all=1
++const FOLDED = new Set(['done', 'parked']);
++const newest = (a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || ''));
++const dueFirst = (a, b) => String(a.next_step_due || '9999').localeCompare(String(b.next_step_due || '9999')) || String(a.title || a.id).localeCompare(String(b.title || b.id));
++
++// The board's columns: [{ id, name, tasks, more }]. Open stages are ordered by due day, then title; Done and Parked newest first.
++export function columns(tasks, stages, { all = false } = {}) {
++  return stages.map((s) => {
++    const list = (tasks || []).filter((t) => t && t.stage === s.id).sort(FOLDED.has(s.id) ? newest : dueFirst);
++    const cut = FOLDED.has(s.id) && !all ? DONE_SHOWN : Infinity;
++    return { id: s.id, name: s.name, total: list.length, tasks: list.slice(0, cut), more: Math.max(0, list.length - cut) };
++  });
++}
++
++// One card. movable: this task can be written from here (its file is in the open vault and the vault is writable).
++export function card(t, stages, { esc, shortDay = (d) => d, today = '', movable = false }) {
++  const overdue = t.next_step_due && today && t.next_step_due < today && !FOLDED.has(t.stage);
++  const due = t.next_step_due ? ` <span class="kb-due${overdue ? ' kb-overdue' : ''}">${overdue ? 'overdue, ' : ''}due ${esc(shortDay(t.next_step_due))}</span>` : '';
++  const move = movable ? `<form class="kb-move" data-kb-task="${esc(t.id)}">
++    <select name="stage" aria-label="Move “${esc(t.title || t.id)}” to">${stages.map((s) => `<option value="${esc(s.id)}"${s.id === t.stage ? ' selected' : ''}>${s.id === t.stage ? esc(s.name) + ' (now)' : esc(s.name)}</option>`).join('')}</select>
++    <button type="submit" class="small quiet">Move</button></form>` : '';
++  return `<li class="kb-card"${movable ? ` draggable="true" data-kb-drag="${esc(t.id)}"` : ''}>
++  <a class="kb-title" href="#/task/${esc(t.id)}">${esc(t.title || t.id)}</a>
++  <span class="kb-meta small">${esc(t.owner || 'nobody yet')}</span>
++  ${t.next_step ? `<span class="kb-next small">Next: ${esc(t.next_step)}${due}</span>` : due ? `<span class="kb-next small">${due.trim()}</span>` : ''}
++  ${t.stage === 'waiting' && t.waiting_on ? `<span class="kb-wait small">Waiting on ${esc(t.waiting_on)}</span>` : ''}
++  ${move}</li>`;
++}
++
++// The whole page. canMove(t): may this card be moved here.
++export function boardPage(tasks, stages, { esc, shortDay, today = '', canMove = () => false, all = false, writable = false, title = 'Tasks board' }) {
++  const cols = columns(tasks, stages, { all });
++  const open = (tasks || []).filter((t) => t && !FOLDED.has(t.stage)).length;
++  const head = `<h1>${esc(title)}</h1>
++  <p class="lead">${(tasks || []).length ? `${(tasks || []).length} ${(tasks || []).length === 1 ? 'task' : 'tasks'}, ${open} open.` : 'No tasks in this vault yet.'} ${writable ? 'Move a card with its Move to, or drag it to another column; only its stage changes, after you confirm.' : 'Read only: this vault cannot be written from here.'}</p>`;
++  if (!(tasks || []).length) return head;
++  return `${head}
++  <div class="kb">${cols.map((c) => `<section class="kb-col" aria-labelledby="kb-h-${esc(c.id)}" data-kb-stage="${esc(c.id)}">
++    <h2 id="kb-h-${esc(c.id)}">${esc(c.name)} <span class="kb-count small">${c.total}</span></h2>
++    ${c.tasks.length ? `<ul class="kb-cards">${c.tasks.map((t) => card(t, stages, { esc, shortDay, today, movable: canMove(t) })).join('')}</ul>` : '<p class="kb-empty small muted">None</p>'}
++    ${c.more ? `<p class="small"><a href="#/tasks?all=1">and ${c.more} more</a></p>` : ''}
++  </section>`).join('')}</div>`;
++}
+diff --git a/crm/tests/browser-tasks-board.cjs b/crm/tests/browser-tasks-board.cjs
+new file mode 100644
+index 0000000..e7f50c1
+--- /dev/null
++++ b/crm/tests/browser-tasks-board.cjs
+@@ -0,0 +1,91 @@
++// Browser check of F16 (Dinis, 15 Dec 2026: "Now we need a nice Kanban board with this"; 16 Dec: "ok, keep going with the
++// Kanban board"). A made-up vault with five tasks on the stand-in vault service (lib/fake-vault-service.cjs), at 390, 900 and
++// 1440: More has "Tasks board"; #/tasks has six columns in the model's stage order with counts; cards link to #/task/<id>;
++// the page never scrolls sideways; axe finds nothing in #main; the Lead board's Tasks list links to it. At 1440 a card moved
++// with its Move to goes through the confirm step, is written, and stands in its new column with nothing else changed; a card
++// dragged to another column asks the same. The demo (no tasks) says so.
++//   node crm/tests/browser-tasks-board.cjs   (built site at http://localhost:8765, or CRM_BASE)
++// By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++const { go, settle } = require('./lib/go.cjs');
++const { fakeVaultService } = require('./lib/fake-vault-service.cjs');
++let AxeBuilder; try { ({ AxeBuilder } = require('@axe-core/playwright')); } catch { console.log('NOT RUN: @axe-core/playwright@4.10.1 is not on NODE_PATH'); process.exit(2); }
++const BASE = process.env.CRM_BASE || 'http://localhost:8765/';
++const errors = [];
++const check = (ok, what) => { if (!ok) errors.push(what); };
++const TOKEN = 'made-up-token-of-pat';
++function setup() {
++  try { localStorage.setItem('crm.passkey', 'AAAA'); localStorage.setItem('crm.name', 'Pat Maker'); } catch {}
++  Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get: async () => ({}), create: async () => ({ rawId: new Uint8Array([1]) }) } });
++}
++
++(async () => {
++  const b = await chromium.launch();
++  for (const width of [390, 900, 1440]) {
++    const service = fakeVaultService({ tokens: [TOKEN] });
++    const ctx = await b.newContext({ viewport: { width, height: 900 } });
++    await ctx.addInitScript(setup); await service.attach(ctx);
++    const P = await ctx.newPage(); P.setDefaultTimeout(20000);
++    P.on('pageerror', (e) => errors.push(`${width}: page error ${e.message}`));
++    P.on('dialog', (d) => d.accept());
++    await go(P, BASE + '#/tasks'); await settle(P, '.kb');
++    check(/No tasks in this vault yet/.test(await P.textContent('#main')), `${width}: the demo board says it has no tasks`);
++
++    await go(P, BASE + '#/me'); await P.waitForSelector('#li-name'); await P.fill('#li-name', 'Pat Maker'); await P.click('#login [type=submit]'); await P.waitForSelector('img.qr', { timeout: 30000 });
++    const vid = await P.evaluate(async ({ token }) => {
++      const V = await import('./vault.js'), M = await import('./crm.mjs'), ME = await import('./me.js'), K = await import('./pki.js');
++      const fp = (await K.existingIdentity()).bundle.signing_fingerprint, at = '2026-12-15T22:00:00Z';
++      const { key } = await V.createCrmVault(token, M.newVaultFiles({ owner: 'Pat Maker', at, name: 'Tasks board (made up)', owner_fp: fp, access: 'people' }), { name: 'Tasks board (made up)' });
++      await ME.addVault(key, 'Tasks board (made up)', 'crm', { created: true });
++      await K.keep(await K.existingIdentity(), 'token:sg-send', token);
++      const vault = await V.openVault(key); const files = await V.readAll(vault); let v = M.readVault(files); const out = [];
++      const put = (fs) => { for (const f of [].concat(fs)) files[f.path] = f.text; v = M.readVault(files); out.push(...[].concat(fs)); };
++      put(M.taskFile(v, { id: 'task0001', title: 'Ask the made-up printer for a quote', owner: 'Pat Maker', at }));
++      put(M.taskFile(v, { id: 'task0002', title: 'Draft the made-up agenda', stage: 'working', owner: 'Pat Maker', next_step: 'Send it round', next_step_due: '2026-12-01', at }));
++      put(M.taskFile(v, { id: 'task0003', title: 'Book the made-up room', stage: 'waiting', owner: 'Pat Maker', waiting_on: 'Venue (made up)', at }));
++      put(M.taskFile(v, { id: 'task0004', title: 'Old made-up task', stage: 'done', owner: 'Pat Maker', at }));
++      put(M.taskFile(v, { id: 'task0005', title: 'Accept the made-up brief', stage: 'accepted', owner: 'Pat Maker', at }));
++      await V.writeFiles(vault, token, out.map(({ path, text }) => ({ path, text })));
++      return key.split(':').pop();
++    }, { token: TOKEN });
++    await go(P, BASE + '#/me'); await settle(P, `[data-openv="${vid}"]`);
++    await P.click(`[data-openv="${vid}"]`); await P.locator('main h1', { hasText: 'Welcome' }).waitFor({ timeout: 30000 }); await settle(P, 'main h1');
++
++    const more = await P.$$eval('header.bar nav a', (as) => as.map((a) => [a.textContent.trim(), a.getAttribute('href')]));
++    check(more.some(([t, h]) => t === 'Tasks board' && h === '#/tasks'), `${width}: the menu has Tasks board (${more.map((x) => x[0]).join(', ')})`);
++    await go(P, BASE + '#/board'); await settle(P, 'main h1');
++    check(await P.locator('a[href="#/tasks"]', { hasText: 'See them on the Tasks board' }).count() === 1, `${width}: the Lead board's Tasks list links to the board`);
++
++    await go(P, BASE + '#/tasks'); await settle(P, '.kb');
++    const cols = await P.$$eval('.kb-col h2', (hs) => hs.map((h) => h.textContent.replace(/\s+/g, ' ').trim()));
++    check(JSON.stringify(cols) === JSON.stringify(['Asked 1', 'Accepted 1', 'Working 1', 'Waiting 1', 'Done 1', 'Parked 0']), `${width}: six columns in stage order with counts (${cols.join(' | ')})`);
++    check(await P.locator('.kb-card a[href="#/task/task0003"]').count() === 1 && /Waiting on Venue \(made up\)/.test(await P.textContent('[data-kb-stage="waiting"]')), `${width}: cards link to the task and say who it waits on`);
++    check(/overdue, due/.test(await P.textContent('[data-kb-stage="working"]')), `${width}: an overdue next step is marked`);
++    check(await P.locator('form.kb-move').count() === 5, `${width}: every card can be moved in a writable vault`);
++    const wide = await P.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
++    check(wide <= 0, `${width}: the page does not scroll sideways (${wide} px over)`);
++    const ax = (await new AxeBuilder({ page: P }).include('#main').analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`);
++    check(!ax.length, `${width}: axe finds nothing in #main (${ax.join(', ')})`);
++
++    if (width === 1440) {
++      // Move to: Asked -> Working, through the confirm step, written and read back
++      await P.selectOption('form[data-kb-task="task0001"] select', 'working');
++      await P.click('form[data-kb-task="task0001"] button[type=submit]');
++      await P.locator('#pending #w-go').waitFor();
++      check(/Move this task to Working\?/.test(await P.textContent('#pending')) && /Asked to Working\. Nothing else on the task changes/.test(await P.textContent('#pending')), 'Move to asks first, naming both stages');
++      await P.click('#pending #w-go'); await P.locator('#pending').waitFor({ state: 'detached', timeout: 30000 }).catch(() => {});
++      await go(P, BASE + '#/tasks'); await settle(P, '.kb');
++      check(await P.locator('[data-kb-stage="working"] a[href="#/task/task0001"]').count() === 1, 'the moved card stands in Working');
++      const rec = await P.evaluate(async ({ vid }) => { const V = await import('./vault.js'), ME = await import('./me.js'), M = await import('./crm.mjs'); const f = await V.readAll(await V.openVault(await ME.vaultKey(vid))); return JSON.parse(f[M.taskPath({}, 'task0001')]); }, { vid });
++      check(rec.stage === 'working' && rec.title === 'Ask the made-up printer for a quote' && rec.history.at(-1).stage === 'working' && rec.history.at(-1).by === 'Pat Maker', 'the vault holds the new stage, the same title, and a history line by the mover');
++      // Drag: Waiting -> Done asks the same
++      await P.dragAndDrop('[data-kb-drag="task0003"]', '[data-kb-stage="done"]');
++      await P.locator('#pending #w-go').waitFor({ timeout: 5000 }).catch(() => {});
++      check(/Move this task to Done\?/.test((await P.textContent('#pending').catch(() => '')) || ''), 'dragging a card to another column asks to move it');
++    }
++    await ctx.close();
++  }
++  await b.close();
++  console.log(errors.length ? `FAIL: ${errors.join(' | ')}` : 'PASS: browser-tasks-board (menu entry, six columns with counts, cards link and say waits and overdue, Lead board link, no sideways scroll, axe clean at 390, 900, 1440; Move to and drag ask first, the move is written with only the stage changed)');
++  process.exit(errors.length ? 1 : 0);
++})().catch((e) => { console.log('FAILED', e.message); process.exit(1); });
+diff --git a/crm/tests/browser-ux.cjs b/crm/tests/browser-ux.cjs
+index 208dba9..05503bd 100644
+--- a/crm/tests/browser-ux.cjs
++++ b/crm/tests/browser-ux.cjs
+@@ -30,7 +30,7 @@ async function context(b, width, ux) {
+   return { ctx, p };
+ }
+ // The demo's menu without the file's sections, in its order; then Decisions, which an owner always keeps.
+-const MORE = 'Hot list,Follow-ups,Contacts,People,Outbox,Import,Unlinked threads,Decisions';
++const MORE = 'Hot list,Follow-ups,Contacts,People,Outbox,Import,Unlinked threads,Decisions,Tasks board'; // F16: the Tasks board ends More
+ const menuOf = (p) => p.$$eval('header.bar nav > a', (as) => as.map((a) => a.textContent.trim()));
+ const moreOf = (p) => p.$$eval('header.bar nav .nav-more-panel a', (as) => as.map((a) => a.textContent.trim()));
+ const text = async (p, sel) => ((await p.textContent(sel).catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+@@ -44,7 +44,7 @@ const opener = async (p, width) => { if (width < 641 && await p.isVisible('.menu
+       await go(p, BASE + '#/today'); await settle(p, 'header.bar nav a[href="#/me"]');
+       check((await menuOf(p)).join(',') === 'Decisions,Today,Lead board,People,You', `${width} no file: menu ${(await menuOf(p)).join(', ')}`);
+       // org-task0087: nothing the owner may use leaves the menu; the demo's other sections are under More.
+-      check((await moreOf(p)).join(',') === 'Hot list,Follow-ups,Contacts,Outbox,Import,Unlinked threads', `${width} no file: More ${(await moreOf(p)).join(', ')}`);
++      check((await moreOf(p)).join(',') === 'Hot list,Follow-ups,Contacts,Outbox,Import,Unlinked threads,Tasks board', `${width} no file: More ${(await moreOf(p)).join(', ')}`);
+       // org-task0088 (b): Add your first contact's Add a company lands on the board with its form open and focused.
+       await go(p, BASE + '#/board?add=1'); await settle(p, '#add-org');
+       check(await p.$eval('#add-org', (f) => f.closest('details').open) && await p.evaluate(() => document.activeElement?.id) === 'o-name', `${width} #/board?add=1: the Add a company form is not open with focus in it`);
+diff --git a/crm/tests/tasks-board.test.mjs b/crm/tests/tasks-board.test.mjs
+new file mode 100644
+index 0000000..4edd1d2
+--- /dev/null
++++ b/crm/tests/tasks-board.test.mjs
+@@ -0,0 +1,43 @@
++// F16: the Tasks board's markup (crm/site/tasks-board.mjs). By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as KB from '../site/tasks-board.mjs';
++import { TASK_STAGES } from '../model/crm.mjs';
++
++const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++const T = (id, stage, x = {}) => ({ schema: 'crm.task/1', id, title: 'Task ' + id, stage, owner: 'Ada (made up)', updated_at: '2026-12-1' + (x.d || 0) + 'T00:00:00Z', ...x });
++
++test('one column per stage, in the model order, with counts; open columns by due day, done newest first and cut', () => {
++  const tasks = [T('a', 'working', { next_step_due: '2026-12-20' }), T('b', 'working', { next_step_due: '2026-12-10' }), T('c', 'asked'),
++    ...Array.from({ length: 14 }, (_, i) => T('d' + i, 'done', { updated_at: `2026-12-${String(i + 1).padStart(2, '0')}T00:00:00Z` }))];
++  const cols = KB.columns(tasks, TASK_STAGES);
++  assert.deepEqual(cols.map((c) => c.id), ['asked', 'accepted', 'working', 'waiting', 'done', 'parked']);
++  assert.deepEqual(cols.map((c) => c.total), [1, 0, 2, 0, 14, 0]);
++  assert.deepEqual(cols[2].tasks.map((t) => t.id), ['b', 'a']);
++  assert.equal(cols[4].tasks.length, KB.DONE_SHOWN); assert.equal(cols[4].more, 2); assert.equal(cols[4].tasks[0].id, 'd13');
++  assert.equal(KB.columns(tasks, TASK_STAGES, { all: true })[4].more, 0);
++});
++
++test('a card: link, owner, next step with due (overdue marked), waiting on; Move only when movable; text escaped', () => {
++  const t = T('x1', 'waiting', { title: 'Ship <b>it</b>', next_step: 'Call them', next_step_due: '2026-12-01', waiting_on: 'Bo (made up)' });
++  const html = KB.card(t, TASK_STAGES, { esc, today: '2026-12-16' });
++  assert.match(html, /href="#\/task\/x1"/);
++  assert.match(html, /Ship &lt;b&gt;it&lt;\/b&gt;/);
++  assert.match(html, /Next: Call them <span class="kb-due kb-overdue">overdue, due 2026-12-01/);
++  assert.match(html, /Waiting on Bo \(made up\)/);
++  assert.doesNotMatch(html, /kb-move|draggable/);
++  const m = KB.card(t, TASK_STAGES, { esc, today: '2026-12-16', movable: true });
++  assert.match(m, /draggable="true" data-kb-drag="x1"/);
++  assert.match(m, /<form class="kb-move" data-kb-task="x1">/);
++  assert.match(m, /<option value="waiting" selected>Waiting \(now\)<\/option>/);
++  assert.equal((m.match(/<option /g) || []).length, TASK_STAGES.length);
++});
++
++test('the page: read-only says so; an empty vault says so; no Move without canMove', () => {
++  const ro = KB.boardPage([T('a', 'asked')], TASK_STAGES, { esc, writable: false });
++  assert.match(ro, /Read only/); assert.doesNotMatch(ro, /kb-move/);
++  assert.match(KB.boardPage([], TASK_STAGES, { esc }), /No tasks in this vault yet/);
++  const rw = KB.boardPage([T('a', 'asked'), T('b', 'done')], TASK_STAGES, { esc, writable: true, canMove: (t) => t.id === 'a' });
++  assert.match(rw, /2 tasks, 1 open/);
++  assert.equal((rw.match(/class="kb-move"/g) || []).length, 1);
++});
+diff --git a/crm/tests/ux-menu.test.mjs b/crm/tests/ux-menu.test.mjs
+index 911a0e5..90e37b3 100644
+--- a/crm/tests/ux-menu.test.mjs
++++ b/crm/tests/ux-menu.test.mjs
+@@ -49,7 +49,7 @@ test('the menu rule: Today and You kept, unusable pages skipped, More in file or
+   assert.deepEqual(FV.menuFor('member', { from: 'built-in member', sections: ['board', 'people'], more: ['hot'] }, NO_TODAY).items.map((x) => x.id), ['today', 'board', 'me'], 'before the model adds it: Today first all the same');
+   assert.deepEqual(FV.menuFor('invitee', ux, MEMBER), { items: [], more: [] }, 'no menu for an invitee until a vault is open');
+   assert.equal(FV.menuFor('owner', ux, ALL).items[0].title, 'Lead board', 'the owner keeps the menu\'s own names');
+-  assert.deepEqual(FV.menuFor('owner', { from: 'ux/p.json', sections: ['board'], more: ['hot'] }, S(['today', 'board', 'hot'])).more.map((x) => x.id), ['hot', 'decisions', 'people', 'follow-ups', 'contacts', 'outbox', 'import', 'threads'], 'an owner keeps Decisions and People, and every other page, under More');
++  assert.deepEqual(FV.menuFor('owner', { from: 'ux/p.json', sections: ['board'], more: ['hot'] }, S(['today', 'board', 'hot'])).more.map((x) => x.id), ['hot', 'decisions', 'people', 'follow-ups', 'contacts', 'outbox', 'import', 'threads', 'tasks'], 'an owner keeps Decisions and People, and every other page, under More');
+ });
+ 
+ test('home: the UX\'s home only if it is in the menu, else the profile\'s default', () => {
+@@ -160,7 +160,7 @@ test('a real team vault with no recorded owner reads as power, and its menu hide
+   const v = crm.readVault({ 'manifest.json': j(manifest) });
+   const m = FV.myMenu(p, crm.uxFor(v, null, { profile: p }), crm.sectionsFor(v.manifest), { team: true });
+   assert.deepEqual(m.items.map((x) => x.title), ['Today', 'Work board', 'People', 'Follow-ups', 'You']);
+-  assert.deepEqual(m.more.map((x) => x.title), ['Decisions', 'Hot list', 'Contacts', 'Outbox', 'Import', 'Unlinked threads']);
++  assert.deepEqual(m.more.map((x) => x.title), ['Decisions', 'Hot list', 'Contacts', 'Outbox', 'Import', 'Unlinked threads', 'Tasks board']); // F16: the Tasks board, under More
+   assert.equal(FV.uxLine(null, p), 'Built-in for power users');
+   // Made in this browser, or its key is the trust root: owner.
+   assert.equal(FV.profileFor({ mode: 'vault', manifest, vaultRole: 'team', owns: 'created' }), 'owner');
+-- 
+2.43.0
+
