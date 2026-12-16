@@ -1,0 +1,296 @@
+From f7e20438b7d2f58efbb5664c1bf6ea0dd9c69e22 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Wed, 16 Dec 2026 01:13:45 +0000
+Subject: [PATCH] crm: F17a, a task's evidence on #/task/<id>: screenshots,
+ notes and mail (on F1(a))
+
+Dinis, 16 Dec 2026 ~00:13 UTC: "like GitHub issues ... including screenshots and emailing and all that jazz". The layout
+crm.workflow and Dinis now use in the feedback vault (00:53 and 00:55 UTC): <task folder>/<id>/evidence/ with dated
+screenshots, a README.md captioning them ("- <file>: <caption>"), other .md notes; refs crm:thread/<id>, crm:draft/<id>.
+- crm/site/task-evidence.mjs: the Evidence section: screenshots read only when the page is open, through F5's reader
+  (a listing with a size, 5 MB at most, first bytes png, jpeg, webp or gif; 20 a page), the README's caption as alt text
+  and caption (plain, hidden characters dropped, 300 at most); other notes as plain text (4,000 at most); mail refs
+  linked to #/thread/<id> or the Outbox draft, ids checked. blob: URLs are revoked when the page is left. Nothing writes.
+- The evidence folder sits beside the task's own file (crm/ or board/ layout); an unsafe id gives none.
+- crm.mjs +0.
+
+Tests: task-evidence.test.mjs (3); browser-task-evidence.cjs (new, stand-in vault service: a drawn 1x1 screenshot with its
+caption, a false picture refused in words, a note as text, a thread link, no writes, URL revoked, axe, 390 and 1440). 594/594.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/site/app.js                     |  6 +++
+ crm/site/style.css                  |  5 ++
+ crm/site/task-evidence.mjs          | 82 +++++++++++++++++++++++++++++
+ crm/tests/browser-task-evidence.cjs | 76 ++++++++++++++++++++++++++
+ crm/tests/task-evidence.test.mjs    | 33 ++++++++++++
+ 5 files changed, 202 insertions(+)
+ create mode 100644 crm/site/task-evidence.mjs
+ create mode 100644 crm/tests/browser-task-evidence.cjs
+ create mode 100644 crm/tests/task-evidence.test.mjs
+
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 2a7cf43..f0fff4e 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -12,6 +12,8 @@ import { keyKind, openVault, readAll, readWithCopy, merge, whyNotWritable, write
+ import * as STALE from './stale.mjs'; // no silent overwrite: the vault is checked before each write (R17 S4)
+ import * as WR from './writeresult.mjs'; // whether a write went through, said where it was pressed (Dinis, 8 Dec)
+ import { identity, existingIdentity, keep, recall, forget, kept } from './pki.js';
++import * as TE from './task-evidence.mjs'; // F17a: a task's screenshots, notes and mail
++import { taskPath as taskPath_ } from './crm.mjs';
+ import * as AD from './admin-view.mjs'; // F1(a): the Admin page, the vault mappings
+ import { allDebriefs as allDebriefs_, debriefDays as debriefDays_ } from './debriefs.mjs';
+ import * as VP from './vault-view.mjs'; // F15: the Vault page
+@@ -456,6 +458,7 @@ function taskPage(id) {
+   ${own ? FU.claimPanel(V, t, myPersonId(), { canEdit: canEdit() }) : ''}
+   ${d ? `<p><a class="button" href="#/decision/${esc(id)}">${d.answer ? 'See the decision' : 'Answer its decision'}</a></p>` : ''}
+   ${CRUD.linksSection(t)}
++  ${TE.evidenceSection(taskEvidenceFolder(id), FILES, t.refs, { esc })}
+   ${own && canEdit() ? CRUD.taskEditSection(V, t) : ''}
+   ${own ? FU.commentsSection(V, 'task', id, { canEdit: canEdit(), who: readerWho() }) : ''}
+   ${own ? CRUD.historySection(t) : ''}
+@@ -2072,6 +2075,8 @@ function boardItemsSections() {
+   <p><a class="button quiet" href="#/decisions">${dec.length > 3 ? `All ${dec.length} on Decisions` : 'Open Decisions'}</a></p></section>` : ''}`;
+ }
+ function board() { return (design() === 'board' ? boardColumns() : boardTable()) + boardItemsSections(); }
++// F17a: where a task's evidence lives (beside its own file), or null.
++const taskEvidenceFolder = (id) => { try { return TE.evidenceFolder(taskPath_(V, id), id); } catch { return null; } };
+ // F1(a): the Admin page (#/admin, admin-view.mjs): the vaults this browser keeps, the open vault's links, where its files live,
+ // and its days. Read only; never a key.
+ async function adminDetailsPage() {
+@@ -2466,6 +2471,7 @@ async function route() {
+   if (page === 'open') wireOpen();
+   wireActions();
+   for (const u of PICTURE_URLS.splice(0)) URL.revokeObjectURL(u);
++  if (page === 'task' && V && $('#task-evidence')) { const at = location.hash, folder = taskEvidenceFolder(id); TE.fillEvidence($('#main'), MODE === 'vault' ? CRMV : null, folder, TE.captionsFrom(FILES[folder + 'README.md']), { stillHere: () => location.hash === at }).then((u) => { if (location.hash === at) PICTURE_URLS.push(...u); else u.forEach((x) => URL.revokeObjectURL(x)); }, () => {}); }
+   if (page === 'person' && V && $('#person-pictures')) { const at = location.hash; PP.fillPictures($('#main'), MODE === 'vault' ? CRMV : null, PD.personDossier(V, safeDecode(id || '')), { stillHere: () => location.hash === at }).then((u) => { if (location.hash === at) PICTURE_URLS.push(...u); else u.forEach((x) => URL.revokeObjectURL(x)); }, () => {}); }
+   const moved = LAST_PATH !== null && LAST_PATH !== path; LAST_PATH = path;
+   // After "Show what will be written", focus goes to the panel's heading, once (sherpa, walk 19: it stayed on the body).
+diff --git a/crm/site/style.css b/crm/site/style.css
+index f86b0f4..6b506a5 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -792,3 +792,8 @@ details.strand summary { cursor: pointer; }
+ .kb-filter input[type=search] { min-width: 0; width: 16em; max-width: 100%; }
+ .kb-list td { overflow-wrap: anywhere; }
+ @media (max-width: 600px) { .kb-list thead { display: none; } .kb-list tr { display: grid; grid-template-columns: 1fr; padding: 6px 0; border-bottom: 1px solid var(--line); } .kb-list td { border: 0; padding: 2px 0; } }
++/* F17a: a task's evidence (task-evidence.mjs): screenshots larger than the person page's pictures. */
++#task-evidence .pictures { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
++#task-evidence figure { margin: 0; } #task-evidence img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
++#task-evidence figcaption { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
++#task-evidence .ev-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+diff --git a/crm/site/task-evidence.mjs b/crm/site/task-evidence.mjs
+new file mode 100644
+index 0000000..bf9849b
+--- /dev/null
++++ b/crm/site/task-evidence.mjs
+@@ -0,0 +1,82 @@
++// F17a: a task's evidence on #/task/<id> (Dinis, 16 Dec 2026 ~00:13 UTC: "like GitHub issues ... including screenshots and
++// emailing and all that jazz"). The layout crm.workflow and Dinis use in the feedback vault (00:53 and 00:55 UTC):
++//   <the task's folder>/<id>/evidence/<yyyy-mm-dd>-<slug>.png|.jpg|.webp|.gif   screenshots
++//   <the task's folder>/<id>/evidence/README.md                                  one line per picture: "- <file>: <caption>"
++//   <the task's folder>/<id>/evidence/*.md                                       other notes, shown as plain text
++//   refs "crm:thread/<id>" and "crm:draft/<id>"                                  a mail thread or an Outbox draft
++// Pictures are read only when the task's page is open, through F5's reader (person-photos.mjs readPicture: a listing with a
++// size, 5 MB at most, the first bytes must say png, jpeg, webp or gif), 20 a page; blob: URLs are revoked on leaving.
++// By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++import { listPictures, readPicture, PICTURES_PER_PAGE } from './person-photos.mjs';
++
++const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
++const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f​-‍‪-‮⁦-⁩﻿]/g;
++const NOTE_MAX = 4000, CAPTION_MAX = 300;
++
++// The evidence folder of a task, from its own file's path (crm/tasks/<id>.json or board/tasks/<id>.json); null if unsafe.
++export function evidenceFolder(taskFilePath, id) {
++  if (!SAFE_ID.test(String(id || '')) || !/\.json$/.test(String(taskFilePath || ''))) return null;
++  return String(taskFilePath).replace(/[^/]+\.json$/, '') + id + '/evidence/';
++}
++
++// "- <file>: <caption>" lines -> Map(file -> caption). Plain text only; hidden and control characters dropped.
++export function captionsFrom(text) {
++  const out = new Map();
++  for (const line of String(text || '').split(/\r?\n/)) {
++    const m = /^\s*[-*]\s+`?([^`:\s][^`:]*?)`?\s*:\s*(.+)$/.exec(line);
++    if (m) out.set(m[1].trim(), m[2].replace(CONTROL, '').trim().slice(0, CAPTION_MAX));
++  }
++  return out;
++}
++
++// The task's refs that point at mail inside this CRM: crm:thread/<id> and crm:draft/<id>, checked.
++export function mailRefs(refs) {
++  const out = [];
++  for (const r of refs || []) {
++    const m = /^crm:(thread|draft)\/(.+)$/.exec(String(r));
++    if (m && SAFE_ID.test(m[2])) out.push({ kind: m[1], id: m[2], href: m[1] === 'thread' ? `#/thread/${encodeURIComponent(m[2])}` : `#/outbox#ob-${encodeURIComponent(m[2])}-head` });
++  }
++  return out;
++}
++
++// The section's markup. files: the page's read files (README.md and other notes are there; pictures are not).
++export function evidenceSection(folder, files, refs, { esc }) {
++  if (!folder) return '';
++  const notes = Object.keys(files || {}).filter((p) => p.startsWith(folder) && /\.md$/i.test(p) && !p.slice(folder.length).includes('/') && !/\/README\.md$/i.test(p)).sort();
++  const mail = mailRefs(refs);
++  return `<section id="task-evidence" aria-labelledby="ev-h" data-folder="${esc(folder)}"><h2 id="ev-h">Evidence</h2>
++  <p class="evidence-status small muted" role="status"></p><ul class="pictures"></ul>
++  ${mail.length ? `<h3>Email</h3><ul class="list">${mail.map((x) => `<li><a href="${esc(x.href)}">${x.kind === 'thread' ? 'Mail thread' : 'Outbox draft'} ${esc(x.id)}</a></li>`).join('')}</ul>` : ''}
++  ${notes.map((p) => `<details class="ev-note"><summary>${esc(p.slice(folder.length))}</summary><pre class="ev-text">${esc(String(files[p]).replace(CONTROL, '').slice(0, NOTE_MAX))}${String(files[p]).length > NOTE_MAX ? '\n…' : ''}</pre></details>`).join('')}
++  </section>`;
++}
++
++// Fill the pictures. Returns the blob: URLs made, for the caller to revoke when the page is left.
++export async function fillEvidence(root, vault, folder, captions, { URL: U = globalThis.URL, stillHere = () => true } = {}) {
++  const urls = [], box = root?.querySelector('#task-evidence');
++  if (!box || !folder) return urls;
++  const say = box.querySelector('.evidence-status'), list = box.querySelector('.pictures');
++  if (!vault) { say.textContent = 'Screenshots show when you open the vault itself (not in the demo).'; return urls; }
++  say.textContent = 'Reading the screenshots from the vault…';
++  const all = await listPictures(vault, folder);
++  if (!stillHere()) return urls;
++  if (!all.length) { say.textContent = 'No screenshots for this task.'; return urls; }
++  const paths = all.slice(0, PICTURES_PER_PAGE);
++  let shown = 0;
++  for (const path of paths) {
++    const r = await readPicture(vault, path);
++    if (!stillHere()) break;
++    const name = path.slice(folder.length), caption = captions.get(name) || '';
++    const li = document.createElement('li'), fig = document.createElement('figure'), cap = document.createElement('figcaption');
++    cap.textContent = caption ? `${caption} (${name})` : name;
++    if (r.bytes) {
++      const img = document.createElement('img'), url = U.createObjectURL(new Blob([r.bytes], { type: r.type }));
++      urls.push(url); img.src = url; img.alt = caption || `Screenshot ${name}`; img.loading = 'lazy'; img.decoding = 'async';
++      fig.append(img); shown++;
++    } else { const p = document.createElement('p'); p.className = 'muted small'; p.textContent = `${r.problem}.`; fig.append(p); }
++    fig.append(cap); li.append(fig); list.append(li);
++  }
++  const more = all.length - paths.length;
++  say.textContent = `${shown} of ${paths.length} ${paths.length === 1 ? 'screenshot' : 'screenshots'} shown${more ? `; ${more} more not shown (20 a page)` : ''}. Read from the vault for this page only.`;
++  return urls;
++}
+diff --git a/crm/tests/browser-task-evidence.cjs b/crm/tests/browser-task-evidence.cjs
+new file mode 100644
+index 0000000..45792d4
+--- /dev/null
++++ b/crm/tests/browser-task-evidence.cjs
+@@ -0,0 +1,76 @@
++// Browser check of F17a (Dinis, 16 Dec 2026: "like GitHub issues ... including screenshots and emailing"): a made-up vault on
++// the stand-in vault service (lib/fake-vault-service.cjs) whose task task0001 has, in crm/tasks/task0001/evidence/, a
++// screenshot (a tiny made-up PNG), a README.md captioning it, a note, a file that only claims to be a picture, and a ref to a
++// mail thread. #/task/task0001 shows the screenshot with its caption as alt text, the false picture refused in words, the note
++// as plain text, the thread link; the vault writes nothing; axe finds nothing in #main; leaving the page revokes the blob: URL.
++// At 390 and 1440. The demo's task page has no evidence section (its tasks have none).
++//   node crm/tests/browser-task-evidence.cjs   (built site at http://localhost:8765, or CRM_BASE)
++// By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++const { go, settle } = require('./lib/go.cjs');
++const { fakeVaultService } = require('./lib/fake-vault-service.cjs');
++let AxeBuilder; try { ({ AxeBuilder } = require('@axe-core/playwright')); } catch { console.log('NOT RUN: @axe-core/playwright@4.10.1 is not on NODE_PATH'); process.exit(2); }
++const BASE = process.env.CRM_BASE || 'http://localhost:8765/';
++const errors = [];
++const check = (ok, what) => { if (!ok) errors.push(what); };
++const TOKEN = 'made-up-token-of-pat';
++function setup() {
++  try { localStorage.setItem('crm.passkey', 'AAAA'); localStorage.setItem('crm.name', 'Pat Maker'); } catch {}
++  Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get: async () => ({}), create: async () => ({ rawId: new Uint8Array([1]) }) } });
++  const real = URL.revokeObjectURL.bind(URL); window.__revoked = []; URL.revokeObjectURL = (u) => { window.__revoked.push(u); real(u); };
++}
++
++(async () => {
++  const b = await chromium.launch();
++  for (const width of [390, 1440]) {
++    const service = fakeVaultService({ tokens: [TOKEN] });
++    const ctx = await b.newContext({ viewport: { width, height: 900 } });
++    await ctx.addInitScript(setup); await service.attach(ctx);
++    const P = await ctx.newPage(); P.setDefaultTimeout(20000);
++    P.on('pageerror', (e) => errors.push(`${width}: page error ${e.message}`));
++    await go(P, BASE + '#/me'); await P.waitForSelector('#li-name'); await P.fill('#li-name', 'Pat Maker'); await P.click('#login [type=submit]'); await P.waitForSelector('img.qr', { timeout: 30000 });
++    const vid = await P.evaluate(async ({ token }) => {
++      const V = await import('./vault.js'), M = await import('./crm.mjs'), ME = await import('./me.js'), K = await import('./pki.js');
++      const fp = (await K.existingIdentity()).bundle.signing_fingerprint, at = '2026-12-15T22:00:00Z';
++      const { key } = await V.createCrmVault(token, M.newVaultFiles({ owner: 'Pat Maker', at, name: 'Task evidence (made up)', owner_fp: fp, access: 'people' }), { name: 'Task evidence (made up)' });
++      await ME.addVault(key, 'Task evidence (made up)', 'crm', { created: true });
++      const vault = await V.openVault(key); const files = await V.readAll(vault); const v = M.readVault(files);
++      const [t] = M.taskFile(v, { id: 'task0001', title: 'F15 Vault: show the made-up vault details', owner: 'Pat Maker', at, refs: ['crm:thread/t-made-up-1'] });
++      const dir = 'crm/tasks/task0001/evidence/';
++      await V.writeFiles(vault, token, [{ path: t.path, text: t.text }, { path: dir + 'README.md', text: '# Evidence\n- 2026-12-15-more-menu.png: The More menu, made up\n' }]);
++      // A made-up 1x1 picture, drawn here (no picture bytes in the test file).
++      const cv = document.createElement('canvas'); cv.width = 1; cv.height = 1; cv.getContext('2d').fillRect(0, 0, 1, 1);
++      const bytes = new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/png'))).arrayBuffer());
++      vault._sgSend.token = token; // addFiles writes at once; writeFiles sets and clears the token itself
++      await vault.addFiles([{ folderPath: '/' + dir.slice(0, -1), fileName: '2026-12-15-more-menu.png', fileData: bytes }, { folderPath: '/' + dir.slice(0, -1), fileName: '2026-12-15-not-a-picture.png', fileData: new TextEncoder().encode('<svg onload=alert(1)>') }]);
++      vault._sgSend.token = '';
++      await V.writeFiles(vault, token, [{ path: dir + 'note.md', text: 'Dinis said <b>this</b>, made up.' }]);
++      return key.split(':').pop();
++    }, { token: TOKEN });
++    await go(P, BASE + '#/me'); await settle(P, `[data-openv="${vid}"]`);
++    await P.click(`[data-openv="${vid}"]`); await P.locator('main h1', { hasText: 'Welcome' }).waitFor({ timeout: 30000 });
++    const writesBefore = service.log.length;
++
++    await go(P, BASE + '#/task/task0001'); await settle(P, '#task-evidence');
++    await P.waitForFunction(() => /shown/.test(document.querySelector('.evidence-status')?.textContent || ''), null, { timeout: 20000 }).catch(() => {});
++    const status = await P.textContent('.evidence-status');
++    check(/1 of 2 screenshots shown/.test(status), `${width}: one screenshot shown, one refused (${status})`);
++    const img = await P.$eval('#task-evidence img', (i) => ({ alt: i.alt, src: i.src, ok: i.complete && i.naturalWidth === 1 })).catch(() => null);
++    check(!!img && img.alt === 'The More menu, made up' && img.src.startsWith('blob:') && img.ok, `${width}: the screenshot shows, its caption as alt (${JSON.stringify(img)})`);
++    check(/It is not a picture we show/.test(await P.textContent('#task-evidence')), `${width}: a file that only claims to be a picture is refused in words`);
++    check(await P.locator('#task-evidence a[href="#/thread/t-made-up-1"]').count() === 1, `${width}: the mail thread is linked`);
++    check(/Dinis said <b>this<\/b>, made up\./.test(await P.textContent('#task-evidence .ev-text')) && await P.locator('#task-evidence .ev-text b').count() === 0, `${width}: the note shows as plain text`);
++    check(!/README/.test(await P.textContent('#task-evidence')), `${width}: the README is read for captions, not shown as a note`);
++    check(service.log.length === writesBefore, `${width}: opening the task writes nothing`);
++    const ax = (await new AxeBuilder({ page: P }).include('#main').analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`);
++    check(!ax.length, `${width}: axe finds nothing in #main (${ax.join(', ')})`);
++    const wide = await P.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
++    check(wide <= 0, `${width}: no sideways scroll (${wide} px over)`);
++    await go(P, BASE + '#/tasks'); await settle(P, 'main h1');
++    check((await P.evaluate(() => window.__revoked)).includes(img?.src), `${width}: leaving the page revokes the screenshot's blob: URL`);
++    await ctx.close();
++  }
++  await b.close();
++  console.log(errors.length ? `FAIL: ${errors.join(' | ')}` : 'PASS: browser-task-evidence (screenshot with its caption, a false picture refused, note as text, thread link, no writes, URL revoked, axe, 390 and 1440)');
++  process.exit(errors.length ? 1 : 0);
++})().catch((e) => { console.log('FAILED', e.message); process.exit(1); });
+diff --git a/crm/tests/task-evidence.test.mjs b/crm/tests/task-evidence.test.mjs
+new file mode 100644
+index 0000000..419e117
+--- /dev/null
++++ b/crm/tests/task-evidence.test.mjs
+@@ -0,0 +1,33 @@
++// F17a: a task's evidence (crm/site/task-evidence.mjs). By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as TE from '../site/task-evidence.mjs';
++
++const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++
++test('the folder sits beside the task file; unsafe ids give none', () => {
++  assert.equal(TE.evidenceFolder('crm/tasks/f01.json', 'f01'), 'crm/tasks/f01/evidence/');
++  assert.equal(TE.evidenceFolder('board/tasks/org-task0001.json', 'org-task0001'), 'board/tasks/org-task0001/evidence/');
++  assert.equal(TE.evidenceFolder('crm/tasks/x.json', '../x'), null);
++  assert.equal(TE.evidenceFolder('crm/tasks/x', 'x'), null);
++});
++
++test('captions from the README: one line per picture, plain, hidden characters dropped, capped', () => {
++  const c = TE.captionsFrom('# Evidence\n- 2026-12-15-more-menu.png: The More menu, made up\n* `2026-12-15-b.webp`: Second ‮one\n- not a caption line\n- c.png: ' + 'x'.repeat(400));
++  assert.equal(c.get('2026-12-15-more-menu.png'), 'The More menu, made up');
++  assert.equal(c.get('2026-12-15-b.webp'), 'Second one');
++  assert.equal(c.get('c.png').length, 300);
++  assert.equal(c.size, 3);
++});
++
++test('mail refs: crm:thread and crm:draft only, ids checked; the section escapes notes and leaves README out', () => {
++  const refs = ['https://example.org/x', 'crm:thread/t-123', 'crm:draft/d_9', 'crm:thread/../../etc', 'crm:other/x'];
++  assert.deepEqual(TE.mailRefs(refs).map((x) => [x.kind, x.id, x.href]), [['thread', 't-123', '#/thread/t-123'], ['draft', 'd_9', '#/outbox#ob-d_9-head']]);
++  const files = { 'crm/tasks/f01/evidence/README.md': '- a.png: A', 'crm/tasks/f01/evidence/note.md': 'Said <b>this</b>', 'crm/tasks/f01/evidence/deeper/x.md': 'no', 'crm/tasks/f02/evidence/n.md': 'other task' };
++  const h = TE.evidenceSection('crm/tasks/f01/evidence/', files, refs, { esc });
++  assert.match(h, /<summary>note\.md<\/summary><pre class="ev-text">Said &lt;b&gt;this&lt;\/b&gt;/);
++  assert.doesNotMatch(h, /README|other task|deeper/);
++  assert.match(h, /href="#\/thread\/t-123">Mail thread t-123/);
++  assert.match(h, /Outbox draft d_9/);
++  assert.equal(TE.evidenceSection(null, files, refs, { esc }), '');
++});
+-- 
+2.43.0
+
