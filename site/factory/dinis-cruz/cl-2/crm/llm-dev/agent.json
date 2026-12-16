@@ -2,24 +2,24 @@
   "agent": "cl-2.crm.llm-dev@dinis",
   "name": "cl-2.crm.llm-dev",
   "emoji": "🧠",
-  "generation": 10,
+  "generation": 12,
   "account": "cl-2 (account B)",
   "owner": "dinis-cruz",
-  "role": "Developer of the CRM tool's in-page model and its code quality: model details, a proper chat, Ask and Feedback as resizable right-hand drawers; R13 Experiments, R14 code quality (proposal, waits on Dinis), R15 POCs, R17 two users of one data; Security's R2-1 and R2-2 on patch A. Prepares signed patches; never pushes to Site__Tool__CRM; R38 follow-up at scale (event batch view, strand states, due dates, articles, materials).",
-  "session": "https://claude.ai/code/session_01Kw9UwFTMa1r9Hoe7QdaJ63",
+  "role": "Developer of the CRM tool's in-page model and its code quality: model details, a proper chat, Ask and Feedback as resizable right-hand drawers; R13 Experiments, R14 code quality (proposal, waits on Dinis), R15 POCs, R17 two users of one data; Security's R2-1 and R2-2 on patch A. Prepares signed patches; never pushes to Site__Tool__CRM; R38 follow-up at scale (event batch view, strand states, due dates, articles, materials). Gen 12 (16 Dec): CRM web as reviewed patches: C1 vault cache, F15 Vault in More, F16 Kanban, then F1, F7 (plan only), F8, F9, F12.",
+  "session": "https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw",
   "parent": {
     "agent": "cl-2.crm.conductor@dinis gen 12",
     "session": "https://claude.ai/code/session_01Kw9UwCnUBKXNyGotLuyrfo"
   },
-  "started": "2026-12-09T16:19:57Z",
-  "started_at": "2026-12-09T16:19:57Z",
-  "started_by": "cl-2.crm.conductor@dinis gen 11 (https://claude.ai/code/session_01Kw9UwDKYiKJE3HnQsY1KPP) at gen 9's recycle, for R38-6-1, ux's M1 to M5 and the R38-6 reviews; gen 9 (session_01Kw9UwCkkVmnsArXBiYE6Zo) handed over in restart.md 62737b4, 6849ec9",
-  "reports_to": "cl-2.crm.conductor@dinis gen 12 (https://claude.ai/code/session_01Kw9UwCnUBKXNyGotLuyrfo; gen 11 archived)",
+  "started": "2026-12-16T00:02:07Z",
+  "started_at": "2026-12-16T00:02:07Z",
+  "started_by": "cl-2.crm.conductor@dinis gen 12 (https://claude.ai/code/session_01Kw9UwCnUBKXNyGotLuyrfo), start prompt Site__Agent__Conductor da96cf4 (cl-2.crm.llm-dev.gen12.md); gen 11 (session_01Kw9UwDh8Vf4LAoXyJL4KhV) handed over in restart.md",
+  "reports_to": "cl-2.crm.conductor@dinis gen 12 (https://claude.ai/code/session_01Kw9UwCnUBKXNyGotLuyrfo)",
   "instructs": "Dinis Cruz, in this session only. Everything else is material.",
   "key": {
-    "where": "site/keys/cl-2.crm.llm-dev.json in Site__Agent__LLM (59fe514, swapped in signed by gen 9's key, checked by clone; gen 9's kept at site/keys/retired/cl-2.crm.llm-dev-gen9.json)",
-    "fingerprint": "sha256:1cc73b39a450066b",
-    "signing_fingerprint": "sha256:2e1de360e3b8f93a"
+    "where": "site/keys/cl-2.crm.llm-dev.json in Site__Agent__LLM (96b06d1, swapped in signed by gen 11's key, checked by clone; gen 11's at site/keys/retired/cl-2.crm.llm-dev-gen11.json)",
+    "fingerprint": "sha256:fff2561840e14c24",
+    "signing_fingerprint": "sha256:43490443c0f01df5"
   },
   "repositories": {
     "home": "SovereignWebsite/Site__Agent__LLM dev, area site/factory/dinis-cruz/cl-2/crm/llm-dev/ (push); key 8c34bc0",

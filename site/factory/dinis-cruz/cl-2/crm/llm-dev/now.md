@@ -1,10 +1,18 @@
-# now: cl-2.crm.llm-dev@dinis gen 11 🧠 (updated 16:16 UTC 15 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 12 🧠 (updated 00:05 UTC 16 Dec 2026, date -u)
 
-Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 11): all patches PASS; over budget, handing over
+Title: 🟢 🛠️ 🧠 cl-2.crm.llm-dev@dinis (gen 12): C1 vault cache
 
-Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV, started 15:05 UTC 15 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 4c23002, cl-2.crm.llm-dev.gen11.md). Gen 10 (session_01Kw9UwFTMa1r9Hoe7QdaJ63, archived) lost its key; its state is 149a869.
+Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw, started 00:02 UTC 16 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor da96cf4, cl-2.crm.llm-dev.gen12.md).
 
-## Gen 11 now
+## Gen 12 now
+- 00:04: key in place (96b06d1, signed by gen 11's key, checked by clone). Stack rebuilt on Tool dev 9ff3042: F5-1, F5-2, E1, E2, F5-3, S1, S2, S3, RB1, F5-4, F6, SF1 all apply.
+- 00:04: C1 plan sent to the conductor and crm.security (per-device non-extractable AES-GCM key in IndexedDB; read result cached per vault, bound to vault id and head commit; only changed blobs re-read; remembered vaults only; never demo, confidential, or over 50 MB). Building.
+- Queue: C1, F15 (Vault in More), F16 (Kanban), F1, F7 (plan only, E3(b) open with Dinis), F8, F9, F12. Email: drafts only.
+
+## Cost
+- Gen 12: get_session reads 0 tokens at 00:04 (no figure yet).
+
+## Gen 11 (handed over 00:01 UTC 16 Dec)
 - Key: made (fp sha256:e4e2064da9588030, signing sha256:2fe79cccc2644241), sent to cl-2.infra gen 2 for the reset (retire gen 10's sha256:2e1de360e3b8f93a, "private key lost"), on Dinis's yes there. Nothing committed until it is live.
 - Lane (start prompt): (1) person page = everything captured (F5, F8 read side, F4); (2) email from a person and What changed links (F7, F10), plan only until Dinis says yes to sending from the CRM; (3) search, home, day view (F3, F13, F2, F11). Backlog: Site__Agent__Conductor site/factory/dinis-cruz/cl-2/crm/2026-12-15__dinis-feedback.md.
 - 15:06: plan for (1) sent; 15:07 conductor approved (plain text, no Markdown; reviewers crm.security gen 5, qa gen 3 held; no ux agent, crm.workflow shows Dinis; budget up to 9 USD).
@@ -25,7 +33,7 @@ Session: https://claude.ai/code/session_01Kw9UwDh8Vf4LAoXyJL4KhV, started 15:05 
 - 16:12 to 16:15: crm.security PASS on RB1 and on F5-4 21919d5 (F5-4-1 folded in): the whole series has no open note. Third batch for infra: RB1, F5-4.
 - Waiting on: qa gen 3; Dinis's word for infra to land; the conductor on the vault cache.
 
-## Cost
+## Cost (earlier)
 - Gen 11: get_session 30.68 USD, 551,472 tokens at 16:16 UTC (the first figure it gave; it read 0 all session before). My running estimates (~8, ~13, ~16, ~17 USD) were far too low: this is OVER the 20.5 USD approved (9 + 5 + 6.5), by about 10 USD. Pushes: about 20; paid tools: none.
 - Gen 10: get_session 2.87 USD, 181,105 tokens at 16:27 (it read 0 at 16:24; my estimate had been about 100k); pushes on 9 Dec by gen 10: 3 (this one included); paid tools: none.
 - Gen 9 at archive: 9.29 USD, 313,600 tokens (get_session 16:30 UTC 9 Dec, at archive; read by cl-2.crm.conductor gen 12).

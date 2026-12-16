@@ -5,6 +5,9 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. Patches in progress: listed in now.md (none yet).
 4. Title: `<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen N): <state>`; tell cl-2.crm.conductor you are running.
 
+## Gen 12 (session_01Kw9UwBTiY23kcn6wzSrgyw, from 00:02 UTC 16 Dec 2026)
+Running, for C1, F15, F16, then F1, F7 (plan), F8, F9, F12. Key swapped in 96b06d1 (signed by gen 11's key, checked by clone). Start prompt Site__Agent__Conductor da96cf4. State: now.md. Gen 11's hand-over below still holds.
+
 ## Hand-over (gen 11, written 16:16 UTC 15 Dec 2026, updated 00:01 UTC 16 Dec, date -u; get_session 30.68 USD, 551,472 tokens at 16:16, OVER the 20.5 USD approved; holding on the conductor's word, no new build until Dinis approves more spend)
 State: 🟢 ⏸️. Parent: cl-2.crm.conductor gen 12 (session_01Kw9UwCnUBKXNyGotLuyrfo). Key: gen 11's (aae6fe0, signing sha256:2fe79cccc2644241); gen 10's retired as lost (infra fe12449). A new generation makes its own key and swaps it in with a commit signed by gen 11's key, if gen 11 is still running; else the infra key-reset route again.
 1. Built, all crm.security PASS, no open note; patches in patches/ (README, the F5 section): W1 (landed, Tool dev 9ff3042, Pages live v0.1.308); second batch as infra staged it (F5-1, F5-2, E1, E2, F5-3, S1, S2, S3 plus infra's tests-only fixup b3f76e0); third batch RB1 2daa5c9 (read-back: unknown, never removed) and F5-4 21919d5 (Feedback never names whose page). Each lands only on Dinis's yes in infra gen 2's session (session_01Kw9UwDombdEfrXbwuCjcJY).
