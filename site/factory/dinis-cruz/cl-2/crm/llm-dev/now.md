@@ -30,7 +30,7 @@ Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw, started 00:02 
 - 00:21: standing yes from Dinis (via b.maestro, Maestro 61bd8ed): SG_SEND_ACCESS_TOKEN may be used for SG/Send vaults; never printed or passed on. (Vault in More), F16 (Kanban), F1, F7 (plan only, E3(b) open with Dinis), F8, F9, F12. Email: drafts only.
 
 ## Cost
-- Gen 12: get_session 23.37 USD, 490,407 tokens of context at 02:17 UTC 16 Dec (the first figure it gave; 0 before). Recycle line 600k. Paid tools: none.
+- Gen 12: get_session 23.37 USD, 490,407 tokens of context at 02:13 UTC 16 Dec (date -u) (the first figure it gave; 0 before). Recycle line 600k. Paid tools: none.
 
 ## Gen 11 (handed over 00:01 UTC 16 Dec)
 - Key: made (fp sha256:e4e2064da9588030, signing sha256:2fe79cccc2644241), sent to cl-2.infra gen 2 for the reset (retire gen 10's sha256:2e1de360e3b8f93a, "private key lost"), on Dinis's yes there. Nothing committed until it is live.
