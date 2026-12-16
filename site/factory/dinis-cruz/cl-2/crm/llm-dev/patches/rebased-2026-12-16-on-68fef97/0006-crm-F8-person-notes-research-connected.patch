@@ -1,0 +1,337 @@
+From 1e19ac4a1c99f1636e1defcf588db301446bf712 Mon Sep 17 00:00:00 2001
+From: "cl-2.crm.llm-dev" <cl-2.crm.llm-dev@dinis>
+Date: Wed, 16 Dec 2026 01:36:16 +0000
+Subject: [PATCH] crm: F8, a person's page: details and research as dated
+ notes, Ask for research, Connected (on F17a)
+
+Dinis, 15 Dec 2026 (as summarised): "on a person: add details, add research, connect the dots, see who they are; agents that
+keep improving each record". Plan agreed by the conductor, 01:08 UTC 16 Dec (research tasks go to cl-2.crm.workflow@dinis).
+- Details and research: dated notes on the person, crm.comment/1 on { type: 'person' } (COMMENT_TARGETS and the
+  crm.comment/1 schema gain person; a person is one in People or one only in a day folder). People and agents add them the
+  same way, so a record keeps improving and nothing captured is overwritten. The page's comment form and its confirm step.
+- Ask for research: a crm.task/1 "Research <name>", stage Asked, owner cl-2.crm.workflow@dinis, next step pointing at the
+  person's page, a crm:<vault>/person/<id> ref when they are in People; through the confirm step. Once asked, the page
+  names the open task instead of a second button.
+- Connected (crm/site/person-more.mjs): people at the same company and met at the same events, merged per person with the
+  reasons, each linking to their page; 30 at most.
+- F17a follow-up: the model's own ref form crm:<vault>/link/<thread id> links the thread too.
+- crm.mjs +0 lines (two lines changed).
+
+Tests: person-more.test.mjs (3); task-evidence.test.mjs (+1); browser-person-more.cjs (new, stand-in vault service: a note
+written and shown, research asked, written and then named, the colleague under Connected, axe, 390 and 1440). 598/598.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/model/crm.mjs                    |  4 +-
+ crm/model/schemas/crm.comment-1.json |  3 +-
+ crm/site/app.js                      | 27 +++++++++-
+ crm/site/person-more.mjs             | 33 ++++++++++++
+ crm/site/task-evidence.mjs           |  7 +--
+ crm/tests/browser-person-more.cjs    | 76 ++++++++++++++++++++++++++++
+ crm/tests/person-more.test.mjs       | 38 ++++++++++++++
+ crm/tests/task-evidence.test.mjs     |  4 ++
+ 8 files changed, 185 insertions(+), 7 deletions(-)
+ create mode 100644 crm/site/person-more.mjs
+ create mode 100644 crm/tests/browser-person-more.cjs
+ create mode 100644 crm/tests/person-more.test.mjs
+
+diff --git a/crm/model/crm.mjs b/crm/model/crm.mjs
+index 3413178..80c0c7e 100644
+--- a/crm/model/crm.mjs
++++ b/crm/model/crm.mjs
+@@ -2433,13 +2433,13 @@ export const COMMENT_KINDS = ['comment', 'blocker', 'call', 'resolved', 'challen
+ // Screen words (cl-1.crm.design): the button "Challenge this" under the answer, never beside the options; the form asks
+ // "What is wrong with this decision?" and offers "Post challenge"; the queue heading "Challenged since you answered".
+ export const CHALLENGE_TARGETS = ['decision', 'task', 'page'];
+-export const COMMENT_TARGETS = ['lead', 'task', 'initiative', 'decision', 'page'];
++export const COMMENT_TARGETS = ['lead', 'task', 'initiative', 'decision', 'page', 'person']; // person: F8, notes and research on a person
+ export const INITIATIVE_STAGES = [{ id: 'open', name: 'Open' }, { id: 'done', name: 'Done' }, { id: 'parked', name: 'Parked' }];
+ const targetExists = (v, on) => on?.type === 'lead' ? v.orgs.some((o) => o.id === on.id)
+   : on?.type === 'task' ? known(v, 'task', on.id)
+   : on?.type === 'initiative' ? known(v, 'initiative', on.id)
+   : on?.type === 'decision' ? !!decisionFor(v, on.id)
+-  : on?.type === 'page' ? PAGE_ID.test(on.id || '') : false;
++  : on?.type === 'page' ? PAGE_ID.test(on.id || '') : on?.type === 'person' ? (v.people || []).some((p) => p.id === on.id) || Object.keys(v.day_files || {}).some((k) => k.startsWith('days/') && k.includes(`/people/${on.id}/`)) : false;
+ export function checkComment(v, c) {
+   const e = [], at = `comment ${c?.id ?? '?'}:`;
+   if (!c || c.schema !== 'crm.comment/1') return [`${at} schema is not crm.comment/1`];
+diff --git a/crm/model/schemas/crm.comment-1.json b/crm/model/schemas/crm.comment-1.json
+index 1cf8708..9783d02 100644
+--- a/crm/model/schemas/crm.comment-1.json
++++ b/crm/model/schemas/crm.comment-1.json
+@@ -41,7 +41,8 @@
+             "task",
+             "initiative",
+             "decision",
+-            "page"
++            "page",
++            "person"
+           ]
+         },
+         "id": {
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 132b226..cb82c30 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -12,6 +12,8 @@ import { keyKind, openVault, readAll, readWithCopy, merge, whyNotWritable, write
+ import * as STALE from './stale.mjs'; // no silent overwrite: the vault is checked before each write (R17 S4)
+ import * as WR from './writeresult.mjs'; // whether a write went through, said where it was pressed (Dinis, 8 Dec)
+ import { identity, existingIdentity, keep, recall, forget, kept } from './pki.js';
++import * as PM from './person-more.mjs'; // F8: notes and research on a person, and who they are connected to
++import { taskFile as taskFile_ } from './crm.mjs';
+ import * as TE from './task-evidence.mjs'; // F17a: a task's screenshots, notes and mail
+ import { taskPath as taskPath_ } from './crm.mjs';
+ import * as AD from './admin-view.mjs'; // F1(a): the Admin page, the vault mappings
+@@ -1924,6 +1926,7 @@ function wireActions() {
+   $('#welcome-hide')?.addEventListener('click', () => { try { localStorage.setItem(WELCOME_KEY, '1'); } catch {} $('.welcome')?.remove(); });
+   $('#decide')?.addEventListener('submit', (ev) => { ev.preventDefault(); const option = ev.submitter?.value; if (!option) return; askAnswer(ev.target.dataset.org, option, ($('#d-note')?.value || '').trim()); });
+   wireFollowUp(); wireCrud(); wireCreate(); wireAdd(); wireTasksBoard(); wireVaultPage();
++  $('#ask-research')?.addEventListener('click', () => askResearch(safeDecode((location.hash.match(/^#\/person\/([^?#]+)/) || [])[1] || '')));
+   $('#edit-lead')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Change this lead?', () => leadEditFile(V, ev.target.dataset.org, { stage: $('#l-stage').value, owner: $('#l-owner').value.trim(), next_step: $('#l-next').value.trim(), next_step_due: $('#l-due').value, links: $('#l-links')?.value, at: nowIso() })); });
+   $('#add-org')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Add this company?', () => companyFiles(V, { id: newId('o'), name: $('#o-name').value, domain: $('#o-domain').value, kind: $('#o-kind').value, next_step: $('#o-next').value.trim(), owner: me(), at: nowIso() })); });
+   checkKeys();
+@@ -2078,6 +2081,28 @@ function boardItemsSections() {
+   <p><a class="button quiet" href="#/decisions">${dec.length > 3 ? `All ${dec.length} on Decisions` : 'Open Decisions'}</a></p></section>` : ''}`;
+ }
+ function board() { return (design() === 'board' ? boardColumns() : boardTable()) + boardItemsSections(); }
++// F8: on a person's page, after what was captured: their notes and research (crm.comment/1 on the person, dated, never
++// overwritten; people and agents add them the same way), Ask for research (a task for crm.workflow), and Connected.
++const isClosed = (t) => ['done', 'parked'].includes(t.stage);
++function personMore(id) {
++  const d = PD.personDossier(V, id); if (!d) return '';
++  const nameOf = (s) => (V.people || []).find((p) => p.id === s)?.name || '';
++  const c = PM.connections({ id, org: d.org, events: d.events }, { people: V.people, atEvent: (g) => EV.gatheringPeople(V, g).map((m) => m.slug), nameOf: (s) => nameOf(s) || PD.personDossier(V, s)?.name || '' });
++  const research = allTasks().filter((t) => t.title === PM.researchTitle(d.name) && !isClosed(t));
++  return `<section aria-labelledby="notes-h" class="person-notes"><h2 id="notes-h">Details and research</h2>
++  <p class="small muted">Dated notes on ${esc(d.name)}: add what you learn; agents add theirs the same way. Nothing here overwrites what was captured.</p>
++  ${PM.researchHtml(d.name, research, { esc, canEdit: canEdit() })}</section>
++  ${FU.commentsSection(V, 'person', id, { canEdit: canEdit(), who: readerWho() })}
++  ${PM.connectedHtml(c, { esc })}`;
++}
++function askResearch(id) {
++  const d = PD.personDossier(V, id); if (!d) return;
++  if (!me()) return askName();
++  const inPeople = (V.people || []).some((p) => p.id === id) && VAULT_ID;
++  ask(`Ask for research on ${d.name}?`, () => taskFile_(V, { id: newId('t'), title: PM.researchTitle(d.name), stage: 'asked', owner: PM.RESEARCH_OWNER,
++    next_step: `Find out who ${d.name} is and add it as notes on their page (#/person/${id})`.slice(0, 200), ...(inPeople ? { refs: [`crm:${VAULT_ID}/person/${id}`] } : {}),
++    at: nowIso(), by: me(), by_id: myPersonId() || '' }), `<p>A task for ${esc(PM.RESEARCH_OWNER)}: ${esc(PM.researchTitle(d.name))}. It asks; nothing is looked up or sent from here.</p>`);
++}
+ // F17a: where a task's evidence lives (beside its own file), or null.
+ const taskEvidenceFolder = (id) => { try { return TE.evidenceFolder(taskPath_(V, id), id); } catch { return null; } };
+ // F1(a): the Admin page (#/admin, admin-view.mjs): the vaults this browser keeps, the open vault's links, where its files live,
+@@ -2448,7 +2473,7 @@ async function route() {
+   if (page && demoMemberOn()) { const st = dmStore(); if (st && page !== 'me') FV.noteSeen(st, DM_SEEN, 'visited', '#' + path); }
+   else if (page && !(page === 'me' && demoMember(query))) FV.noteSeen(store(), VAULT_ID, 'visited', '#' + path); // for done_when visited (Next for you); never from the demo member's You
+   if (!page || page === 'today' || page === 'welcome') SEEN_VAULT_CREATED = (await ME.vaults().catch(() => [])).some((x) => x.role === 'crm' || x.role === 'personal');
+-  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'tasks' ? tasksBoardPage(query) : page === 'vault' ? vaultDetailsPage() : page === 'admin' ? await adminDetailsPage() : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'home' ? (V ? HV.homePage(V, { name: VAULT_NAME, recent: (() => { const r = dashboard(CV(), NOW, { me: me() }).recent.slice(0, 5); return r.length ? recentList(r) : ''; })() }) : '<h1>Home</h1><p class="muted">Open a vault first.</p>') : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
++  const body = barred ? notHerePage(path) : page === 'open' ? await openPage() : page === 'welcome' ? welcomePage() : page === 'decisions' ? decisionsPage() : page === 'company' ? companyPage(id) : page === 'decision' ? decisionPage(id) : page === 'task' ? taskPage(id) : page === 'tasks' ? tasksBoardPage(query) : page === 'vault' ? vaultDetailsPage() : page === 'admin' ? await adminDetailsPage() : page === 'create' ? await createPage(query) : page === 'initiatives' ? FU.initiativesPage(V, { canEdit: canEdit(), me: me() }) + CRUD.deletedSection(V) : page === 'initiative' ? initiativePageCrud(id) : page === 'draft' ? draftPage(decodeURIComponent(id || '')) : page === 'today' ? todayPage(query) : page === 'threads' ? threadsPage() : page === 'import' ? importPage() : page === 'me' ? await mePage(query) : page === 'follow-ups' ? followUpsPage() : page === 'contacts' ? contactsPage() : page === 'people' ? peoplePage() : page === 'hot' ? hotPage(query) : page === 'outbox' ? outboxPage() : page === 'for' ? await forYouPage() : page === 'events' ? eventsRoute() : page === 'event' ? eventRoute(id, path.split('/')[3], query) : page === 'debriefs' ? debriefsRoute(id) : page === 'debrief' ? debriefRoute(id, path.split('/')[3], path.split('/')[4]) : page === 'home' ? (V ? HV.homePage(V, { name: VAULT_NAME, recent: (() => { const r = dashboard(CV(), NOW, { me: me() }).recent.slice(0, 5); return r.length ? recentList(r) : ''; })() }) : '<h1>Home</h1><p class="muted">Open a vault first.</p>') : page === 'search' ? (V ? SV.searchPage(V, new URLSearchParams(query || '').get('q') || '', { dayName: (d) => DBV.dayName(V, d) }) : '<h1>Search</h1><p class="muted">Open a vault first.</p>') : page === 'thread' ? (V ? PV.threadPage(V, safeDecode(id || '')) : '<h1>Thread</h1><p class="muted">Open a vault first.</p>') : page === 'person' ? (V ? (PV.personPage(V, safeDecode(id || ''), { write: personWriteBox(safeDecode(id || '')), gmail: GMAIL_TOOL }) + personMore(safeDecode(id || ''))) : '<h1>Person</h1><p class="muted">Open a vault first.</p>') : knownPage(page) ? board() : notHerePage(path);
+   setHTML($('#main'), newKeyPanel() + pendingPanel() + body + (knownPage(page) ? agentViewLinks(page || 'today') : ''));
+   if (PENDING && !$('#pending')) ($('#main h1') ? addHTML($('#main h1'), 'afterend', pendingAway()) : addHTML($('#main'), 'afterbegin', pendingAway()));
+   // Coming back to the change's own page, the Log form holds its draft again, once (cl-4.crm.design, 3 Dec 2026).
+diff --git a/crm/site/person-more.mjs b/crm/site/person-more.mjs
+new file mode 100644
+index 0000000..43358c9
+--- /dev/null
++++ b/crm/site/person-more.mjs
+@@ -0,0 +1,33 @@
++// F8 on a person's page (Dinis, 15 Dec 2026, as summarised: "on a person: add details, add research, connect the dots, see who
++// they are; agents that keep improving each record"; plan agreed by the conductor, 01:08 UTC 16 Dec):
++//   - Connected: people at the same company and people met at the same events, each linking to their page (read only);
++//   - Ask for research: a task "Research <name>" for the research agent, stage Asked, through the confirm step;
++//   - details and research themselves are dated notes on the person (crm.comment/1 on { type: 'person' }), which people
++//     and agents add the same way, so a record keeps improving without anything overwriting it.
++// Pure: app.js passes the vault's lists in. By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++
++export const RESEARCH_OWNER = 'cl-2.crm.workflow@dinis'; // the conductor, 01:08 UTC 16 Dec: research tasks go to crm.workflow
++export const CONNECTED_MAX = 30;
++
++// who: { id, org, events: [{ id, name }] }; people: v.people; atEvent(eventId) -> [slug]; nameOf(slug) -> name or ''.
++export function connections(who, { people = [], atEvent = () => [], nameOf = () => '' } = {}) {
++  const out = new Map();
++  const add = (slug, why) => { if (!slug || slug === who.id) return; const x = out.get(slug) || { id: slug, name: nameOf(slug) || slug, why: [] }; if (!x.why.includes(why)) x.why.push(why); out.set(slug, x); };
++  if (who.org) for (const p of people) if (p && p.org === who.org) add(p.id, 'same company');
++  for (const e of who.events || []) for (const slug of atEvent(e.id)) add(slug, `met at ${e.name}`);
++  const list = [...out.values()].sort((a, b) => b.why.length - a.why.length || a.name.localeCompare(b.name));
++  return { list: list.slice(0, CONNECTED_MAX), more: Math.max(0, list.length - CONNECTED_MAX) };
++}
++
++export function connectedHtml(c, { esc }) {
++  return `<section aria-labelledby="conn-h"><h2 id="conn-h">Connected</h2>
++  ${c.list.length ? `<ul class="list">${c.list.map((x) => `<li><a href="#/person/${encodeURIComponent(x.id)}">${esc(x.name)}</a> <span class="small muted">${esc(x.why.join('; '))}</span></li>`).join('')}</ul>${c.more ? `<p class="small muted">and ${c.more} more</p>` : ''}` : '<p class="muted">No one else at their company or met at the same events, in this vault.</p>'}</section>`;
++}
++
++// The research ask: open research tasks already about this person (by title) are named instead of a second button.
++export function researchHtml(name, openResearch, { esc, canEdit }) {
++  if (openResearch.length) return `<p>Research asked: ${openResearch.map((t) => `<a href="#/task/${encodeURIComponent(t.id)}">${esc(t.title)}</a> <span class="small muted">(${esc(t.stage)})</span>`).join(', ')}.</p>`;
++  if (!canEdit) return '';
++  return `<p><button type="button" id="ask-research" class="quiet">Ask for research on ${esc(name)}</button> <span class="small muted">a task for ${esc(RESEARCH_OWNER)}; what it finds comes back as notes here</span></p>`;
++}
++export const researchTitle = (name) => `Research ${String(name).trim()}`.slice(0, 120);
+diff --git a/crm/site/task-evidence.mjs b/crm/site/task-evidence.mjs
+index bf9849b..3065945 100644
+--- a/crm/site/task-evidence.mjs
++++ b/crm/site/task-evidence.mjs
+@@ -3,7 +3,7 @@
+ //   <the task's folder>/<id>/evidence/<yyyy-mm-dd>-<slug>.png|.jpg|.webp|.gif   screenshots
+ //   <the task's folder>/<id>/evidence/README.md                                  one line per picture: "- <file>: <caption>"
+ //   <the task's folder>/<id>/evidence/*.md                                       other notes, shown as plain text
+-//   refs "crm:thread/<id>" and "crm:draft/<id>"                                  a mail thread or an Outbox draft
++//   refs "crm:thread/<id>" and "crm:draft/<id>", or the model's crm:<vault id>/link/<thread id>: mail
+ // Pictures are read only when the task's page is open, through F5's reader (person-photos.mjs readPicture: a listing with a
+ // size, 5 MB at most, the first bytes must say png, jpeg, webp or gif), 20 a page; blob: URLs are revoked on leaving.
+ // By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
+@@ -33,8 +33,9 @@ export function captionsFrom(text) {
+ export function mailRefs(refs) {
+   const out = [];
+   for (const r of refs || []) {
+-    const m = /^crm:(thread|draft)\/(.+)$/.exec(String(r));
+-    if (m && SAFE_ID.test(m[2])) out.push({ kind: m[1], id: m[2], href: m[1] === 'thread' ? `#/thread/${encodeURIComponent(m[2])}` : `#/outbox#ob-${encodeURIComponent(m[2])}-head` });
++    // The model's own form crm:<vault id>/link/<thread id> (a linked thread; parseRef) counts as a thread too.
++    const m = /^crm:(?:[a-z0-9]{4,32}\/)?(thread|draft|link)\/(.+)$/.exec(String(r)), kind = m?.[1] === 'link' ? 'thread' : m?.[1];
++    if (m && SAFE_ID.test(m[2])) out.push({ kind, id: m[2], href: kind === 'thread' ? `#/thread/${encodeURIComponent(m[2])}` : `#/outbox#ob-${encodeURIComponent(m[2])}-head` });
+   }
+   return out;
+ }
+diff --git a/crm/tests/browser-person-more.cjs b/crm/tests/browser-person-more.cjs
+new file mode 100644
+index 0000000..ff5ae33
+--- /dev/null
++++ b/crm/tests/browser-person-more.cjs
+@@ -0,0 +1,76 @@
++// Browser check of F8 (Dinis, 15 Dec 2026: "on a person: add details, add research, connect the dots, see who they are"): a
++// made-up vault on the stand-in vault service (lib/fake-vault-service.cjs) with one company and two people at it. On the
++// first person's page: "Details and research", a note added through the comment form, the confirm step and a write, shown
++// after; "Ask for research" makes a task "Research <name>" for cl-2.crm.workflow@dinis (stage Asked) through the confirm
++// step, and the page then names it instead of a second button; "Connected" names the colleague (same company). axe finds
++// nothing in #main; no sideways scroll. At 390 and 1440.
++//   node crm/tests/browser-person-more.cjs   (built site at http://localhost:8765, or CRM_BASE)
++// By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++const { go, settle } = require('./lib/go.cjs');
++const { fakeVaultService } = require('./lib/fake-vault-service.cjs');
++let AxeBuilder; try { ({ AxeBuilder } = require('@axe-core/playwright')); } catch { console.log('NOT RUN: @axe-core/playwright@4.10.1 is not on NODE_PATH'); process.exit(2); }
++const BASE = process.env.CRM_BASE || 'http://localhost:8765/';
++const errors = [];
++const check = (ok, what) => { if (!ok) errors.push(what); };
++const TOKEN = 'made-up-token-of-pat';
++function setup() {
++  try { localStorage.setItem('crm.passkey', 'AAAA'); localStorage.setItem('crm.name', 'Pat Maker'); } catch {}
++  Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get: async () => ({}), create: async () => ({ rawId: new Uint8Array([1]) }) } });
++}
++const writeIt = async (P) => { await P.locator('#pending #w-go').waitFor(); await P.click('#pending #w-go'); await P.locator('#pending').waitFor({ state: 'detached', timeout: 30000 }).catch(() => {}); };
++
++(async () => {
++  const b = await chromium.launch();
++  for (const width of [390, 1440]) {
++    const service = fakeVaultService({ tokens: [TOKEN] });
++    const ctx = await b.newContext({ viewport: { width, height: 900 } });
++    await ctx.addInitScript(setup); await service.attach(ctx);
++    const P = await ctx.newPage(); P.setDefaultTimeout(20000);
++    P.on('pageerror', (e) => errors.push(`${width}: page error ${e.message}`));
++    P.on('dialog', (d) => d.accept());
++    await go(P, BASE + '#/me'); await P.waitForSelector('#li-name'); await P.fill('#li-name', 'Pat Maker'); await P.click('#login [type=submit]'); await P.waitForSelector('img.qr', { timeout: 30000 });
++    const vid = await P.evaluate(async ({ token }) => {
++      const V = await import('./vault.js'), M = await import('./crm.mjs'), ME = await import('./me.js'), K = await import('./pki.js');
++      const fp = (await K.existingIdentity()).bundle.signing_fingerprint, at = '2026-12-15T22:00:00Z';
++      const { key } = await V.createCrmVault(token, M.newVaultFiles({ owner: 'Pat Maker', at, name: 'Person more (made up)', owner_fp: fp, access: 'people' }), { name: 'Person more (made up)' });
++      await ME.addVault(key, 'Person more (made up)', 'crm', { created: true });
++      await K.keep(await K.existingIdentity(), 'token:sg-send', token);
++      const vault = await V.openVault(key); const files = await V.readAll(vault); let v = M.readVault(files); const out = [];
++      const put = (fs) => { for (const f of [].concat(fs)) files[f.path] = f.text; v = M.readVault(files); out.push(...[].concat(fs)); };
++      put(M.companyFiles(v, { id: 'o-madeup01', name: 'Made Up Ltd', owner: 'Pat Maker', at }));
++      put(M.personFile(v, { id: 'p-0000aaa1', name: 'Ada Example', email: 'ada@example.com', org: 'o-madeup01', role: 'Made-up role', by: 'Pat Maker', at }));
++      put(M.personFile(v, { id: 'p-0000aaa2', name: 'Bo Example', email: 'bo@example.com', org: 'o-madeup01', by: 'Pat Maker', at }));
++      await V.writeFiles(vault, token, out.map(({ path, text }) => ({ path, text })));
++      return key.split(':').pop();
++    }, { token: TOKEN });
++    await go(P, BASE + '#/me'); await settle(P, `[data-openv="${vid}"]`);
++    await P.click(`[data-openv="${vid}"]`); await P.locator('main h1', { hasText: 'Welcome' }).waitFor({ timeout: 30000 });
++
++    await go(P, BASE + '#/person/p-0000aaa1'); await settle(P, '#notes-h');
++    check(await P.locator('#conn-h').count() === 1 && await P.locator('section:has(#conn-h) a[href="#/person/p-0000aaa2"]').count() === 1 && /same company/.test(await P.textContent('section:has(#conn-h)')), `${width}: Connected names the colleague at the same company`);
++    // a note
++    await P.$eval('#c-add', (d) => { d.open = true; });
++    await P.fill('#c-text', 'Made-up detail: prefers mornings.'); await P.click('#c-form [type=submit]');
++    await writeIt(P);
++    await go(P, BASE + '#/person/p-0000aaa1'); await settle(P, '#notes-h');
++    check(/Made-up detail: prefers mornings\./.test(await P.textContent('.comments')), `${width}: the note is written and shown on their page`);
++    // research
++    await P.click('#ask-research');
++    await P.locator('#pending #w-go').waitFor();
++    check(/Ask for research on Ada Example\?/.test(await P.textContent('#pending')) && /cl-2\.crm\.workflow@dinis/.test(await P.textContent('#pending')), `${width}: Ask for research asks first, naming who does it`);
++    await writeIt(P);
++    await go(P, BASE + '#/person/p-0000aaa1'); await settle(P, '#notes-h');
++    check(await P.locator('#ask-research').count() === 0 && /Research asked: Research Ada Example/.test((await P.textContent('section.person-notes')).replace(/\s+/g, ' ')), `${width}: the page then names the research task instead of a second button`);
++    const t = await P.evaluate(async ({ vid }) => { const V = await import('./vault.js'), ME = await import('./me.js'), M = await import('./crm.mjs'); const f = await V.readAll(await V.openVault(await ME.vaultKey(vid))); return M.readVault(f).tasks.find((x) => x.title === 'Research Ada Example') || null; }, { vid });
++    check(!!t && t.owner === 'cl-2.crm.workflow@dinis' && t.stage === 'asked' && /#\/person\/p-0000aaa1/.test(t.next_step || '') && (t.refs || []).some((r) => r.endsWith('/person/p-0000aaa1')), `${width}: the vault holds the research task for crm.workflow, asked, pointing at the person`);
++    const ax = (await new AxeBuilder({ page: P }).include('#main').analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`);
++    check(!ax.length, `${width}: axe finds nothing in #main (${ax.join(', ')})`);
++    const wide = await P.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
++    check(wide <= 0, `${width}: no sideways scroll (${wide} px over)`);
++    await ctx.close();
++  }
++  await b.close();
++  console.log(errors.length ? `FAIL: ${errors.join(' | ')}` : 'PASS: browser-person-more (a note written and shown; Ask for research asks, writes a task for crm.workflow and is then named; Connected names the colleague; axe, 390 and 1440)');
++  process.exit(errors.length ? 1 : 0);
++})().catch((e) => { console.log('FAILED', e.message); process.exit(1); });
+diff --git a/crm/tests/person-more.test.mjs b/crm/tests/person-more.test.mjs
+new file mode 100644
+index 0000000..9fdb028
+--- /dev/null
++++ b/crm/tests/person-more.test.mjs
+@@ -0,0 +1,38 @@
++// F8: notes and research on a person, and who they are connected to (crm/site/person-more.mjs; COMMENT_TARGETS person).
++// By cl-2.crm.llm-dev@dinis gen 12, 16 Dec 2026. Apache-2.0.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as PM from '../site/person-more.mjs';
++import { readVault, commentFile, COMMENT_TARGETS } from '../model/crm.mjs';
++
++const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++
++test('connections: same company and same events, merged per person, self left out, most reasons first, capped', () => {
++  const people = [{ id: 'ada', org: 'o1' }, { id: 'bo', org: 'o1' }, { id: 'cy', org: 'o2' }];
++  const c = PM.connections({ id: 'ada', org: 'o1', events: [{ id: 'e1', name: 'Made-up Summit' }] }, { people, atEvent: () => ['ada', 'bo', 'dee'], nameOf: (s) => ({ bo: 'Bo <b>', dee: 'Dee' }[s] || '') });
++  assert.deepEqual(c.list.map((x) => [x.id, x.why]), [['bo', ['same company', 'met at Made-up Summit']], ['dee', ['met at Made-up Summit']]]);
++  const h = PM.connectedHtml(c, { esc });
++  assert.match(h, /href="#\/person\/bo">Bo &lt;b&gt;<\/a>/);
++  const many = PM.connections({ id: 'x', org: 'o', events: [] }, { people: Array.from({ length: 40 }, (_, i) => ({ id: 'p' + i, org: 'o' })) });
++  assert.equal(many.list.length, PM.CONNECTED_MAX); assert.equal(many.more, 10);
++  assert.match(PM.connectedHtml({ list: [], more: 0 }, { esc }), /No one else/);
++});
++
++test('research: one ask per person; open asks are named instead of a second button; read-only shows none', () => {
++  assert.equal(PM.researchTitle('  Ada Lovelace (made up) '), 'Research Ada Lovelace (made up)');
++  assert.match(PM.researchHtml('Ada', [], { esc, canEdit: true }), /id="ask-research"/);
++  assert.equal(PM.researchHtml('Ada', [], { esc, canEdit: false }), '');
++  const named = PM.researchHtml('Ada', [{ id: 't-1', title: 'Research Ada', stage: 'asked' }], { esc, canEdit: true });
++  assert.match(named, /Research asked: <a href="#\/task\/t-1">Research Ada<\/a>/); assert.doesNotMatch(named, /ask-research/);
++  assert.equal(PM.RESEARCH_OWNER, 'cl-2.crm.workflow@dinis');
++});
++
++test('a comment may be on a person: one in People or one only in a day folder; not on someone the vault does not hold', () => {
++  assert.ok(COMMENT_TARGETS.includes('person'));
++  const files = { 'manifest.json': JSON.stringify({ schema: 'crm.vault/1', owner: 'Pat' }), 'days/2026-12-15/people/dee-made-up/record.json': JSON.stringify({ name: 'Dee (made up)' }) };
++  const v = readVault(files);
++  const at = '2026-12-16T01:00:00Z';
++  const [c] = [].concat(commentFile(v, { id: 'c-1', on: { type: 'person', id: 'dee-made-up' }, text: 'Works on made-up things', by: 'Pat', at }));
++  assert.equal(c.record?.on?.type ?? c.on?.type, 'person');
++  assert.throws(() => commentFile(v, { id: 'c-2', on: { type: 'person', id: 'nobody-here' }, text: 'x', by: 'Pat', at }), /no such person/);
++});
+diff --git a/crm/tests/task-evidence.test.mjs b/crm/tests/task-evidence.test.mjs
+index 419e117..984ee9d 100644
+--- a/crm/tests/task-evidence.test.mjs
++++ b/crm/tests/task-evidence.test.mjs
+@@ -31,3 +31,7 @@ test('mail refs: crm:thread and crm:draft only, ids checked; the section escapes
+   assert.match(h, /Outbox draft d_9/);
+   assert.equal(TE.evidenceSection(null, files, refs, { esc }), '');
+ });
++
++test('F8 follow-up: the model\'s own ref form for a linked thread counts as a thread', () => {
++  assert.deepEqual(TE.mailRefs(['crm:o5nxkkwh/link/t-77', 'crm:o5nxkkwh/person/p-1']).map((x) => [x.kind, x.id, x.href]), [['thread', 't-77', '#/thread/t-77']]);
++});
+-- 
+2.43.0
+
