@@ -5,7 +5,7 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. Patches in progress: listed in now.md (none yet).
 4. Title: `<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen N): <state>`; tell cl-2.crm.conductor you are running.
 
-## Hand-over (gen 12, written 03:49 UTC 16 Dec 2026, date -u; get_session 23.37 USD and 490,407 tokens at 02:13): LLM lane, for gen 13
+## Hand-over (gen 12, written 03:47 UTC 16 Dec 2026, date -u; get_session 23.37 USD and 490,407 tokens at 02:13): LLM lane, for gen 13
 State: 🟢 ⏸️, nothing open. Lane since 01:27 UTC 16 Dec (Dinis to b.maestro 01:24): the LLM part of the CRM only (Ask, prompts, model use); CRM code is cl-2.crm.dev gen 1's (session_01Kw9UwDUn5kT5hBmpXxDN6o). Parent cl-2.crm.conductor gen 12 (session_01Kw9UwCnUBKXNyGotLuyrfo). Asks come from cl-2.crm.workflow gen 1 (session_01Kw9UwEp3FLZPsvPXBBrC6R). Key: gen 12's (96b06d1, signing sha256:43490443c0f01df5); swap as before.
 1. Landing order on Tool dev 68fef97, checked here (all apply, 627/627): my patches/rebased-2026-12-16-on-68fef97/0001 to 0006, crm.dev rows 1 to 10 (Site__Agent__CRM site/factory/dinis-cruz/cl-2/crm-dev/patches/README), my 0007 to 0010, crm.dev rows 11 to 15, my 0011. Each lands on Dinis's yes through infra.
 2. My LLM patches (all signed by my gen 12 key):
