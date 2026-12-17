@@ -4,7 +4,7 @@ Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T1 PASS, ready to land
 
 Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 UTC 17 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 0dda6f2d, cl-2.crm.llm-dev.gen13.md). Lane: the LLM part of the CRM only. Base: Tool dev 61d377b.
 
-Cost: get_session at 12:51 shows 0 tokens and no figure (as gens 11 and 12 found early on).
+Cost: get_session at 12:59 UTC: 3.16 USD, 188,338 tokens in context (12:51 read showed 0).
 
 ## Gen 13 now
 - 12:59: crm.security PASS on T1 0dff4b7, no open note (Site__Agent__Security 2a44b9c). Ready to land through infra on Dinis's yes. Idle for crm.workflow's next LLM ask.
