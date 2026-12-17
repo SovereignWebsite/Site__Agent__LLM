@@ -1,12 +1,13 @@
-# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 12:59 UTC 17 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 13:15 UTC 17 Dec 2026, date -u)
 
-Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T1 PASS, ready to land
+Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T1 PASS; T2 with crm.security
 
 Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 UTC 17 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 0dda6f2d, cl-2.crm.llm-dev.gen13.md). Lane: the LLM part of the CRM only. Base: Tool dev 61d377b.
 
 Cost: get_session at 12:59 UTC: 3.16 USD, 188,338 tokens in context (12:51 read showed 0).
 
 ## Gen 13 now
+- 13:15: T2 2108602 (patches/2026-12-17__T2-ask-turn-context-pr14.patch, signed): PR #14's LLM part on crm.dev's row 36 (Site__Agent__CRM 182645d) and T1. Ported the PR's refresh test to Node (fails 135 checks without T2), added it to crm-tests.yml; turnContext unit test; publish-app run. 663/663 after build; Ask and vault-task browser tests pass. To crm.security, then the conductor.
 - 13:07: T2 taken (crm.dev gen 3 asked; conductor's default): PR #14's LLM part (3e2aa4e): agent.mjs turnContext per turn, panel.mjs proposalSignal expiry, app.html's agent block (makeTaskTools behind taskLoad.signal; onConfirm refuses stale task proposals). On crm.dev's row (it keeps taskLoad) and T1. Plan sent to the conductor (~2 to 3 USD). Waiting for crm.dev's row.
 - 13:05: count check for the conductor (clean 61d377b, node v22.23.5): my "3 outbox failures" were my run order: those tests import crm/_build/site/signoff.mjs and gmail-send.js, made by build-site.mjs; built first, 654/654 on 61d377b and 661/661 with T1 (its 7 new tests). Lesson: build-site before node --test.
 - 12:59: crm.security PASS on T1 0dff4b7, no open note (Site__Agent__Security 2a44b9c). Ready to land through infra on Dinis's yes. Idle for crm.workflow's next LLM ask.

@@ -1,0 +1,465 @@
+From 210860284b3ddd09df0f277644932bf6a3dca9c5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 17 Dec 2026 13:15:11 +0000
+Subject: [PATCH] crm/llm, vault app: Ask expires proposals made before a task
+ refresh (PR #14, LLM part)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The LLM part of PR #14 on Site__Tool__CRM (3e2aa4e), with thanks to the
+ChatGPT team, who wrote it; the vault app's Open tasks panel is
+cl-2.crm.dev's row 36, which this sits on:
+- crm/llm/agent.mjs: createAgent takes turnContext(), returning
+  { tools, person } for each question; the system prompt and tools are
+  built per turn, while the log, history, stop state, turn count and
+  spend carry on.
+- crm/llm/panel.mjs: agent.proposalSignal(p); when that signal aborts,
+  the card becomes "Earlier proposal · Nothing was written. Check the
+  refreshed tasks and ask again for a new draft." and Confirm is gone.
+- crm/vault-app/app.html, the Ask block only: board-item tools are
+  offered only behind the current task read (taskLoad.signal, row 36);
+  a proposal remembers its read (proposalSources); Confirm refuses a
+  task proposal from an earlier read; Escape in the drawer closes it
+  and returns focus; #ask-task-state shows row 36's task notice.
+  makeTaskTools is rebuilt every turn, so T1's per-vault memory of the
+  last suggestion keeps two drafts' IDs apart.
+- Tests: agent.test.mjs, turnContext (tools and prompt per turn, the
+  session carries on); browser-vault-task-refresh.cjs, a Node port of
+  the PR's browser-vault-task-refresh.py (11 cases, 390/1366/320 px;
+  fails 135 checks without this change), added to crm-tests.yml.
+- site/app/agent.mjs and panel.mjs by publish-app.
+
+On Tool dev 61d377b + crm.dev rows 34, 31, 32, 33, 35, 36 + T1: build
+first, node --test 663/663; browser-ask, ask-agent, ask-public,
+ask-notes, vault-app-ask, vault-app-agent, vault-task-reads,
+vault-task-refresh pass; publish-app --check and leak-scan OK.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ .github/workflows/crm-tests.yml          |   2 +-
+ crm/llm/agent.mjs                        |  10 +-
+ crm/llm/panel.mjs                        |  11 ++
+ crm/tests/agent.test.mjs                 |  23 ++++
+ crm/tests/browser-vault-task-refresh.cjs | 140 +++++++++++++++++++++++
+ crm/vault-app/app.html                   |  63 ++++++++--
+ site/app/agent.mjs                       |  10 +-
+ site/app/panel.mjs                       |  11 ++
+ 8 files changed, 251 insertions(+), 19 deletions(-)
+ create mode 100644 crm/tests/browser-vault-task-refresh.cjs
+
+diff --git a/.github/workflows/crm-tests.yml b/.github/workflows/crm-tests.yml
+index 41cabd3..dca5890 100644
+--- a/.github/workflows/crm-tests.yml
++++ b/.github/workflows/crm-tests.yml
+@@ -66,7 +66,7 @@ jobs:
+           echo "== browser-vault-app"
+           node crm/tests/browser-vault-app.cjs crm/_build/vault-app/index.html "$RUNNER_TEMP/shots/vault-app"
+           # CI1a (16 Dec 2026): the vault app's Ask and agent views (llm-dev's L2 and 0010 made them pass on Playwright 1.49.1).
+-          for t in vault-app-ask vault-app-agent vault-task-reads; do
++          for t in vault-app-ask vault-app-agent vault-task-reads vault-task-refresh; do
+             echo "== browser-$t"
+             node "crm/tests/browser-$t.cjs" crm/_build/vault-app/index.html "$RUNNER_TEMP/shots/$t"
+           done
+diff --git a/crm/llm/agent.mjs b/crm/llm/agent.mjs
+index b3536e2..cb71969 100644
+--- a/crm/llm/agent.mjs
++++ b/crm/llm/agent.mjs
+@@ -78,15 +78,14 @@ export function parseReply(text) {
+ // ---------- the loop ----------
+ // provider: as in llm.mjs (chat({ messages, signal }) -> { content, model, usage, cost }). gate: () => a refusal text or null
+ // (the confidential gate). now: () => Date. Every step goes to log (an array of events), which is what the panel shows and
+-// replays.
+-export function createAgent({ provider, tools, limits = {}, gate = () => null, now = () => new Date(), person = '' }) {
++// replays. A viewer may supply turnContext() returning { tools, person } for each question.
++export function createAgent({ provider, tools: initialTools, turnContext, limits = {}, gate = () => null, now = () => new Date(), person = '' }) {
+   const L = { ...AGENT_LIMITS, ...limits };
+   const log = [];
+   const history = [];
+   let turns = 0, usd = 0, unknownCost = 0, stopped = false;
+   const stamp = () => now().toISOString();
+   const add = (e) => { const ev = { at: stamp(), turn: turns, ...e }; log.push(ev); return ev; };
+-  const system = agentSystemPrompt(tools, { person });
+ 
+   async function turn(question, { signal, onEvent } = {}) {
+     const emit = (e) => { const ev = add(e); onEvent?.(ev); return ev; };
+@@ -96,6 +95,11 @@ export function createAgent({ provider, tools, limits = {}, gate = () => null, n
+     if (refusal) { emit({ type: 'refused', why: refusal }); throw Object.assign(new Error(refusal), { code: 'ECONFIDENTIAL' }); }
+     if (stopped) throw Object.assign(new Error('the agent was stopped for this session'), { code: 'ESTOPPED' });
+     if (turns >= L.turns) { emit({ type: 'limit', what: 'turns', limit: L.turns }); throw Object.assign(new Error(`the limit of ${L.turns} turns a session is reached`), { code: 'ELIMIT' }); }
++    // Resolve the prompt and tools together once per turn. Refreshing a viewer must
++    // not reset the session log, stop state, conversation or spend limits.
++    const context = turnContext ? turnContext() : { tools: initialTools, person };
++    const { tools } = context;
++    const system = agentSystemPrompt(tools, { person: context.person });
+     turns++;
+     emit({ type: 'question', text: q });
+     const messages = [{ role: 'system', content: system }, ...history, { role: 'user', content: q }];
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index 6ad37b7..250c8fe 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -276,10 +276,12 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   function proposalBlock(p) {
+     const box = el('div', { class: 'ask-proposal' }, el('p', { class: 'small' }, el('strong', {}, 'Proposed, not done: '), p.path ? `a change to ${p.path}` : 'a change'), el('pre', { class: 'ask-context' }, p.words || ''));
+     const result = el('p', { class: 'small' });
++    const signal = agent.proposalSignal?.(p);
+     const confirm = el('button', { type: 'button', class: 'small ask-confirm', onclick: async () => {
+       confirm.disabled = true; later.disabled = true;
+       try {
+         const r = agent.onConfirm ? await agent.onConfirm(p) : null;
++        if (signal?.aborted) return;
+         if (r?.done) result.textContent = r.message || 'Done: written to the vault.';
+         else if (r?.message) result.textContent = r.message;
+         else if (r?.copy) { result.textContent = 'Not written: this vault does not allow writes from the panel yet. Copy this and add it yourself:'; box.append(el('pre', { class: 'ask-context ask-copy' }, r.copy)); }
+@@ -288,6 +290,15 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     } }, 'Confirm');
+     const later = el('button', { type: 'button', class: 'quiet small', onclick: () => { confirm.disabled = true; later.disabled = true; result.textContent = 'Left as it was.'; } }, 'Not now');
+     box.append(el('div', { class: 'ask-buttons' }, confirm, later), result);
++    if (signal) {
++      const expire = () => {
++        confirm.disabled = later.disabled = true;
++        box.replaceChildren(el('p', { role: 'status', class: 'ask-earlier' },
++          'Earlier proposal · Nothing was written. Check the refreshed tasks and ask again for a new draft.'));
++      };
++      if (signal.aborted) expire();
++      else signal.addEventListener('abort', expire, { once: true });
++    }
+     return box;
+   }
+   // Replay: the session's log again, one step per press, calling nothing.
+diff --git a/crm/tests/agent.test.mjs b/crm/tests/agent.test.mjs
+index ce9d5a2..cb2e02c 100644
+--- a/crm/tests/agent.test.mjs
++++ b/crm/tests/agent.test.mjs
+@@ -142,3 +142,26 @@ test('history carries across turns; the log exports and imports for replay', asy
+   assert.throws(() => importLog({ schema: 'other' }));
+   assert.match(agentSystemPrompt(tools), /draft_board_item\(title: string; body: string, optional\) \[proposal/);
+ });
++
++// The ChatGPT team's PR #14 (3e2aa4e): a viewer that reads its data again between questions gives turnContext(), and each
++// turn takes its tools and system prompt from it; the session's log, history, turn count and spend carry on.
++test('turnContext: each turn takes its tools and prompt afresh, and the session carries on', async () => {
++  const { tools } = TOOLS();
++  const read = tools.filter((t) => t.kind === 'read');
++  let ctx = { tools: read, person: 'Owner A' }, asked = 0;
++  const model = scripted(['{"tool":"draft_board_item","args":{"title":"x"}}', '{"answer":"first"}', '{"tool":"draft_board_item","args":{"title":"y"}}', '{"answer":"second"}'], 0.01);
++  const agent = createAgent({ provider: model, turnContext: () => { asked++; return ctx; }, now: NOW, limits: { turns: 2 } });
++  assert.equal((await agent.turn('one')).answer, 'first');
++  assert.doesNotMatch(model.sent[0][0].content, /draft_board_item/);
++  assert.match(model.sent[0][0].content, /helping Owner A/);
++  assert.equal(agent.log.filter((e) => e.type === 'proposal').length, 0, 'a tool this turn does not offer is refused');
++  ctx = { tools, person: 'Owner B' };
++  assert.equal((await agent.turn('two')).answer, 'second');
++  assert.equal(asked, 2, 'asked once per turn');
++  assert.match(model.sent[2][0].content, /draft_board_item/);
++  assert.match(model.sent[2][0].content, /helping Owner B/);
++  assert.ok(model.sent[2].some((m) => m.role === 'user' && m.content === 'one'), 'the history carries on');
++  assert.equal(agent.log.filter((e) => e.type === 'proposal').length, 1);
++  assert.equal(agent.spent.usd, 0.04);
++  await assert.rejects(agent.turn('three'), { code: 'ELIMIT' });
++});
+diff --git a/crm/tests/browser-vault-task-refresh.cjs b/crm/tests/browser-vault-task-refresh.cjs
+new file mode 100644
+index 0000000..886daa8
+--- /dev/null
++++ b/crm/tests/browser-vault-task-refresh.cjs
+@@ -0,0 +1,140 @@
++// Browser check of Ask in the vault app across a task refresh, the ChatGPT team's Site__Tool__CRM PR #14 (3e2aa4e),
++// ported from their crm/tests/browser-vault-task-refresh.py to Node, so CI runs it. Synthetic tasks, a mocked window.sg
++// (vfs and llm), no live service. A board item Ask proposed before the tasks were read again becomes "Earlier
++// proposal · Nothing was written" and its Confirm offers nothing; while tasks are unreadable or a read is held, Ask
++// says so (#ask-task-state) and proposes no board item; after a good read, a new proposal takes the next free ID
++// (org-task0002 once org-task0001 is listed) and Confirm gives its text to copy. Escape closes the drawer and returns
++// focus to the Ask button. Nested files under a task do not count. 390, 1366 and 320 px.
++//   node crm/vault-app/build.mjs && node crm/tests/browser-vault-task-refresh.cjs crm/_build/vault-app/index.html
++// Ported by cl-2.crm.llm-dev@dinis gen 13, 17 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++const path = require('path');
++const source = 'file://' + path.resolve(process.argv[2] || 'crm/_build/vault-app/index.html');
++const failures = [];
++
++const mock = `
++window.mode = 'normal'
++window.askAgain = true
++window.sg = {
++  app: {writable:false},
++  vfs: {
++    list: async () => {
++      if (mode==='listing') throw Error('offline')
++      const paths=['manifest.json','crm/tasks/t-0042.json','crm/tasks/t-0043.json']
++      if (mode==='changed') paths.push('crm/tasks/org-task0001.json')
++      if (mode==='nested') paths.push('crm/tasks/t-0042/evidence/note.json','board/tasks/t-0043/extra.json')
++      return paths.map(path=>({path}))
++    },
++    readText: async path => {
++      if (mode==='held') await window.gate
++      if (path==='manifest.json') return JSON.stringify({schema:'crm.vault/1',name:'Orchard',synthetic:true,owner:'Design',confidential:false})
++      if (path.includes('/evidence/') || path.endsWith('extra.json')) return '{"label":"Evidence"}'
++      const first=path.includes('0042')
++      if (mode==='both' || (mode==='one' && first)) throw Error('offline')
++      if (mode==='bad' && first) return '{'
++      return JSON.stringify({schema:'crm.task/1',id:path.split('/').pop().slice(0,-5),
++        title:first?'Offer two pilot dates':'Check agenda',stage:'working',
++        owner:mode==='noOwner' && first?'':'Dev',updated_at:'2026-12-16T09:05:00Z'})
++    }
++  },
++  llm: {
++    models:async()=>[], available:async()=>({ok:true}),
++    chat:async ({messages})=>{
++      if (window.pause) await window.pause
++      const content=askAgain ? {tool:'draft_board_item',args:{title:'Synthetic review',owner:'Dev'},why:'Test'} : {answer:'Finished'}
++      askAgain=!askAgain
++      return {content:JSON.stringify(content)}
++    }
++  }
++}
++`;
++
++(async () => {
++  const b = await chromium.launch();
++  console.log('Chromium', b.version());
++  for (const width of [390, 1366, 320]) {
++    for (const kase of ['one', 'both', 'listing', 'bad', 'noOwner', 'held', 'delayed', 'changed', 'nested', 'recover', 'interrupted']) {
++      const p = await b.newPage({ viewport: { width, height: 844 } });
++      p.setDefaultTimeout(3000);
++      await p.route('**/*', (route) => (route.request().url().startsWith('file:') ? route.continue() : route.abort()));
++      const errors = [];
++      p.on('pageerror', (e) => errors.push(String(e)));
++      const tag = `${width} ${kase}`;
++      const check = (ok, what) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); if (!ok) failures.push(`${tag}: ${what}`); };
++      const press = async (selector, key = 'Enter') => { await p.locator(selector).last().focus(); await p.keyboard.press(key); };
++      const toggle = async () => press((await p.isHidden('#ask')) ? '#ask-toggle' : '.ask-head button');
++      const finished = () => p.locator('.ask-agent-turn .ask-text').last().filter({ hasText: 'Finished' }).waitFor({ state: 'attached' });
++      const ask = async (delay = false) => {
++        if (await p.isHidden('#ask')) await toggle();
++        if (!(await p.isChecked('#ask-agent'))) await press('#ask-agent', 'Space');
++        await p.locator('#ask-q').fill('Draft a task for review');
++        await press('#ask-go');
++        if (!delay) await finished();
++      };
++      const refresh = async (mode) => {
++        if (await p.isVisible('#ask')) await toggle();
++        await p.evaluate((m) => { window.mode = m; }, mode);
++        await press('.task-panel button');
++        if (mode !== 'held') await p.locator('.task-panel button:enabled').waitFor();
++      };
++      const cards = p.locator('.ask-proposal'), copies = p.locator('.ask-copy'), status = p.locator('#task-status');
++      const confirm = async () => {
++        await press('.ask-confirm');
++        check((await copies.last().innerText()).includes('org-task0002.json'), 'Confirm on the fresh read gives org-task0002 to copy');
++      };
++      try {
++        await p.addInitScript(mock + (kase === 'recover' ? "mode='one'" : ''));
++        await p.goto(source);
++        await p.waitForSelector('#task-status');
++        if (kase === 'delayed') await p.evaluate(() => { window.pause = new Promise((r) => { window.release = r; }); });
++        await ask(kase === 'delayed');
++        if (kase === 'held' || kase === 'interrupted') await p.evaluate(() => { window.gate = new Promise((r) => { window.resume = r; }); });
++        await refresh(kase === 'interrupted' ? 'held' : (kase === 'delayed' || kase === 'recover') ? 'changed' : kase);
++        if (kase === 'delayed') {
++          await p.evaluate(() => window.release());
++          await toggle();
++          await finished();
++          check((await cards.count()) === 0, 'a draft whose answer arrives after the refresh is not shown as a proposal');
++        } else if (kase === 'recover' || kase === 'changed') {
++          await ask();
++          const ok = (await cards.count()) > 0 && (await cards.last().innerText()).includes('org-task0002.json');
++          check(ok, 'after a good read, the new proposal takes the next free ID');
++          if (ok) {
++            await confirm();
++            await refresh('one');
++            check((await copies.count()) === 0, 'the copy text goes when the tasks are read again');
++          }
++        } else if (kase === 'nested') {
++          check((await status.innerText()).includes('2 open tasks') && (await p.evaluate(() => V.tasks.length)) === 2, 'nested files under a task do not count');
++        } else {
++          if (kase === 'interrupted') {
++            await press('nav button[data-view=overview]');
++            await p.evaluate(() => window.resume());
++          }
++          await toggle();
++          if (await p.locator('.ask-confirm:enabled').count()) await press('.ask-confirm:enabled');
++          await ask();
++          const ok = (await copies.count()) === 0 && (await cards.count()) === 1 && (await p.locator('.ask-confirm:enabled').count()) === 0;
++          check(ok && (kase === 'held' || (await status.innerText()).includes('unavailable')), 'the earlier proposal is inert and no new board item is proposed');
++          check((await cards.first().innerText()).includes('Earlier'), 'the earlier proposal says so');
++          check(await p.isVisible('#ask-task-state'), 'Ask says the task data is not available');
++          await p.keyboard.press('Escape');
++          check((await p.evaluate(() => document.activeElement.id)) === 'ask-toggle', 'Escape closes Ask and focus returns to its button');
++          await p.keyboard.press('Enter');
++          check((await p.evaluate(() => document.activeElement.id)) === 'ask-q', 'Enter on the button opens Ask at the question');
++          check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#ask').scrollWidth <= document.querySelector('#ask').clientWidth), 'no sideways scroll');
++          if (kase === 'held') await p.evaluate(() => window.resume());
++          await refresh('changed');
++          await ask();
++          check(!(await p.isVisible('#ask-task-state')), 'the notice goes after a good read');
++          await confirm();
++        }
++      } catch (e) { failures.push(`${tag}: ${e.message.split('\n')[0]}`); console.log(tag, 'FAIL', e.message.split('\n')[0]); }
++      check(errors.length === 0, `no page errors ${errors.join('; ')}`);
++      await p.close();
++    }
++  }
++  await b.close();
++  console.log('errors:', JSON.stringify(failures));
++  process.exit(failures.length ? 1 : 0);
++})();
+diff --git a/crm/vault-app/app.html b/crm/vault-app/app.html
+index fa2de91..b2001ce 100644
+--- a/crm/vault-app/app.html
++++ b/crm/vault-app/app.html
+@@ -863,6 +863,15 @@ const AGENT_TOOLS = (() => {
+ })();
+ (() => {
+   let mounted = null;
++  // Which task read each Ask proposal came from: Confirm and the panel's expiry check it against taskLoad.
++  const proposalSources = new WeakMap();
++  const drawer = document.getElementById('ask');
++  drawer.addEventListener('keydown', event => {
++    if (event.key === 'Escape' && !event.defaultPrevented) {
++      event.preventDefault();
++      mounted?.close({ focus: true });
++    }
++  });
+   const mount = () => {
+     const inVault = hasSg() && window.sg.llm && typeof window.sg.llm.chat === 'function';
+     const provider = inVault ? LLM.sgVault(window.sg) : LLM.chromeLocal();
+@@ -875,23 +884,53 @@ const AGENT_TOOLS = (() => {
+     const agent = inVault ? {
+       describe: AGENT.describeEvent,
+       greet: 'Say hello to me in one or two sentences, and name the one or two things in this CRM that most need me today. Use crm_summary first.',
+-      create: () => {
+-        const hide = LLM.unsecret, cap = (t) => AGENT.capText(t), owner = (V && V.manifest && V.manifest.owner) || '';
+-        const tools = [
+-          ...AGENT_TOOLS.makeReadTools({ v: V, crm: CRM, now: NOW, hide, cap }),
+-          ...AGENT_TOOLS.makeBrowserTools({ getPageText: () => JSON.stringify(LLM.redact(window.__crmView || {})), hide, cap }),
+-          // Proposes a board item (crm.task/1); written nowhere: Confirm shows the text to add by hand.
+-          ...AGENT_TOOLS.makeTaskTools({ v: V, crm: CRM, owner, by: `${owner || 'The person'} via cl-1.crm.llm browser agent`, hide, now: () => NOW }),
+-        ];
+-        return AGENT.createAgent({ provider, tools, person: owner, gate: () => LLM.confidentialGate(window.__crmView || {}, provider).refuse });
++      create: () => AGENT.createAgent({
++        provider,
++        gate: () => LLM.confidentialGate(window.__crmView || {}, provider).refuse,
++        turnContext: () => {
++          const hide = LLM.unsecret, cap = t => AGENT.capText(t), owner = V?.manifest?.owner || '';
++          const signal = taskLoad?.signal;
++          const tools = [
++            ...AGENT_TOOLS.makeReadTools({ v: V, crm: CRM, now: NOW, hide, cap }),
++            ...AGENT_TOOLS.makeBrowserTools({ getPageText: () => JSON.stringify(LLM.redact(window.__crmView || {})), hide, cap }),
++          ];
++          if (signal) {
++            const by = `${owner || 'The person'} via cl-1.crm.llm browser agent`;
++            for (const tool of AGENT_TOOLS.makeTaskTools({ v: V, crm: CRM, owner, by, hide, now: () => NOW })) {
++              tools.push({ ...tool, async run(...args) {
++                const retry = 'Task data changed. Check the refreshed tasks and ask again.';
++                if (signal.aborted) return retry;
++                const result = await tool.run(...args);
++                if (signal.aborted) return retry;
++                if (result?.proposal) proposalSources.set(result.proposal, signal);
++                return result;
++              } });
++            }
++          }
++          return { tools, person: owner };
++        },
++      }),
++      proposalSignal: p => proposalSources.get(p),
++      // No write grant. Only offer copy text for the same completed task read.
++      onConfirm: async p => {
++        if (p.kind === 'task' && (!taskLoad || proposalSources.get(p) !== taskLoad.signal))
++          return { message: 'Earlier proposal. Check the refreshed tasks and ask again.' };
++        return { copy: `${p.path || ''}\n${JSON.stringify(p.after || p, null, 2)}` };
+       },
+-      // No write grant yet: Confirm shows the exact text to add by hand (cl-1.crm.vault-app's conditions apply once there is one).
+-      onConfirm: async (p) => ({ copy: `${p.path || ''}\n${JSON.stringify(p.after || p, null, 2)}` }),
+     } : null;
+     return ASK_PANEL.mountAsk({ llm: LLM, provider, usage, agent, getView: () => window.__crmView,
+       noModelHint: inVault ? '' : 'Outside a vault, only a model built into the browser can be used. Open this vault in SG/Vault to ask a model through OpenRouter.' });
+   };
+-  window.addEventListener('crm:view', () => { if (!mounted) mounted = mount(); if (mounted) mounted.refresh(); });
++  window.addEventListener('crm:view', () => {
++    if (!mounted) {
++      mounted = mount();
++      if (mounted && hasSg() && window.sg.llm?.chat) {
++        drawer.querySelector('.ask-form').before(h('p', { id: 'ask-task-state', role: 'status' }));
++      }
++    }
++    updateTaskNotice();
++    mounted?.refresh();
++  });
+ })();
+ // ---------- end of the Ask panel ----------
+ start().catch((e) => { document.getElementById('main').replaceChildren(h('div', { class: 'msg bad' }, 'Could not read the vault: ' + (e && e.message || e))); setSub(''); ready(); });
+diff --git a/site/app/agent.mjs b/site/app/agent.mjs
+index b3536e2..cb71969 100644
+--- a/site/app/agent.mjs
++++ b/site/app/agent.mjs
+@@ -78,15 +78,14 @@ export function parseReply(text) {
+ // ---------- the loop ----------
+ // provider: as in llm.mjs (chat({ messages, signal }) -> { content, model, usage, cost }). gate: () => a refusal text or null
+ // (the confidential gate). now: () => Date. Every step goes to log (an array of events), which is what the panel shows and
+-// replays.
+-export function createAgent({ provider, tools, limits = {}, gate = () => null, now = () => new Date(), person = '' }) {
++// replays. A viewer may supply turnContext() returning { tools, person } for each question.
++export function createAgent({ provider, tools: initialTools, turnContext, limits = {}, gate = () => null, now = () => new Date(), person = '' }) {
+   const L = { ...AGENT_LIMITS, ...limits };
+   const log = [];
+   const history = [];
+   let turns = 0, usd = 0, unknownCost = 0, stopped = false;
+   const stamp = () => now().toISOString();
+   const add = (e) => { const ev = { at: stamp(), turn: turns, ...e }; log.push(ev); return ev; };
+-  const system = agentSystemPrompt(tools, { person });
+ 
+   async function turn(question, { signal, onEvent } = {}) {
+     const emit = (e) => { const ev = add(e); onEvent?.(ev); return ev; };
+@@ -96,6 +95,11 @@ export function createAgent({ provider, tools, limits = {}, gate = () => null, n
+     if (refusal) { emit({ type: 'refused', why: refusal }); throw Object.assign(new Error(refusal), { code: 'ECONFIDENTIAL' }); }
+     if (stopped) throw Object.assign(new Error('the agent was stopped for this session'), { code: 'ESTOPPED' });
+     if (turns >= L.turns) { emit({ type: 'limit', what: 'turns', limit: L.turns }); throw Object.assign(new Error(`the limit of ${L.turns} turns a session is reached`), { code: 'ELIMIT' }); }
++    // Resolve the prompt and tools together once per turn. Refreshing a viewer must
++    // not reset the session log, stop state, conversation or spend limits.
++    const context = turnContext ? turnContext() : { tools: initialTools, person };
++    const { tools } = context;
++    const system = agentSystemPrompt(tools, { person: context.person });
+     turns++;
+     emit({ type: 'question', text: q });
+     const messages = [{ role: 'system', content: system }, ...history, { role: 'user', content: q }];
+diff --git a/site/app/panel.mjs b/site/app/panel.mjs
+index 6ad37b7..250c8fe 100644
+--- a/site/app/panel.mjs
++++ b/site/app/panel.mjs
+@@ -276,10 +276,12 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   function proposalBlock(p) {
+     const box = el('div', { class: 'ask-proposal' }, el('p', { class: 'small' }, el('strong', {}, 'Proposed, not done: '), p.path ? `a change to ${p.path}` : 'a change'), el('pre', { class: 'ask-context' }, p.words || ''));
+     const result = el('p', { class: 'small' });
++    const signal = agent.proposalSignal?.(p);
+     const confirm = el('button', { type: 'button', class: 'small ask-confirm', onclick: async () => {
+       confirm.disabled = true; later.disabled = true;
+       try {
+         const r = agent.onConfirm ? await agent.onConfirm(p) : null;
++        if (signal?.aborted) return;
+         if (r?.done) result.textContent = r.message || 'Done: written to the vault.';
+         else if (r?.message) result.textContent = r.message;
+         else if (r?.copy) { result.textContent = 'Not written: this vault does not allow writes from the panel yet. Copy this and add it yourself:'; box.append(el('pre', { class: 'ask-context ask-copy' }, r.copy)); }
+@@ -288,6 +290,15 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     } }, 'Confirm');
+     const later = el('button', { type: 'button', class: 'quiet small', onclick: () => { confirm.disabled = true; later.disabled = true; result.textContent = 'Left as it was.'; } }, 'Not now');
+     box.append(el('div', { class: 'ask-buttons' }, confirm, later), result);
++    if (signal) {
++      const expire = () => {
++        confirm.disabled = later.disabled = true;
++        box.replaceChildren(el('p', { role: 'status', class: 'ask-earlier' },
++          'Earlier proposal · Nothing was written. Check the refreshed tasks and ask again for a new draft.'));
++      };
++      if (signal.aborted) expire();
++      else signal.addEventListener('abort', expire, { once: true });
++    }
+     return box;
+   }
+   // Replay: the session's log again, one step per press, calling nothing.
+-- 
+2.43.0
+
