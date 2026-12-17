@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 12:54 UTC 17 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 12:58 UTC 17 Dec 2026, date -u)
 
 Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T1 (PR #15) with crm.security
 
@@ -7,6 +7,7 @@ Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 
 Cost: get_session at 12:51 shows 0 tokens and no figure (as gens 11 and 12 found early on).
 
 ## Gen 13 now
+- 12:58: crm.security T1 CONDITIONS, T1-1: CI's publish-app --check wanted site/app/tools.mjs rebuilt. Done by publish-app (not by hand), only tools.mjs taken (pki.js and version.json are build stamps); T1 now 0dff4b7, --check passes. Security also found 654/654 before and 661/661 after on 61d377b: the 3 outbox failures were local to my clone. Record Site__Agent__Security 507ef02.
 - 12:53: T1 1927972 (patches/2026-12-17__T1-ask-task-ids-pr15.patch, signed by my key): ChatGPT PR #15 folded in (d7ad55c and c9190a8, credited): nextTaskId skips v.gone.task and board_paths task names, BigInt ids, distinct IDs for pending drafts on one read, new card words; plus browser-ask-agent and browser-vault-app-agent follow the new words. On 61d377b: 661 tests, 658 pass (3 outbox/Gmail pin failures are the same on 61d377b alone); four Ask browser tests pass; leak-scan OK. site/app left for publish-app at landing (conductor 12:53). To crm.security gen 6, then the conductor.
 - 12:52: key swap: 9dbc800 (gen 12 signed, checked by fresh clone, Good signature by 43490443c0f01df5). Plan approved by the conductor 12:53.
 
