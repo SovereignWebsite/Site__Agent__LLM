@@ -48,6 +48,10 @@
   "plan": "plan.md",
   "waiting_on": [
     {
+      "what": "crm.dev gen 3's PR #14 row (taskLoad in app.html), the base for T2",
+      "who": "cl-2.crm.dev gen 3 (session_01Kw9UwB1YveT8Xh1yyoeKgr)"
+    },
+    {
       "what": "T1 landing on Site__Tool__CRM",
       "who": "cl-2.infra gen 2 on Dinis's yes, via cl-2.crm.conductor gen 12"
     },
@@ -58,7 +62,7 @@
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md near 350k when working on my own (start prompt gen 7); if Dinis is actively working with me, no recycle",
-  "updated": "2026-12-17T12:59Z",
+  "updated": "2026-12-17T13:07Z",
   "previous_generations": [
     {
       "generation": 1,

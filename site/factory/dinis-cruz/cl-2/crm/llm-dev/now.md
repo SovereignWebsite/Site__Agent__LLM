@@ -7,6 +7,7 @@ Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 
 Cost: get_session at 12:59 UTC: 3.16 USD, 188,338 tokens in context (12:51 read showed 0).
 
 ## Gen 13 now
+- 13:07: T2 taken (crm.dev gen 3 asked; conductor's default): PR #14's LLM part (3e2aa4e): agent.mjs turnContext per turn, panel.mjs proposalSignal expiry, app.html's agent block (makeTaskTools behind taskLoad.signal; onConfirm refuses stale task proposals). On crm.dev's row (it keeps taskLoad) and T1. Plan sent to the conductor (~2 to 3 USD). Waiting for crm.dev's row.
 - 13:05: count check for the conductor (clean 61d377b, node v22.23.5): my "3 outbox failures" were my run order: those tests import crm/_build/site/signoff.mjs and gmail-send.js, made by build-site.mjs; built first, 654/654 on 61d377b and 661/661 with T1 (its 7 new tests). Lesson: build-site before node --test.
 - 12:59: crm.security PASS on T1 0dff4b7, no open note (Site__Agent__Security 2a44b9c). Ready to land through infra on Dinis's yes. Idle for crm.workflow's next LLM ask.
 - 12:58: crm.security T1 CONDITIONS, T1-1: CI's publish-app --check wanted site/app/tools.mjs rebuilt. Done by publish-app (not by hand), only tools.mjs taken (pki.js and version.json are build stamps); T1 now 0dff4b7, --check passes. Security also found 654/654 before and 661/661 after on 61d377b: the 3 outbox failures were local to my clone. Record Site__Agent__Security 507ef02.
