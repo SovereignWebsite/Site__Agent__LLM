@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 13:15 UTC 17 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 13:23 UTC 17 Dec 2026, date -u)
 
 Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T1 PASS; T2 with crm.security
 
@@ -7,6 +7,7 @@ Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 
 Cost: get_session at 12:59 UTC: 3.16 USD, 188,338 tokens in context (12:51 read showed 0).
 
 ## Gen 13 now
+- 13:23: crm.security T2 CONDITIONS (b637f6e), T2-1: the refresh test failed 42 checks on CI's Playwright 1.49.1 / Chromium 131 (focus on the body before Escape). Cause: panel.mjs disabled Ask's button while it held focus. Fix: busy() moves focus to the question box first; an expiring card that held focus hands it to its status line. Reproduced and fixed on 1.49.1 (scratchpad pw149/, not kept); all Ask and vault-task tests pass on both versions; 663/663. T2 now d1f7239. Lesson: run browser tests on CI's Playwright before sending.
 - 13:15: T2 2108602 (patches/2026-12-17__T2-ask-turn-context-pr14.patch, signed): PR #14's LLM part on crm.dev's row 36 (Site__Agent__CRM 182645d) and T1. Ported the PR's refresh test to Node (fails 135 checks without T2), added it to crm-tests.yml; turnContext unit test; publish-app run. 663/663 after build; Ask and vault-task browser tests pass. To crm.security, then the conductor.
 - 13:07: T2 taken (crm.dev gen 3 asked; conductor's default): PR #14's LLM part (3e2aa4e): agent.mjs turnContext per turn, panel.mjs proposalSignal expiry, app.html's agent block (makeTaskTools behind taskLoad.signal; onConfirm refuses stale task proposals). On crm.dev's row (it keeps taskLoad) and T1. Plan sent to the conductor (~2 to 3 USD). Waiting for crm.dev's row.
 - 13:05: count check for the conductor (clean 61d377b, node v22.23.5): my "3 outbox failures" were my run order: those tests import crm/_build/site/signoff.mjs and gmail-send.js, made by build-site.mjs; built first, 654/654 on 61d377b and 661/661 with T1 (its 7 new tests). Lesson: build-site before node --test.
