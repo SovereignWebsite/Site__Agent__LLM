@@ -1,0 +1,272 @@
+From 1927972beb67dd890e83f6e030b2ee55e4bfc4e6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 17 Dec 2026 12:53:16 +0000
+Subject: [PATCH] crm/llm: Ask's suggested task IDs skip restorable and board
+ paths (PR #15)
+
+Folds in PR #15 on Site__Tool__CRM (design/ask-restorable-task-paths,
+d7ad55c and c9190a8), with thanks to the ChatGPT team, who wrote it:
+- nextTaskId counts deleted-but-restorable tasks (v.gone.task) and the
+  board's task file names (v.board_paths.tasks), so a suggestion never
+  takes a path a restore needs; BigInt for long numeric ids.
+- Ask keeps its last suggestion per open vault (WeakMap), so two pending
+  drafts on one read get distinct IDs; nothing is reserved or written.
+- The card leads with the title and says: "Suggested ID ...", "Confirm
+  shows text to copy. It does not save the task or reserve the ID.",
+  "Check the path. If taken, reload and ask again.", "Drafted by ...".
+- Tests: task-tools test 28 follows the new words; two new tests there
+  and task-proposal-path.test.mjs from the PR.
+Added here: browser-ask-agent.cjs and browser-vault-app-agent.cjs follow
+the new card words. site/app is left for publish-app at landing.
+
+On Tool dev 61d377b: node --test 661, 658 pass (the 3 outbox/Gmail pin
+failures are the same on 61d377b alone); browser-ask, ask-agent,
+vault-app-ask, vault-app-agent pass; leak-scan OK.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ crm/llm/tools.mjs                     | 43 ++++++++++++++-----
+ crm/tests/browser-ask-agent.cjs       |  2 +-
+ crm/tests/browser-vault-app-agent.cjs |  2 +-
+ crm/tests/task-proposal-path.test.mjs | 60 +++++++++++++++++++++++++++
+ crm/tests/task-tools.test.mjs         | 37 ++++++++++++++++-
+ 5 files changed, 130 insertions(+), 14 deletions(-)
+ create mode 100644 crm/tests/task-proposal-path.test.mjs
+
+diff --git a/crm/llm/tools.mjs b/crm/llm/tools.mjs
+index 1f8ae85..7f77648 100644
+--- a/crm/llm/tools.mjs
++++ b/crm/llm/tools.mjs
+@@ -262,14 +262,27 @@ export function makeBrowserTools({ getPageText, getUx, person = null, sections =
+ // A new task for the team's board (crm/tasks/<id>.json, crm.task/1, cl-1.crm.ontologist's model), proposed only: the model
+ // gives a title and, if it likes, an owner, a company, a next step with its day, and a reason; this builds the record with
+ // the model's own taskFile (so it is checked exactly as a person's would be) and says it in words. Nothing is written here.
+-const TASK_ID = /^org-task(\d{4,})$/;
+-export function nextTaskId(v) {
+-  const n = Math.max(0, ...(v.tasks || []).map((t) => Number((TASK_ID.exec(t.id || '') || [])[1] || 0)));
+-  return `org-task${String(n + 1).padStart(4, '0')}`;
++// The model accepts plain IDs up to 64 characters, including "org-task".
++const TASK_ID = /^org-task(\d{4,56})$/;
++export function nextTaskId(v, lastSuggested = '') {
++  // Restore needs its original path. Include retained records and filename IDs
++  // from both layouts, even if the record's own ID differs from its filename.
++  let highest = 0n;
++  const include = id => {
++    const digits = TASK_ID.exec(id)?.[1];
++    if (!digits) return;
++    const number = BigInt(digits);
++    if (number > highest) highest = number;
++  };
++  include(lastSuggested);
++  for (const t of v.tasks || []) include(t.id);
++  for (const t of v.gone?.task || []) include(t.id);
++  for (const id of v.board_paths?.tasks?.keys() || []) include(id);
++  return `org-task${String(highest + 1n).padStart(4, '0')}`;
+ }
+ // args: { title, owner?, about? (a company's name or id), next_step?, next_step_due? (yyyy-mm-dd), why? }.
+ // Returns { proposal } or { error }.
+-export function proposeTask(v, args, { crm, owner = '', by = '', now = Date.now() } = {}) {
++export function proposeTask(v, args, { lastSuggested = '', crm, owner = '', by = '', now = Date.now() } = {}) {
+   const a = args || {}, text = (x) => String(x ?? '').trim();
+   const title = text(a.title).replace(/\s+/g, ' ');
+   if (!title) return { error: 'a board item needs a title' };
+@@ -289,21 +302,29 @@ export function proposeTask(v, args, { crm, owner = '', by = '', now = Date.now(
+   const due = text(a.next_step_due);
+   if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return { error: 'next_step_due must be yyyy-mm-dd' };
+   if (due && !text(a.next_step)) return { error: 'a day for the next step needs the next step' };
+-  const id = nextTaskId(v), at = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
++  const id = nextTaskId(v, lastSuggested), at = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
+   let file;
+   try { [file] = crm.taskFile(v, { id, title, stage: 'asked', owner: who, about, next_step: text(a.next_step), next_step_due: due, at, by: by || who }); }
+   catch (e) { return { error: `it does not fit crm.task/1: ${e.message}` }; }
+   const org = about ? (v.orgs || []).find((o) => o.id === about) : null;
+   const words = [
+-    `A new item on the board: ${id}, "${title}".`,
++    title,
+     `Stage: Asked. Owner: ${who}.`,
++    `Suggested ID ${id}.`,
++    'Confirm shows text to copy. It does not save the task or reserve the ID.',
++    'Check the path. If taken, reload and ask again.',
++    '',
+     ...(org ? [`About: ${org.name}.`] : []),
+     ...(file.record.next_step ? [`Next step: ${sentence(file.record.next_step)}${due ? ` Due ${due}.` : ''}`] : []),
+     ...(text(a.why) ? [`Reason given: ${text(a.why).slice(0, 200)}`] : []),
+-    `Made by ${by || who}. The id is the next free number in this vault; whoever adds it may give it another.`,
++    `Drafted by ${by || who}.`,
+   ].join('\n');
+   return { proposal: { kind: 'task', path: file.path, before: null, after: file.record, words } };
+ }
++// Ask rebuilds its tools between calls. Keep just the last successful suggestion
++// for this model object, outside its data. Independent reads can still collide.
++const lastTaskSuggestion = new WeakMap();
++
+ // v: the open vault. crm: the CRM model (taskFile). owner: the default owner's display name. by: e.g. "Owner A via
+ // cl-1.crm.llm browser agent". now: () => ms.
+ export function makeTaskTools({ v, crm, owner = '', by = '', hide = (x) => String(x ?? ''), now = () => Date.now() }) {
+@@ -313,9 +334,11 @@ export function makeTaskTools({ v, crm, owner = '', by = '', hide = (x) => Strin
+     run: async (args) => {
+       // A key-shaped string never goes into a record, even one only shown to copy.
+       if (Object.values(args || {}).some((x) => typeof x === 'string' && hide(x) !== x)) return 'Not proposed: it holds something that looks like a key or a secret; leave that out.';
+-      const r = proposeTask(v, args, { crm, owner, by, now: now() });
++      const r = proposeTask(v, args, { crm, owner, by, now: now(), lastSuggested: lastTaskSuggestion.get(v) });
+       if (r.error) return `Not proposed: ${r.error}.`;
+-      return { proposal: { ...r.proposal, words: hide(r.proposal.words) } };
++      const proposal = { ...r.proposal, words: hide(r.proposal.words) };
++      lastTaskSuggestion.set(v, proposal.after.id);
++      return { proposal };
+     } }];
+ }
+ 
+diff --git a/crm/tests/browser-ask-agent.cjs b/crm/tests/browser-ask-agent.cjs
+index f6b5b04..9d0b1da 100644
+--- a/crm/tests/browser-ask-agent.cjs
++++ b/crm/tests/browser-ask-agent.cjs
+@@ -81,7 +81,7 @@ const SCRIPT = [
+     await p.fill('#ask-q', 'Put tidying the stages on the board'); await p.click('#ask-go');
+     await p.waitForSelector('.ask-proposal .ask-confirm');
+     const words = await p.textContent('.ask-proposal pre');
+-    check(tag, 'a board item is proposed in words', /^A new item on the board: org-task\d{4}, "Tidy the stages on the board"\.\nStage: Asked\. Owner: Owner A\.\nNext step: List the stages in use\. Due 2026-12-05\./.test(words));
++    check(tag, 'a board item is proposed in words', /^Tidy the stages on the board\nStage: Asked\. Owner: Owner A\.\nSuggested ID org-task\d{4}\.\nConfirm shows text to copy\. It does not save the task or reserve the ID\.\nCheck the path\. If taken, reload and ask again\.\n\nNext step: List the stages in use\. Due 2026-12-05\./.test(words));
+     const hash = await p.evaluate(() => location.hash);
+     await p.click('.ask-proposal .ask-confirm');
+     await p.waitForSelector('.ask-proposal .ask-copy');
+diff --git a/crm/tests/browser-vault-app-agent.cjs b/crm/tests/browser-vault-app-agent.cjs
+index efff38a..d6c97c0 100644
+--- a/crm/tests/browser-vault-app-agent.cjs
++++ b/crm/tests/browser-vault-app-agent.cjs
+@@ -91,7 +91,7 @@ function mockVault(opts) {
+     await p.fill('#ask-q', 'Put chasing Example Analytics on the board'); await p.click('#ask-go');
+     await p.waitForSelector('.ask-proposal .ask-confirm');
+     const words = await p.textContent('.ask-proposal pre');
+-    check(tag, 'a board item is proposed in words', /^A new item on the board: org-task0001, "Chase Example Analytics"\.\nStage: Asked\. Owner: Owner A\.\nAbout: Example Analytics \(mock\)\./.test(words) && /Owner A via cl-1\.crm\.llm browser agent/.test(words));
++    check(tag, 'a board item is proposed in words', /^Chase Example Analytics\nStage: Asked\. Owner: Owner A\.\nSuggested ID org-task0001\.\nConfirm shows text to copy\. It does not save the task or reserve the ID\.\nCheck the path\. If taken, reload and ask again\.\n\nAbout: Example Analytics \(mock\)\./.test(words) && /Drafted by Owner A via cl-1\.crm\.llm browser agent/.test(words));
+     await p.click('.ask-proposal .ask-confirm');
+     await p.waitForSelector('.ask-proposal .ask-copy');
+     const copy = await p.textContent('.ask-proposal .ask-copy');
+diff --git a/crm/tests/task-proposal-path.test.mjs b/crm/tests/task-proposal-path.test.mjs
+new file mode 100644
+index 0000000..9356ff9
+--- /dev/null
++++ b/crm/tests/task-proposal-path.test.mjs
+@@ -0,0 +1,60 @@
++// Synthetic in-memory regression for the shared web and vault Ask tool.
++// Based on the t-0004 round 15 Restore study by cg-2.crm.dev.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import * as crm from '../model/crm.mjs';
++import { nextTaskId, proposeTask } from '../llm/tools.mjs';
++
++const stamp = (minute) => ({ by: 'Dev', at: `2026-12-17T08:0${minute}:00Z` });
++const manifest = (layout) => JSON.stringify({
++  schema: 'crm.vault/1', synthetic: true, layout: layout === 'board' ? 'board/1' : undefined,
++});
++
++for (const stored of ['crm', 'board']) {
++  for (const current of ['crm', 'board']) {
++    test(`Ask preserves a restorable ${stored} file when proposing in ${current}`, () => {
++      const files = { 'manifest.json': manifest(stored) };
++      const read = () => crm.readVault(files);
++      const put = ([file]) => { files[file.path] = file.text; };
++      const id = 'org-task0001';
++      const path = `${stored}/tasks/${id}.json`;
++      put(crm.taskFile(read(), { id, title: 'Original', owner: 'Dev', ...stamp(0) }));
++      put(crm.deleteRecordFiles(read(), 'task', id, stamp(1)));
++      const retained = files[path];
++      files['manifest.json'] = manifest(current);
++      const vault = read();
++      assert.equal(vault.tasks.length, 0);
++      assert.equal(vault.gone.task[0].id, id);
++
++      const { proposal } = proposeTask(vault, { title: 'Review pilot dates', owner: 'Dev' },
++        { crm, now: Date.parse(stamp(2).at) });
++      assert.equal(proposal.path, `${current}/tasks/org-task0002.json`);
++      assert.equal(proposal.after.id, 'org-task0002');
++      assert.equal(Object.hasOwn(files, proposal.path), false);
++      assert.match(proposal.words, /Confirm shows text to copy/);
++      assert.match(proposal.words, /does not save the task or reserve the ID/);
++      assert.doesNotMatch(proposal.words, /Original|next free number/);
++
++      // Simulate a person adding the proposed record to a disposable copy.
++      files[proposal.path] = JSON.stringify(proposal.after);
++      assert.equal(files[path], retained);
++      put(crm.restoreRecordFiles(read(), 'task', id, stamp(3)));
++      const restored = read();
++      assert.equal(restored.tasks.length, 2);
++      const original = restored.tasks.find(t => t.id === id);
++      assert.equal(original.title, 'Original');
++      assert.deepEqual(original.history.slice(-2).map(h => h.change), ['deleted', 'restored']);
++      assert.equal(nextTaskId(restored), 'org-task0003');
++    });
++  }
++}
++
++test('Ask considers active and deleted IDs and direct filenames independently', () => {
++  assert.equal(nextTaskId({ tasks: [{ id: 't-0043' }] }), 'org-task0001');
++  const vault = { tasks: [{ id: 'org-task0004' }], gone: { task: [{ id: 'org-task0008' }] } };
++  assert.equal(nextTaskId(vault), 'org-task0009');
++  vault.board_paths = { tasks: new Map([['org-task9999', 'board/tasks/org-task9999.json']]) };
++  assert.equal(nextTaskId(vault), 'org-task10000');
++  vault.tasks.push({ id: 'org-task9007199254740992' });
++  assert.equal(nextTaskId(vault), 'org-task9007199254740993');
++});
+diff --git a/crm/tests/task-tools.test.mjs b/crm/tests/task-tools.test.mjs
+index d037b80..3a4456c 100644
+--- a/crm/tests/task-tools.test.mjs
++++ b/crm/tests/task-tools.test.mjs
+@@ -40,12 +40,16 @@ test('proposeTask builds a checked crm.task/1 record and says it in words', () =
+   assert.equal(p.after.updated_at, '2026-12-01T16:00:00Z');
+   assert.equal(p.after.history[0].by, BY);
+   assert.equal(p.words, [
+-    'A new item on the board: org-task0013, "Send the deck to Example Analytics".',
++    'Send the deck to Example Analytics',
+     'Stage: Asked. Owner: Owner A.',
++    'Suggested ID org-task0013.',
++    'Confirm shows text to copy. It does not save the task or reserve the ID.',
++    'Check the path. If taken, reload and ask again.',
++    '',
+     'About: Example Analytics (mock).',
+     'Next step: Ask for a date. Due 2026-12-04.',
+     'Reason given: they asked twice',
+-    `Made by ${BY}. The id is the next free number in this vault; whoever adds it may give it another.`,
++    `Drafted by ${BY}.`,
+   ].join('\n'));
+ });
+ 
+@@ -91,3 +95,32 @@ test('the proposed path follows the vault\'s layout: crm/tasks/ by default, boar
+   assert.equal(proposeTask({ ...V, manifest: {} }, { title: 'Layout probe' }, opts).proposal.path, 'crm/tasks/org-task0013.json');
+   assert.equal(proposeTask({ ...V, manifest: { layout: CRM.BOARD_LAYOUT } }, { title: 'Layout probe' }, opts).proposal.path, 'board/tasks/org-task0013.json');
+ });
++
++test('Ask keeps two pending proposals distinct across tool rebuilds on one read', async () => {
++  const v = structuredClone(V);
++  const submit = (title) => makeTaskTools({ v, crm: CRM, owner: 'Design', now: () => NOW })[0].run({ title });
++  const first = (await submit('First draft')).proposal;
++  assert.match(await submit(''), /needs a title/);
++  const second = (await submit('Second draft')).proposal;
++  assert.equal(second.path, 'crm/tasks/org-task0014.json');
++  assert.equal(second.after.id, 'org-task0014');
++  assert.equal(second.after.title, 'Second draft');
++  assert.match(second.words, /Suggested ID org-task0014/);
++  assert.equal(first.path, 'crm/tasks/org-task0013.json');
++  assert.equal(first.after.id, 'org-task0013');
++  assert.equal(first.after.title, 'First draft');
++  assert.deepEqual(v, V);
++  assert.equal(nextTaskId(v), 'org-task0013', 'suggestions do not reserve a file');
++  const [other] = makeTaskTools({ v: structuredClone(v), crm: CRM, owner: 'Design' });
++  assert.equal((await other.run({ title: 'Another read' })).proposal.path, first.path);
++});
++
++test('Ask checks stored paths again even after a local suggestion', async () => {
++  const v = { ...V, board_paths: { tasks: new Map() } };
++  const [tool] = makeTaskTools({ v, crm: CRM, owner: 'Design' });
++  const draft = async title => (await tool.run({ title })).proposal.after.id;
++  assert.equal(await draft('First'), 'org-task0013');
++  v.board_paths.tasks.set('org-task0020', 'board/tasks/org-task0020.json');
++  assert.equal(await draft('Second'), 'org-task0021');
++  assert.equal(await draft('Third'), 'org-task0022');
++});
+-- 
+2.43.0
+

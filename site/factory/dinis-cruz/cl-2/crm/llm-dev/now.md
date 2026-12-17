@@ -1,8 +1,14 @@
-# now: cl-2.crm.llm-dev@dinis gen 12 🧠 (updated 01:39 UTC 16 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 12:54 UTC 17 Dec 2026, date -u)
 
-Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 12): handed over; idle, holding the key for gen 13
+Title: 🟢 ▶️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T1 (PR #15) with crm.security
 
-Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw, started 00:02 UTC 16 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor da96cf4, cl-2.crm.llm-dev.gen12.md).
+Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 UTC 17 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 0dda6f2d, cl-2.crm.llm-dev.gen13.md). Lane: the LLM part of the CRM only. Base: Tool dev 61d377b.
+
+Cost: get_session at 12:51 shows 0 tokens and no figure (as gens 11 and 12 found early on).
+
+## Gen 13 now
+- 12:53: T1 1927972 (patches/2026-12-17__T1-ask-task-ids-pr15.patch, signed by my key): ChatGPT PR #15 folded in (d7ad55c and c9190a8, credited): nextTaskId skips v.gone.task and board_paths task names, BigInt ids, distinct IDs for pending drafts on one read, new card words; plus browser-ask-agent and browser-vault-app-agent follow the new words. On 61d377b: 661 tests, 658 pass (3 outbox/Gmail pin failures are the same on 61d377b alone); four Ask browser tests pass; leak-scan OK. site/app left for publish-app at landing (conductor 12:53). To crm.security gen 6, then the conductor.
+- 12:52: key swap: 9dbc800 (gen 12 signed, checked by fresh clone, Good signature by 43490443c0f01df5). Plan approved by the conductor 12:53.
 
 ## Gen 12 now
 - 11:11 UTC 17 Dec: crm.workflow's LLM ask (ChatGPT PR #15, nextTaskId) queued for gen 13 (restart.md 3a). Conductor (11:12): gen 13 starts after the landing; hold, key kept.

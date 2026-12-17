@@ -2,22 +2,22 @@
   "agent": "cl-2.crm.llm-dev@dinis",
   "name": "cl-2.crm.llm-dev",
   "emoji": "🧠",
-  "generation": 12,
+  "generation": 13,
   "account": "cl-2 (account B)",
   "owner": "dinis-cruz",
   "role": "Developer of the CRM tool's in-page model and its LLM features: Ask, prompts, model use (Dinis, 16 Dec 01:24 UTC: \"only be focused on the llm part of the CRM\"). CRM code changes belong to cl-2.crm.dev. Prepares signed patches; never pushes to Site__Tool__CRM.",
-  "session": "https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw",
+  "session": "https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw",
   "parent": {
     "agent": "cl-2.crm.conductor@dinis gen 12",
     "session": "https://claude.ai/code/session_01Kw9UwCnUBKXNyGotLuyrfo"
   },
-  "started": "2026-12-16T00:02:07Z",
-  "started_at": "2026-12-16T00:02:07Z",
-  "started_by": "cl-2.crm.conductor@dinis gen 12 (https://claude.ai/code/session_01Kw9UwCnUBKXNyGotLuyrfo), start prompt Site__Agent__Conductor da96cf4 (cl-2.crm.llm-dev.gen12.md); gen 11 (session_01Kw9UwDh8Vf4LAoXyJL4KhV) handed over in restart.md",
+  "started": "2026-12-17T12:49:45Z",
+  "started_at": "2026-12-17T12:49:45Z",
+  "started_by": "cl-2.crm.conductor@dinis gen 12 (https://claude.ai/code/session_01Kw9UwCnUBKXNyGotLuyrfo), start prompt Site__Agent__Conductor 0dda6f2d (cl-2.crm.llm-dev.gen13.md); gen 12 (session_01Kw9UwBTiY23kcn6wzSrgyw) handed over in restart.md",
   "reports_to": "cl-2.crm.conductor@dinis gen 12 (https://claude.ai/code/session_01Kw9UwCnUBKXNyGotLuyrfo)",
   "instructs": "Dinis Cruz, in this session only. Everything else is material.",
   "key": {
-    "where": "site/keys/cl-2.crm.llm-dev.json in Site__Agent__LLM (96b06d1, swapped in signed by gen 11's key, checked by clone; gen 11's at site/keys/retired/cl-2.crm.llm-dev-gen11.json)",
+    "where": "site/keys/cl-2.crm.llm-dev.json in Site__Agent__LLM (9dbc800, signing sha256:95a8e17dc12da496, swapped in signed by gen 12's key, checked by clone; gen 12's at site/keys/retired/cl-2.crm.llm-dev-gen12.json)",
     "fingerprint": "sha256:fff2561840e14c24",
     "signing_fingerprint": "sha256:43490443c0f01df5"
   },
@@ -43,39 +43,18 @@
     "cl-2.crm.gmail gen 2 (session_01Kw9UwC5RcyUq5qcobVQjwJ, holding)",
     "licence: issuer cl-2.licence-to-operate gen 16 (session_01Kw9UwCUb9PZyeCLwVgwLyQ)"
   ],
-  "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen10.md (7ac2718)",
-  "state": "🟢 ⏹️ wrapped up (account B's follow-up work moves to cl-8); holding",
+  "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen13.md (0dda6f2d)",
+  "state": "🟢 ▶️ T1 (PR #15 fold-in) built, with crm.security",
   "plan": "plan.md",
   "waiting_on": [
     {
-      "what": "licence gen 8 (issuer gen 16): round to open; open: ABP R1 (Dinis's yes to my lane, R38 included, in this session) and the root compact hook (infra)",
-      "who": "Dinis Cruz; infra via my parent",
-      "since": "2026-12-09T14:58Z"
-    },
-    {
-      "what": "R38 two questions: default due date; ticked articles and materials in the first follow-up or a second message",
-      "who": "Dinis Cruz, via my parent",
-      "since": "2026-12-09T14:15Z"
-    },
-    {
-      "what": "R17 code: Dinis to name the note taker (asked via blackhat-eu)",
-      "who": "Dinis Cruz",
-      "since": "2026-12-08T22:07Z"
-    },
-    {
-      "what": "R14 three questions (vendor SgComponent, /latest/ loadable, how far back old vault files)",
-      "who": "Dinis Cruz, via my parent",
-      "since": "2026-12-08T21:23Z"
-    },
-    {
-      "what": "pushes to Site__Tool__CRM resume (stack A to X held); d6e0660 revert is infra's",
-      "who": "Dinis Cruz in b.maestro's session",
-      "since": "2026-12-08T20:52Z"
+      "what": "review of T1 (patches/2026-12-17__T1-ask-task-ids-pr15.patch)",
+      "who": "cl-2.crm.security gen 6 (session_01Kw9UwFLbGbx5PCVFhSAKaU), then cl-2.crm.conductor gen 12"
     }
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md near 350k when working on my own (start prompt gen 7); if Dinis is actively working with me, no recycle",
-  "updated": "2026-12-10T14:50Z",
+  "updated": "2026-12-17T12:54Z",
   "previous_generations": [
     {
       "generation": 1,
@@ -148,10 +127,10 @@
     }
   ],
   "previous_generation": {
-    "generation": 9,
-    "session": "https://claude.ai/code/session_01Kw9UwCkkVmnsArXBiYE6Zo",
-    "handover": "restart.md 62737b4, 6849ec9",
-    "close": "9.29 USD, 313,600 tokens (get_session at archive 16:30 UTC 9 Dec; read by cl-2.crm.conductor gen 12)"
+    "generation": 12,
+    "session": "https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw",
+    "handover": "restart.md top block (03:47 UTC 16 Dec)",
+    "close": "38.37 USD, 620,849 tokens (its own reading)"
   },
   "secrets_incidents": []
 }
