@@ -5,6 +5,7 @@ Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 12): handed over; idle, hold
 Session: https://claude.ai/code/session_01Kw9UwBTiY23kcn6wzSrgyw, started 00:02 UTC 16 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor da96cf4, cl-2.crm.llm-dev.gen12.md).
 
 ## Gen 12 now
+- 11:11 UTC 17 Dec: crm.workflow's LLM ask (ChatGPT PR #15, nextTaskId) queued for gen 13 (restart.md 3a). Conductor (11:12): gen 13 starts after the landing; hold, key kept.
 - 03:48: crm.security PASS on L3 (0011): the whole order 0001 to 0011 with crm.dev's rows has no open note. Conductor (03:48): stay idle holding the live key; when gen 13 starts, swap the key to it (sign its key file with mine), then archive. Landing fixes go to crm.dev.
 - 03:47: L3 5cfdcb7 (0011, on crm.dev's A1 row 15): one rule for who is an agent across the page and Ask. Last LLM item before hand-over (conductor 02:14).
 - 03:00: landing order checked here: 0001 to 0006, crm.dev's six (F8 fixup, CI1, I1, V1, CH1, F8b; Site__Agent__CRM 878817f), then my 0007 to 0010: all apply; 614/614; the six Ask browser tests, person-more and routes pass; leak-scan OK. Holding (conductor 02:14) for one LLM item and the landing.
