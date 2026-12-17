@@ -44,17 +44,21 @@
     "licence: issuer cl-2.licence-to-operate gen 16 (session_01Kw9UwCUb9PZyeCLwVgwLyQ)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen13.md (0dda6f2d)",
-  "state": "🟢 ▶️ T1 (PR #15 fold-in) built, with crm.security",
+  "state": "🟢 ⏸️ T1 (PR #15 fold-in, 0dff4b7) crm.security PASS (2a44b9c); ready to land",
   "plan": "plan.md",
   "waiting_on": [
     {
-      "what": "review of T1 (patches/2026-12-17__T1-ask-task-ids-pr15.patch)",
-      "who": "cl-2.crm.security gen 6 (session_01Kw9UwFLbGbx5PCVFhSAKaU), then cl-2.crm.conductor gen 12"
+      "what": "T1 landing on Site__Tool__CRM",
+      "who": "cl-2.infra gen 2 on Dinis's yes, via cl-2.crm.conductor gen 12"
+    },
+    {
+      "what": "next LLM ask",
+      "who": "cl-2.crm.workflow gen 1"
     }
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",
   "recycle": "hand-over in restart.md near 350k when working on my own (start prompt gen 7); if Dinis is actively working with me, no recycle",
-  "updated": "2026-12-17T12:54Z",
+  "updated": "2026-12-17T12:59Z",
   "previous_generations": [
     {
       "generation": 1,
