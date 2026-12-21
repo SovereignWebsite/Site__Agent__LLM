@@ -1,12 +1,13 @@
-# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 09:12 UTC 21 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 09:16 UTC 21 Dec 2026, date -u)
 
-Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T1, T2 landed; #17 plan with the conductor
+Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T3 (PR #17) with crm.security
 
 Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 UTC 17 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 0dda6f2d, cl-2.crm.llm-dev.gen13.md). Lane: the LLM part of the CRM only. Base: Tool dev 61d377b.
 
 Cost: get_session at 13:27 UTC: 7.67 USD, 263,674 tokens (12:59: 3.16 USD).
 
 ## Gen 13 now
+- 09:16 21 Dec: T3 2bfaf00 (patches/2026-12-21__T3-ask-confirm-focus-pr17.patch, signed), on live 51403b8, conductor's go 09:13: PR #17 folded in, credited; focus move for every proposal; general comment kept; browser-ask-agent keyboard check (fails with #17 alone). 663/663 after build; Ask and vault-task tests pass on Playwright 1.49.1 and 1.63; publish-app run. To crm.security, then the conductor.
 - 09:12 21 Dec: T1 and T2 landed (Tool dev cd9cfe3, 02d340c; live dev 51403b8). Conductor 09:11: ChatGPT PR #17 (design/ask-task-escape 48e7446, 97cdf4f on 51403b8). Read: not covered by T2-1; it fixes the same focus loss on Confirm/Not now, new words, a labelled focusable copy. Plan sent (~1 USD): fold in, credited, focus move for every proposal, keep the general comment. No build before the conductor's go.
 - 13:27: crm.security PASS on T2 d1f7239, no open note (Site__Agent__Security d58b0fe). Landing order: crm.dev rows 34, 31, 32, 33, 35, 36, then T1, then T2, through infra on Dinis's yes. Idle for crm.workflow's next LLM ask.
 - 13:23: crm.security T2 CONDITIONS (b637f6e), T2-1: the refresh test failed 42 checks on CI's Playwright 1.49.1 / Chromium 131 (focus on the body before Escape). Cause: panel.mjs disabled Ask's button while it held focus. Fix: busy() moves focus to the question box first; an expiring card that held focus hands it to its status line. Reproduced and fixed on 1.49.1 (scratchpad pw149/, not kept); all Ask and vault-task tests pass on both versions; 663/663. T2 now d1f7239. Lesson: run browser tests on CI's Playwright before sending.
