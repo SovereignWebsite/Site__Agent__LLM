@@ -1,6 +1,6 @@
 # now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 09:12 UTC 21 Dec 2026, date -u)
 
-Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T1 and T2 PASS, ready to land
+Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T1, T2 landed; #17 plan with the conductor
 
 Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 UTC 17 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 0dda6f2d, cl-2.crm.llm-dev.gen13.md). Lane: the LLM part of the CRM only. Base: Tool dev 61d377b.
 
