@@ -1,4 +1,4 @@
-# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 13:27 UTC 17 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 09:12 UTC 21 Dec 2026, date -u)
 
 Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T1 and T2 PASS, ready to land
 
@@ -7,6 +7,7 @@ Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 
 Cost: get_session at 13:27 UTC: 7.67 USD, 263,674 tokens (12:59: 3.16 USD).
 
 ## Gen 13 now
+- 09:12 21 Dec: T1 and T2 landed (Tool dev cd9cfe3, 02d340c; live dev 51403b8). Conductor 09:11: ChatGPT PR #17 (design/ask-task-escape 48e7446, 97cdf4f on 51403b8). Read: not covered by T2-1; it fixes the same focus loss on Confirm/Not now, new words, a labelled focusable copy. Plan sent (~1 USD): fold in, credited, focus move for every proposal, keep the general comment. No build before the conductor's go.
 - 13:27: crm.security PASS on T2 d1f7239, no open note (Site__Agent__Security d58b0fe). Landing order: crm.dev rows 34, 31, 32, 33, 35, 36, then T1, then T2, through infra on Dinis's yes. Idle for crm.workflow's next LLM ask.
 - 13:23: crm.security T2 CONDITIONS (b637f6e), T2-1: the refresh test failed 42 checks on CI's Playwright 1.49.1 / Chromium 131 (focus on the body before Escape). Cause: panel.mjs disabled Ask's button while it held focus. Fix: busy() moves focus to the question box first; an expiring card that held focus hands it to its status line. Reproduced and fixed on 1.49.1 (scratchpad pw149/, not kept); all Ask and vault-task tests pass on both versions; 663/663. T2 now d1f7239. Lesson: run browser tests on CI's Playwright before sending.
 - 13:15: T2 2108602 (patches/2026-12-17__T2-ask-turn-context-pr14.patch, signed): PR #14's LLM part on crm.dev's row 36 (Site__Agent__CRM 182645d) and T1. Ported the PR's refresh test to Node (fails 135 checks without T2), added it to crm-tests.yml; turnContext unit test; publish-app run. 663/663 after build; Ask and vault-task browser tests pass. To crm.security, then the conductor.
