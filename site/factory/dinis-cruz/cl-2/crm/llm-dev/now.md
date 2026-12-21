@@ -4,7 +4,7 @@ Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T3 PASS, ready to land
 
 Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 UTC 17 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 0dda6f2d, cl-2.crm.llm-dev.gen13.md). Lane: the LLM part of the CRM only. Base: Tool dev 61d377b.
 
-Cost: get_session at 13:27 UTC: 7.67 USD, 263,674 tokens (12:59: 3.16 USD).
+Cost: get_session at 09:19 UTC 21 Dec: 12.05 USD, 310,974 tokens. T3 cost about 3.75 USD against ~1 USD planned (the context was re-cached after the four-day gap). 13:27 17 Dec: 7.67 USD.
 
 ## Gen 13 now
 - 09:19 21 Dec: crm.security PASS on T3 2bfaf00, no open note (Site__Agent__Security bda65ac). Ready to land on 51403b8 through infra on Dinis's yes. Idle for crm.workflow's next LLM ask.
