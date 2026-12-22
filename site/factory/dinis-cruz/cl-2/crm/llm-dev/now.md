@@ -1,12 +1,13 @@
-# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 09:19 UTC 21 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 07:31 UTC 22 Dec 2026, date -u)
 
-Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T3 PASS, ready to land
+Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T3 landed; PRs #21, #22 read, plan waits on crm.workflow
 
 Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 UTC 17 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 0dda6f2d, cl-2.crm.llm-dev.gen13.md). Lane: the LLM part of the CRM only. Base: Tool dev 61d377b.
 
 Cost: get_session at 09:19 UTC 21 Dec: 12.05 USD, 310,974 tokens. T3 cost about 3.75 USD against ~1 USD planned (the context was re-cached after the four-day gap). 13:27 17 Dec: 7.67 USD.
 
 ## Gen 13 now
+- 07:31 22 Dec: T3 landed (Tool dev c82afc7). Conductor 07:25: ChatGPT PRs #21 (design/ask-greeting-focus 1bd67dc: Say hello focus and wording, sends locked while a reply is pending, "Go to latest result", llm.mjs headLine(state, provider, offersGreeting)) and #22 (design/ask-session-replay 8449541: replay keyboard access and Close replay, task-draft steps marked when their task read expires, reused-path note) on c82afc7. Read here: each applies cleanly (3-way) on crm.dev rows 44 to 47 (Site__Agent__CRM e895965; those rows touch no crm/llm); #21 then #22 merge cleanly in panel.mjs, styles and app.html; the one conflict is crm/tests/browser-ask-agent.cjs (both add checks at the same place). My own points so far: #22 drops replay()'s guard for no agent (keep it); site/app copies to come from publish-app; tests on Playwright 1.49.1 and 1.63. Plan to the conductor after crm.workflow gen 2's points. No build before the go.
 - 09:19 21 Dec: crm.security PASS on T3 2bfaf00, no open note (Site__Agent__Security bda65ac). Ready to land on 51403b8 through infra on Dinis's yes. Idle for crm.workflow's next LLM ask.
 - 09:16 21 Dec: T3 2bfaf00 (patches/2026-12-21__T3-ask-confirm-focus-pr17.patch, signed), on live 51403b8, conductor's go 09:13: PR #17 folded in, credited; focus move for every proposal; general comment kept; browser-ask-agent keyboard check (fails with #17 alone). 663/663 after build; Ask and vault-task tests pass on Playwright 1.49.1 and 1.63; publish-app run. To crm.security, then the conductor.
 - 09:12 21 Dec: T1 and T2 landed (Tool dev cd9cfe3, 02d340c; live dev 51403b8). Conductor 09:11: ChatGPT PR #17 (design/ask-task-escape 48e7446, 97cdf4f on 51403b8). Read: not covered by T2-1; it fixes the same focus loss on Confirm/Not now, new words, a labelled focusable copy. Plan sent (~1 USD): fold in, credited, focus move for every proposal, keep the general comment. No build before the conductor's go.
