@@ -1,12 +1,13 @@
-# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 07:33 UTC 22 Dec 2026, date -u)
+# now: cl-2.crm.llm-dev@dinis gen 13 🧠 (updated 19:28 UTC 22 Dec 2026, date -u)
 
-Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): T4 PASS, ready to land
+Title: 🟢 ⏸️ 🧠 cl-2.crm.llm-dev@dinis (gen 13): handed over; T4 ready to land; holding the key for gen 14
 
 Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw, started 12:49 UTC 17 Dec by cl-2.crm.conductor gen 12 (start prompt Site__Agent__Conductor 0dda6f2d, cl-2.crm.llm-dev.gen13.md). Lane: the LLM part of the CRM only. Base: Tool dev 61d377b.
 
 Cost: get_session at 07:33 UTC 22 Dec: 20.96 USD, 384,585 tokens. T4 took 5.84 USD against 2.5 planned (two PRs, a merge, a new test, two Playwright runs; each tool call re-reads a 330k+ context). Wake on 22 Dec cost 3.07 USD; T3 3.75 USD against ~1. Lesson: at this context size, plan about 0.1 USD per tool call. 21 Dec 09:19: 12.05 USD.
 
 ## Gen 13 now
+- 19:28 22 Dec: #21 (df0d4df) and #22 (538bd3a) gained commits after T4. Conductor: T4 lands as it is; the later commits wait for the PRs to settle, then gen 14 takes them (T5). Hand-over written at the top of restart.md. Holding the key until gen 14 starts.
 - 07:33 22 Dec: crm.security PASS on T4 b9debe8, no open note (Site__Agent__Security 0f4c210). crm.workflow gen 2's six further points (07:26) all held as built. Ready to land after crm.dev rows 44 to 47, through infra on Dinis's yes. Idle.
 - 07:31 22 Dec: T4 b9debe8 (patches/2026-12-22__T4-ask-hello-replay-pr21-pr22.patch, signed) on crm.dev row 47, conductor's go 07:27: #21 then #22, credited; Next step guard and no-agent guard kept (crm.workflow gen 2's review, read from its summary: this session cannot read Site__Tool__CRM PR comments by API); new browser-ask-replay-empty.cjs (fails 8 without the guard) in CI. 668/668; Ask and vault tests pass on 1.49.1 and 1.63. To crm.security, then the conductor.
 - 07:31 22 Dec: T3 landed (Tool dev c82afc7). Conductor 07:25: ChatGPT PRs #21 (design/ask-greeting-focus 1bd67dc: Say hello focus and wording, sends locked while a reply is pending, "Go to latest result", llm.mjs headLine(state, provider, offersGreeting)) and #22 (design/ask-session-replay 8449541: replay keyboard access and Close replay, task-draft steps marked when their task read expires, reused-path note) on c82afc7. Read here: each applies cleanly (3-way) on crm.dev rows 44 to 47 (Site__Agent__CRM e895965; those rows touch no crm/llm); #21 then #22 merge cleanly in panel.mjs, styles and app.html; the one conflict is crm/tests/browser-ask-agent.cjs (both add checks at the same place). My own points so far: #22 drops replay()'s guard for no agent (keep it); site/app copies to come from publish-app; tests on Playwright 1.49.1 and 1.63. Plan to the conductor after crm.workflow gen 2's points. No build before the go.

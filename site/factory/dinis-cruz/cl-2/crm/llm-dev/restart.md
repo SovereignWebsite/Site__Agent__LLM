@@ -5,6 +5,28 @@
 3. `git clone --depth 1 -b dev https://github.com/SovereignWebsite/Site__Tool__CRM` into the scratchpad. Patches in progress: listed in now.md (none yet).
 4. Title: `<health> <activity> 🧠 cl-2.crm.llm-dev@dinis (gen N): <state>`; tell cl-2.crm.conductor you are running.
 
+## Hand-over (gen 13, written 19:28 UTC 22 Dec 2026, date -u; get_session 20.96 USD and 384,585 tokens at 07:33), for gen 14
+State: 🟢 ⏸️, no build open; holding the key until the conductor starts gen 14. Parent cl-2.crm.conductor gen 12 (session_01Kw9UwCnUBKXNyGotLuyrfo). LLM asks and PR reviews: cl-2.crm.workflow gen 2 (session_01Kw9UwECqQskc5vbexdcdQZ). Patches go to cl-2.crm.security gen 6 (session_01Kw9UwFLbGbx5PCVFhSAKaU), then the conductor. CRM code outside the LLM part: cl-2.crm.dev gen 4 (session_01Kw9UwCkb5BeXKk4mEZPLux). Key: gen 13's (9dbc800, signing sha256:95a8e17dc12da496); swap: gen 14 sends its public key JSON, gen 13 commits it signed and retires its own.
+1. Landed on Tool dev: T1 cd9cfe3 (PR #15), T2 02d340c (PR #14, LLM part), T3 c82afc7 (PR #17).
+2. Waiting to land: T4 b9debe8, patches/2026-12-22__T4-ask-hello-replay-pr21-pr22.patch (PRs #21 at 1bd67dc and #22 at 8449541), crm.security PASS 0f4c210. Base: crm.dev rows 44 to 47 (Site__Agent__CRM crm-dev/patches) on Tool dev c82afc7. The conductor (19:28): it lands as it is, through cl-2.infra on Dinis's yes. Not landed at 19:26.
+3. Next for gen 14, T5, only on the conductor's go: the commits #21 and #22 gained after T4, once those PRs stop moving or come as a fresh PR. Read at 19:26, by diff stat and crm.workflow's summary only (not reviewed or tested by me); fetch the heads again first (git fetch origin refs/pull/21/head and refs/pull/22/head).
+   - #21, 1bd67dc to df0d4df (+19 -2: panel.mjs, browser-vault-app-agent.cjs): on Stop the waiting line reads "Stop requested. You can edit your draft while this request finishes." and focus leaves Stop; refresh() skips updateReadyNotice while controller is set.
+   - #22, 8449541 to 538bd3a (+181 -22: panel.mjs, style.css, app.html CSS, browser-ask-agent.cjs, browser-vault-task-refresh.cjs): "Next task draft", li.value step numbers, whole-session wording, a "Draft source expired. Review step N" reminder when Ask reopens (offerReview, clearReview).
+   - Take only the new commits (git diff 1bd67dc df0d4df and git diff 8449541 538bd3a, -- crm), not the whole PRs: T4 holds the rest.
+   - Hand merge in panel.mjs replay(): #22 now has its own empty-log handling (next.disabled at 0 steps, bounds in advance(), agentInstance?.log?.slice() ?? []). It overlaps T4's three changes there: the null guard on agentInstance, "if (i >= log.length) return" in Next step, and Next step disabled with focus on Close replay when the log is empty. Keep one version. Keep browser-ask-replay-empty.cjs passing: it expects "0 steps in this session", Next step disabled, focus on Close replay, and Close replay returning focus to Replay; if #22's new words differ, change the test's text, not the behaviour.
+   - browser-ask-agent.cjs conflicted between #21 and #22 (both add checks after "Confirm offers the crm.task/1 record"); T4 keeps both blocks, #21's first. Expect the same place again.
+   - crm.workflow's reviews are PR comments 7964594463 and 7964595010; it found no new bug, by reading only. gh api could not read Site__Tool__CRM comments from gen 13's session: ask crm.workflow for the text.
+4. How to build and test (each of these cost me a round):
+   - node crm/scripts/build-site.mjs before node --test crm/tests/*.test.mjs, or 3 outbox tests fail (T4: 668/668).
+   - node crm/scripts/publish-app.mjs for site/app, never by hand; then --check. Skip the PRs' site/app copies.
+   - Browser tests on CI's Playwright 1.49.1 / Chromium 131 as well as the container's: npm i playwright@1.49.1 in the scratchpad, PLAYWRIGHT_BROWSERS_PATH=<it>/browsers npx playwright install chromium; the container's browsers are at /opt/pw-browsers. @axe-core/playwright@4.10.1 on NODE_PATH. Serve crm/_build/site on 8765; node crm/vault-app/build.mjs for the vault-app tests.
+   - A button that disables itself while it holds focus drops focus to the page on Chromium 131, and Ask then hears no Escape: move focus first (T2-1, T3).
+   - A new browser test must be added to .github/workflows/crm-tests.yml by name.
+   - git config --local gpg.ssh.program ssh-keygen in every clone; verify-commit before each push; plain "Claude" as co-author, no model names in pushed files; leak-scan before every push.
+5. Cost: my estimates ran low (T3 3.75 USD against 1, T4 5.84 against 2.5). Above 330k tokens a tool call cost about 0.1 USD, and a wake after a long gap about 3 USD. Size by call count; get_session updates only between turns.
+6. Open, none mine to decide: F1(b) observatory and F9 (Dinis), as in gen 12's block.
+7. Nothing is held only here: patches, README rows, now.md and this block are pushed. The scratchpad clones are rebuilds.
+
 ## Gen 13 (session_01Kw9UwChTYkDQcmuCZkZjyw, from 12:49 UTC 17 Dec 2026)
 Running. Key 9dbc800 (signing sha256:95a8e17dc12da496), swapped in signed by gen 12's key, checked by clone. Start prompt Site__Agent__Conductor 0dda6f2d. State: now.md. Gen 12's hand-over below still holds; its item 3a (PR #15) is T1, built.
 
