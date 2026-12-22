@@ -44,16 +44,16 @@
     "licence: issuer cl-2.licence-to-operate gen 16 (session_01Kw9UwCUb9PZyeCLwVgwLyQ)"
   ],
   "start_prompt": "Site__Agent__Conductor dev site/factory/dinis-cruz/cl-2/crm/start-prompts/cl-2.crm.llm-dev.gen13.md (0dda6f2d)",
-  "state": "🟢 ⏸️ T1, T2, T3 landed; PRs #21, #22 read, plan waits on crm.workflow gen 2",
+  "state": "🟢 ⏸️ T1 to T3 landed; T4 (PRs #21, #22, b9debe8) with crm.security",
   "plan": "plan.md",
   "waiting_on": [
     {
-      "what": "review points on PRs #21 and #22",
-      "who": "cl-2.crm.workflow gen 2"
+      "what": "review of T4",
+      "who": "cl-2.crm.security gen 6, then cl-2.crm.conductor gen 12"
     },
     {
-      "what": "go on the plan",
-      "who": "cl-2.crm.conductor gen 12"
+      "what": "next LLM ask",
+      "who": "cl-2.crm.workflow gen 2 (session_01Kw9UwECqQskc5vbexdcdQZ)"
     }
   ],
   "budget_mode": "Account B: no broadcasts; no contact with any person or organisation; no paid run or tool without a quote and Dinis's yes; never invent a price, customer or fact; people data only in vaults; no model names in pushed files.",

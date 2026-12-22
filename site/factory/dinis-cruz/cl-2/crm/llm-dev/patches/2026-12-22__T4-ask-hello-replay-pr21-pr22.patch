@@ -1,0 +1,1026 @@
+From b9debe848798dacea3b301956ee275d3bba85a57 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 07:30:28 +0000
+Subject: [PATCH] crm/llm: Say hello and replay keep focus in Ask; sends locked
+ while a reply is pending (PRs #21, #22)
+
+Folds in two PRs on Site__Tool__CRM, with thanks to the ChatGPT team,
+who wrote them; #21 first, as crm.workflow gen 2 suggested:
+- #21 (design/ask-greeting-focus, 1bd67dc): Say hello moves focus to
+  the lookups box it ticks and the head line says what it turns on
+  (llm.mjs headLine's third argument); Ask and Say hello stay locked
+  while a reply is pending (run() re-entry guard); finishing moves
+  focus off Stop; "Waiting for a reply" and "Go to latest result";
+  the greeting turn reads "You chose "Say hello"".
+- #22 (design/ask-session-replay, 8449541): Replay session opens and
+  closes as a toggle (aria-expanded) with Close replay; the last step
+  hands focus to Close replay before Next step is disabled; task-draft
+  steps say their turn and suggested ID, flag an earlier step with the
+  same path, and are marked when their task read expires.
+Changed here, from crm.workflow gen 2's review: Next step keeps its
+guard, so a log with no steps neither throws nor offers a step (Next
+step starts disabled, focus on Close replay); replay() keeps its guard
+for no agent. Noted, not changed: Replay shows the whole session's log
+across turns, as it did before #22. browser-ask-agent.cjs: both PRs'
+checks kept (the one merge conflict). New browser-ask-replay-empty.cjs
+mounts the real panel with an empty agent log (fails 8 checks without
+the guard), added to crm-tests.yml. site/app by publish-app.
+
+On crm.dev row 47 (f5f40c6, on Tool dev c82afc7), build first:
+node --test 668/668; browser-ask, ask-agent, ask-public, ask-notes,
+ask-replay-empty, vault-app-ask, vault-app-agent, vault-task-reads,
+vault-task-refresh pass on Playwright 1.49.1 / Chromium 131 (CI's)
+and 1.63; publish-app --check and leak-scan OK.
+
+Agent: cl-2.crm.llm-dev@dinis
+Claude-Session: https://claude.ai/code/session_01Kw9UwChTYkDQcmuCZkZjyw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ .github/workflows/crm-tests.yml          |   2 +-
+ crm/llm/llm.mjs                          |   9 +-
+ crm/llm/panel.mjs                        | 152 +++++++++++++++++++++--
+ crm/site/style.css                       |   8 +-
+ crm/tests/browser-ask-agent.cjs          |  39 +++++-
+ crm/tests/browser-ask-replay-empty.cjs   |  61 +++++++++
+ crm/tests/browser-vault-app-agent.cjs    |  64 +++++++++-
+ crm/tests/browser-vault-app-ask.cjs      |   1 +
+ crm/tests/browser-vault-task-refresh.cjs |  35 ++++++
+ crm/vault-app/app.html                   |   8 +-
+ site/app/llm.mjs                         |   9 +-
+ site/app/panel.mjs                       | 152 +++++++++++++++++++++--
+ site/app/style.css                       |   8 +-
+ 13 files changed, 507 insertions(+), 41 deletions(-)
+ create mode 100644 crm/tests/browser-ask-replay-empty.cjs
+
+diff --git a/.github/workflows/crm-tests.yml b/.github/workflows/crm-tests.yml
+index 365934d..9f8ab8b 100644
+--- a/.github/workflows/crm-tests.yml
++++ b/.github/workflows/crm-tests.yml
+@@ -79,7 +79,7 @@ jobs:
+           node crm/vault-app/build.mjs vov
+           node crm/tests/browser-vault-app-vov.cjs
+           # Added 16 Dec 2026 (cl-2.crm.dev): the pages built on 15 and 16 Dec, and the walks the Today "Loading..." bug broke.
+-          for t in recent-words routes ux firstvisit tasks-board vault-page task-evidence person-more vault-app-link gmail-inbox vault-menu changes-page person search vault-cache ask-agent ask-public ask-notes board-items agent-view design-fixes admin-drawers send reach-out home-nav vault-kept about-page page-feedback phone-menu demo-story board-scan today-order; do
++          for t in recent-words routes ux firstvisit tasks-board vault-page task-evidence person-more vault-app-link gmail-inbox vault-menu changes-page person search vault-cache ask-agent ask-public ask-notes ask-replay-empty board-items agent-view design-fixes admin-drawers send reach-out home-nav vault-kept about-page page-feedback phone-menu demo-story board-scan today-order; do
+             echo "== browser-$t"
+             node "crm/tests/browser-$t.cjs" "$RUNNER_TEMP/shots/$t"
+           done
+diff --git a/crm/llm/llm.mjs b/crm/llm/llm.mjs
+index 37e5d2c..3a5149c 100644
+--- a/crm/llm/llm.mjs
++++ b/crm/llm/llm.mjs
+@@ -370,9 +370,12 @@ export function searchLabel(sources) {
+ // D1a: the one line at the head of Ask that says what answers here. state: the provider's available() result.
+ // provider: the panel's provider. An off-device one (the vault app's SG/Vault host) is named, never called "built into this
+ // browser" (cl-2.crm.llm-dev gen 12, 16 Dec 2026: the vault app's Ask said "on this device" while it sends to OpenRouter).
+-export function headLine(state, provider = null) {
+-  if (state?.ok && provider?.offDevice) return `Answers with ${provider.label}: your question and this page's records leave this device. Nothing is sent until you press Ask.`;
+-  if (state?.ok) return 'Answers with the model built into this browser, on this device. Nothing is sent until you press Ask.';
++export function headLine(state, provider = null, offersGreeting = false) {
++  const notice = offersGreeting
++    ? 'Nothing is sent until you press Ask or Say hello. Say hello turns on lookups to find what needs your attention.'
++    : 'Nothing is sent until you press Ask.';
++  if (state?.ok && provider?.offDevice) return `Answers with ${provider.label}: your question and this page's records leave this device. ${notice}`;
++  if (state?.ok) return `Answers with the model built into this browser, on this device. ${notice}`;
+   if (provider?.offDevice) return `No model is available here: ${state?.reason || 'the host did not say why'} Until then, Ask answers by searching this page's records.`; // the host's own reason (no key, no consent), not the browser's
+   if (state?.canDownload) return 'Answers by searching the site\'s data until you download the browser\'s model (below).';
+   return 'Answers by searching the site\'s data: this browser has no built-in model.';
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index eb33ce5..1908a8c 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -46,7 +46,15 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   const agentBox = el('input', { type: 'checkbox', id: 'ask-agent', onchange: () => refresh() });
+   const agentWrap = el('label', { class: 'small ask-agent', hidden: !agent }, agentBox, ' ', 'Let it look things up (an agent: a model with tools on a loop; every step is shown)');
+   const useAgent = () => !!(agent && agentBox.checked);
+-  const hello = el('button', { type: 'button', class: 'quiet small', id: 'ask-hello', hidden: true, onclick: () => { agentBox.checked = true; greeted = true; hello.hidden = true; run(agent.greet, { greeting: true }); } }, 'Say hello');
++  const hello = el('button', { type: 'button', class: 'quiet small', id: 'ask-hello', hidden: true, onclick: () => {
++    agentBox.checked = true;
++    // Keep Escape in the drawer and expose the setting this action just enabled.
++    if (doc.activeElement === hello) agentBox.focus();
++    greeted = true;
++    hello.hidden = true;
++    updateReadyNotice();
++    run(agent.greet, { greeting: true });
++  } }, 'Say hello');
+   const q = el('textarea', { id: 'ask-q', rows: '3', placeholder: 'Ask about this page, for example: summarise this, or what should I do next?', 'aria-label': 'Your question' });
+   const go = el('button', { type: 'submit', id: 'ask-go' }, 'Ask');
+   const stop = el('button', { type: 'button', class: 'quiet', id: 'ask-stop', hidden: true, onclick: () => controller?.abort() }, 'Stop');
+@@ -58,7 +66,32 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   // D1c: Enter sends, Shift+Enter makes a new line (not while an input method is composing).
+   // While a question runs, Ask is disabled; a disabled button that holds focus drops it to the page (Chromium 131), and then
+   // the drawer hears no Escape (crm.security T2-1). So focus moves to the question box first.
+-  const busy = () => { if (doc.activeElement === go) q.focus(); go.disabled = true; stop.hidden = false; };
++  const waiting = el('div', { class: 'small', role: 'status' });
++  // Results can land below the fold. Leave the draft in focus until the reader asks to move.
++  const latest = el('button', { type: 'button', class: 'quiet small', id: 'ask-latest', hidden: true, onclick: () => {
++    const result = answers.lastElementChild?.querySelector('.ask-text');
++    if (!result) return;
++    result.tabIndex = -1;
++    result.focus({ preventScroll: true });
++    result.scrollIntoView({ block: 'start' });
++  } }, 'Go to latest result');
++  function busy() {
++    latest.hidden = true;
++    if (doc.activeElement === go) focusQuestion();
++    go.disabled = hello.disabled = true;
++    stop.hidden = false;
++    waiting.append(el('p', {}, 'Waiting for a reply. You can edit your next question.'));
++  }
++  function finishRequest() {
++    controller = null;
++    if (doc.activeElement === stop) focusQuestion();
++    stop.hidden = true;
++    waiting.replaceChildren();
++    refresh();
++  }
++  function focusQuestion() {
++    (q.disabled ? panel.querySelector('.ask-head button') : q).focus();
++  }
+   q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!go.disabled) e.target.form?.requestSubmit(); } });
+   const download = el('button', { type: 'button', class: 'quiet', hidden: true, id: 'ask-download', onclick: downloadModel }, 'Download the browser\'s model');
+   // The site's public data (org-task0002 for the team; then the decisions and the repositories): each loaded once, on first
+@@ -111,14 +144,24 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     el('div', { class: 'ask-head' }, el('h2', {}, 'Ask about this page'), el('button', { type: 'button', class: 'quiet small', onclick: close, 'aria-label': 'Close the Ask panel' }, 'Close')),
+     status, download, why, who,
+     gateLine, sent, el('details', { id: 'ask-details' }, el('summary', {}, 'Show what is sent'), shown),
+-    el('form', { class: 'ask-form', onsubmit: (e) => { e.preventDefault(); run(); } }, el('div', { class: 'ask-row' }, q, el('div', { class: 'ask-buttons' }, go, stop)), hello, agentWrap, ...srcs.map((s) => s.wrap)),
++    el('form', { class: 'ask-form', onsubmit: (e) => { e.preventDefault(); run(); } }, el('div', { class: 'ask-row' }, q, el('div', { class: 'ask-buttons' }, go, stop)), waiting, latest, hello, agentWrap, ...srcs.map((s) => s.wrap)),
+     answers, total,
+     el('details', { class: 'ask-voice' }, el('summary', {}, 'Reading aloud'), voicePick, voiceNote),
+   );
+ 
+   // onOpen and onClose: the page's drawer slot (crm/site/drawers.mjs), when it has one; focus: back to the toggle (Escape).
+   function close({ focus = false } = {}) { if (panel.hidden) return; panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); doc.body.classList.remove('ask-open'); onClose?.(); if (focus) toggle.focus(); }
+-  function open() { panel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); doc.body.classList.add('ask-open'); onOpen?.(); refresh(); q.focus(); loadSources(); }
++  function open() {
++    panel.hidden = false;
++    toggle.setAttribute('aria-expanded', 'true');
++    doc.body.classList.add('ask-open');
++    onOpen?.();
++    refresh();
++    q.focus();
++    // A refresh warning can push the actions below the phone viewport. Only reposition on reopen.
++    if (doc.activeElement === q && (controller || !latest.hidden)) q.scrollIntoView({ block: 'center' });
++    loadSources();
++  }
+   toggle.addEventListener('click', () => (panel.hidden ? open() : close()));
+ 
+   async function checkProvider() {
+@@ -127,10 +170,17 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     download.hidden = !state.canDownload;
+     refresh();
+     status.className = 'small ' + (state.ok ? 'ok' : 'warn');
+-    status.textContent = llm.headLine ? llm.headLine(state, provider) : state.ok ? 'Ready. Nothing is sent until you press Ask.' : `No model is available here: ${state.reason}${noModelHint ? ' ' + noModelHint : ''}`;
++    if (!state.ok) status.textContent = llm.headLine ? llm.headLine(state, provider)
++      : `No model is available here: ${state.reason}${noModelHint ? ' ' + noModelHint : ''}`;
+     why.hidden = !llm.headLine || state.ok; who.hidden = !!llm.headLine && !state.ok; // no model: no "who sees it" line to puzzle over
+   }
+ 
++  function updateReadyNotice() {
++    const notice = llm.headLine ? llm.headLine(state, provider, !hello.hidden)
++      : hello.hidden ? 'Ready. Nothing is sent until you press Ask.' : 'Ready. Nothing is sent until you press Ask or Say hello.';
++    if (status.textContent !== notice) status.textContent = notice;
++  }
++
+   async function downloadModel() {
+     status.textContent = 'Downloading the browser\'s model. This can take some minutes, and happens once.';
+     try { const s = await globalThis.LanguageModel.create({ monitor(m) { m.addEventListener('downloadprogress', (e) => { status.textContent = `Downloading the browser's model: ${Math.round((e.loaded || 0) * 100)}%`; }); } }); s.destroy?.(); }
+@@ -156,8 +206,12 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     gateLine.textContent = g.refuse || g.caution || '';
+     gateLine.hidden = !gateLine.textContent;
+     q.disabled = (!c.records && !loaded().length) || blocked;
+-    go.disabled = blocked || !(state?.ok || canSearch());
++    // Reopening the drawer or toggling lookups must keep both sends locked during a request.
++    go.disabled = !!controller || blocked || !(state?.ok || canSearch());
++    hello.disabled = !!controller;
++    latest.hidden = !!controller || !answers.lastElementChild;
+     hello.hidden = !(agent?.greet && state?.ok && !blocked && !greeted);
++    if (state?.ok) updateReadyNotice();
+     go.textContent = state?.ok || !loaded().length ? 'Ask' : on.length === 1 ? `Search ${on[0].def.noun}` : on.length > 1 ? 'Search the site\'s data' : 'Search';
+     return { view };
+   }
+@@ -189,6 +243,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     return mine ? l.replace('a search of ', 'a search of this page\'s records and ') : l;
+   };
+   async function run(asked, { greeting = false } = {}) {
++    if (controller) return;
+     const question = (typeof asked === 'string' ? asked : q.value).trim();
+     if (!question || blocked) return;
+     if (untickAuto()) refresh();
+@@ -198,6 +253,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       const parts = on.map((s) => { const t = llm.dataSearchText(s.def, llm.searchData(s.def, s.data, question)); return llm.readLabel ? `${llm.readLabel(s.def, s.data)}:\n${t}` : on.length > 1 ? `${s.def.title}:\n${t}` : t; });
+       if (llm.searchPage && (page.records || []).length) parts.unshift(`On this page (${page.title || 'this page'}):\n${llm.pageSearchText(llm.searchPage(page, question))}`);
+       answers.append(el('li', { class: 'ask-search' }, el('p', { class: 'ask-q' }, question), el('p', { class: 'ask-text' }, parts.join('\n\n')), el('p', { class: 'small muted ask-label' }, searchedLabel(on, page))));
++      latest.hidden = false;
+       q.value = '';
+       return;
+     }
+@@ -219,7 +275,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       text.textContent = e.name === 'AbortError' || e.code === 'EABORT' ? 'Stopped.' : e.code === 'ECONSENT' ? 'Not sent: you declined the host\'s consent prompt.' : 'No answer: ' + e.message;
+       label.textContent = '';
+     } finally {
+-      controller = null; stop.hidden = true; refresh();
++      finishRequest();
+       const t = book.total();
+       let line = t.n ? `This panel: ${t.n} question${t.n === 1 ? '' : 's'}, ${formatCost({ usd: t.usd, estimated: t.estimated })}${t.unknown ? `, ${t.unknown} of unknown cost` : ''}. Kept in this tab only.` : '';
+       if (usage) { try { const u = await usage(); if (u) line += (line ? ' ' : '') + u; } catch {} }
+@@ -233,7 +289,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     const steps = el('ol', { class: 'ask-steps small muted' });
+     const text = el('p', { class: 'ask-text' }, '…');
+     const label = el('p', { class: 'small muted ask-label' }, `Asking ${provider.label}, with tools…`);
+-    const item = el('li', { class: 'ask-agent-turn' }, el('p', { class: 'ask-q' }, greeting ? 'Hello (asked by the panel when you opened it)' : question), el('details', { class: 'ask-steps-box', open: true }, el('summary', {}, 'What it did'), steps), text, label);
++    const item = el('li', { class: 'ask-agent-turn' }, el('p', { class: 'ask-q' }, greeting ? 'You chose “Say hello”' : question), el('details', { class: 'ask-steps-box', open: true }, el('summary', {}, 'What it did'), steps), text, label);
+     answers.append(item);
+     const events = [];
+     controller = new AbortController(); busy(); if (!greeting) q.value = '';
+@@ -255,21 +311,65 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       label.textContent = `Written by a model with tools: ${models.join(', ') || 'unknown model'} via ${provider.label}, ${when}, ${calls} model call${calls === 1 ? '' : 's'}, ${formatCost(cost)}`;
+       item.append(el('div', { class: 'ask-buttons' },
+         el('button', { type: 'button', class: 'quiet small', onclick: () => speak(r.answer) }, 'Read aloud'),
+-        el('button', { type: 'button', class: 'quiet small ask-replay-btn', onclick: () => replay(item) }, 'Replay'),
++        el('button', { type: 'button', class: 'quiet small ask-replay-btn', 'aria-expanded': 'false', onclick: () => replay(item) }, 'Replay session'),
+         el('button', { type: 'button', class: 'quiet small ask-export-btn', onclick: () => exportLog(item) }, 'Export the log')));
+     } catch (e) {
+       text.textContent = e.name === 'AbortError' || e.code === 'EABORT' ? 'Stopped.' : e.code === 'ECONSENT' ? 'Not sent: you declined the host\'s consent prompt.' : 'No answer: ' + e.message;
+       label.textContent = '';
+     } finally {
+-      controller = null; stop.hidden = true; refresh();
++      finishRequest();
+       const t = book.total();
+       let line = t.n ? `This panel: ${t.n} question${t.n === 1 ? '' : 's'}, ${formatCost({ usd: t.usd, estimated: t.estimated })}${t.unknown ? `, ${t.unknown} of unknown cost` : ''}. Kept in this tab only.` : '';
+       if (usage) { try { const u = await usage(); if (u) line += (line ? ' ' : '') + u; } catch {} }
+       total.textContent = line;
+     }
+   }
++  // A suggestion can appear in several replays. Watch each task read once, without
++  // retaining closed replays or tying the source to a potentially reused task ID.
++  const taskReads = new WeakMap();
++  let readNumber = 0;
++  function taskStep(e) {
++    const heading = el('strong', {}, `Turn ${e.turn} · Task draft suggested`);
++    const note = el('p', { class: 'small' }, 'Check the task list to verify a save.');
++    const signal = agent.proposalSignal?.(e.proposal);
++    function markExpired(line) {
++      line.classList.add('ask-earlier');
++      line.textContent = 'Source expired. Refresh tasks and check for a saved copy before asking again.';
++    }
++    if (signal?.aborted) markExpired(note);
++    else if (signal) {
++      if (!taskReads.has(signal)) {
++        const key = String(++readNumber);
++        taskReads.set(signal, key);
++        signal.addEventListener('abort', () => {
++          for (const line of answers.querySelectorAll(`[data-task-read="${key}"]`)) markExpired(line);
++        }, { once: true });
++      }
++      note.setAttribute('data-task-read', taskReads.get(signal));
++    }
++    // Match only earlier suggestions in this session. A shared path says nothing
++    // about which read expired, which draft was reviewed or whether either was saved.
++    const log = agentInstance.log;
++    const index = log.indexOf(e);
++    const { path, after } = e.proposal;
++    const row = el('li', { class: 'ask-task-step' }, heading, ` by ${e.tool}${e.why ? ' · ' + e.why : ''}`);
++    if (index >= 0) {
++      const id = after?.id ? ` · Suggested ID ${after.id}` : '';
++      row.append(el('p', { class: 'small' }, `Step ${index + 1}${id}`));
++      const earlier = log.slice(0, index).findLastIndex(event =>
++        path && event.type === 'proposal' && event.proposal?.kind === 'task' && event.proposal.path === path);
++      if (earlier >= 0) {
++        row.append(el('p', { class: 'small ask-reused-path' },
++          el('strong', {}, `Step ${earlier + 1} suggested the same path. `),
++          'Compare the drafts before saving.'));
++      }
++    }
++    row.append(note);
++    return row;
++  }
+   // One step, in words; a tool's step also holds the exact text that went back to the model, folded (show what is sent).
+   function stepItem(e) {
++    if (e.type === 'proposal' && e.proposal?.kind === 'task') return taskStep(e);
+     const li = el('li', {}, (agent.describe || ((x) => x.type))(e));
+     if (e.type === 'tool' && typeof e.result === 'string') li.append(el('details', { class: 'ask-sent' }, el('summary', {}, 'What went to the model'), el('pre', { class: 'ask-context' }, e.result)));
+     return li;
+@@ -328,13 +428,41 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   }
+   // Replay: the session's log again, one step per press, calling nothing.
+   function replay(item) {
++    const trigger = item.querySelector('.ask-replay-btn');
++    const open = item.querySelector('.ask-replay');
++    if (open) {
++      open.remove();
++      trigger.setAttribute('aria-expanded', 'false');
++      trigger.focus();
++      trigger.scrollIntoView({ block: 'nearest' });
++      return;
++    }
+     const log = agentInstance ? agentInstance.log.slice() : [];
+     let i = 0;
+     const list = el('ol', { class: 'ask-steps small' });
++    const progress = el('p', { class: 'small', role: 'status' }, `${log.length} steps in this session.`);
+     const next = el('button', { type: 'button', class: 'quiet small ask-replay-next' }, 'Next step');
+-    const box = el('div', { class: 'ask-replay' }, el('p', { class: 'small' }, `Replay of this session: ${log.length} steps. Nothing is sent.`), list, next);
+-    next.addEventListener('click', () => { if (i < log.length) list.append(stepItem(log[i++])); if (i >= log.length) { next.disabled = true; next.textContent = 'End of the log'; } });
++    const closeReplay = el('button', { type: 'button', class: 'quiet small ask-replay-close', onclick: () => replay(item) }, 'Close replay');
++    const controls = el('div', { class: 'ask-buttons' }, next, closeReplay);
++    const box = el('div', { class: 'ask-replay' },
++      el('p', { class: 'small' }, 'Recorded steps from this session. Replay sends nothing and makes no changes.'),
++      list, progress, controls);
++    next.addEventListener('click', () => {
++      if (i >= log.length) return; // a log with no steps (or a stray press at its end) has nothing to show
++      list.append(stepItem(log[i++]));
++      progress.textContent = `Step ${i} of ${log.length}` + (i === log.length ? ' · End of the log' : '');
++      if (i === log.length) {
++        // Keep Escape inside the drawer before disabling the focused control.
++        if (doc.activeElement === next) closeReplay.focus();
++        next.disabled = true;
++      }
++      controls.scrollIntoView({ block: 'nearest' });
++    });
+     item.append(box);
++    trigger.setAttribute('aria-expanded', 'true');
++    // No steps: nothing to step through, so Next step starts disabled and focus goes to Close replay.
++    if (!log.length) { next.disabled = true; closeReplay.focus(); } else next.focus();
++    controls.scrollIntoView({ block: 'nearest' });
+   }
+   // Export: the log as JSON (crm.agent-log/1), to copy into a board item or a bug report. Stays in the page.
+   function exportLog(item) {
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 92a4776..fe61711 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -477,15 +477,21 @@ body.drawer-push main, body.drawer-push .bar, body.drawer-push .foot, body.drawe
+ .ask-buttons { display: flex; gap: 8px; margin-top: 6px; }
+ .ask-row { display: flex; gap: 8px; align-items: flex-end; } /* D1c: Send beside the box, on the drawer's first screen */
+ .ask-row textarea { flex: 1 1 auto; min-width: 0; }
++#ask-hello, #ask-latest { min-height: 44px; margin-top: 8px; }
++#ask-latest { margin-right: 8px; }
+ .ask-row .ask-buttons { margin-top: 0; flex-direction: column; }
+ .ask-why summary { cursor: pointer; }
+ .ask-answers { list-style: none; padding: 0; }
+ .ask-answers li { border-top: 1px solid var(--line); padding: 8px 0; }
+ .ask-q { font-weight: 600; margin: 0 0 4px; }
+-.ask-text { white-space: pre-wrap; margin: 0 0 4px; }
++.ask-text { white-space: pre-wrap; margin: 0 0 4px; scroll-margin-top: 12px; overflow-wrap: anywhere; }
+ .ask-label { margin: 0 0 4px; }
+ .ask .ok { color: var(--accent); }
+ .ask-voice select { font: inherit; max-width: 100%; }
++.ask-agent-turn .ask-buttons { flex-wrap: wrap; }
++.ask-replay { border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 6px; overflow-wrap: anywhere; }
++.ask-agent-turn > .ask-buttons button, .ask-replay button { min-height: 44px; }
++.ask-replay .ask-buttons { padding-block: 8px; }
+ .ask [hidden] { display: none !important; }
+ .send-key { display: flex; flex-wrap: wrap; gap: 8px; } .send-key a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; border: 2px solid var(--accent); background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 600; } .send-key a.button.quiet { background: transparent; color: var(--accent); }
+ .welcome { border: 2px solid var(--accent); border-radius: 12px; padding: 10px 16px; margin: 4px 0 16px; background: var(--accent-soft); } .welcome p { margin: 6px 0; } .welcome-ways { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .welcome-ways a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 700; }
+diff --git a/crm/tests/browser-ask-agent.cjs b/crm/tests/browser-ask-agent.cjs
+index fa36c87..f9bb531 100644
+--- a/crm/tests/browser-ask-agent.cjs
++++ b/crm/tests/browser-ask-agent.cjs
+@@ -56,8 +56,18 @@ const SCRIPT = [
+     await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
+     await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent)); // S12's head line (was "Ready.")
+     check(tag, 'the agent is offered, not ticked, and nothing is sent', !(await p.$eval('.ask-agent', (x) => x.hidden)) && !(await p.$eval('#ask-agent', (x) => x.checked)) && !(await p.$eval('#ask-hello', (x) => x.hidden)) && (await p.evaluate(() => window.__prompts.length)) === 0);
+-    await p.click('#ask-hello');
++    check(tag, 'the send notice names both actions', (await p.textContent('#ask-status')).includes('press Ask or Say hello'));
++    check(tag, 'the greeting has a full touch target', (await p.locator('#ask-hello').boundingBox()).height >= 44);
++    await p.fill('#ask-q', 'Keep this draft');
++    await p.locator('#ask-hello').press('Enter');
+     await p.waitForFunction(() => /Written by a model with tools/.test(document.querySelector('.ask-agent-turn .ask-label')?.textContent || ''));
++    check(tag, 'the notice drops the one-time action after use', !(await p.textContent('#ask-status')).includes('Say hello'));
++    check(tag, 'the greeting credits the choice', (await p.textContent('.ask-agent-turn .ask-q')) === 'You chose “Say hello”');
++    check(tag, 'focus follows the enabled lookup option', await p.$eval('#ask-agent', (x) => x.checked && x === document.activeElement));
++    check(tag, 'the draft stays in the box and out of the greeting', (await p.inputValue('#ask-q')) === 'Keep this draft' && !(await p.evaluate(() => JSON.stringify(window.__prompts))).includes('Keep this draft'));
++    await p.keyboard.press('Escape');
++    check(tag, 'Escape closes Ask and returns focus', await p.isHidden('#ask') && await p.$eval('#ask-toggle', (x) => x === document.activeElement));
++    if (await p.isHidden('#ask')) await p.locator('#ask-toggle').press('Enter');
+     const steps = await p.$$eval('.ask-agent-turn .ask-steps li', (x) => x.map((e) => e.textContent));
+     check(tag, 'every step is shown: model, tool, model, tool, model', steps.length === 5 && /^Tool crm_summary/.test(steps[1]) && /^Tool page_view/.test(steps[3]));
+     const shown = await p.$$eval('.ask-agent-turn .ask-steps li .ask-sent pre', (x) => x.map((e) => e.textContent));
+@@ -76,6 +86,16 @@ const SCRIPT = [
+     // The demo owner's menu has the Hot list under More since org-task0087 (nothing a role may use leaves the menu), so
+     // it may be offered; a page not on the menu never is.
+     check(tag, 'open_page offers only the person\'s own menu pages', offered.length > 0 && offered.every((x) => menuIds.includes(x)));
++    const draft = 'Next question';
++    await p.fill('#ask-q', draft);
++    const replay = p.locator('.ask-replay-btn');
++    await replay.press('Enter');
++    await p.keyboard.press('Enter');
++    check(tag, 'Replay advances by keyboard', (await p.locator('.ask-replay li').count()) === 1);
++    await p.locator('.ask-replay-close').press('Enter');
++    check(tag, 'closing Replay keeps the draft and returns focus without another call',
++      await replay.evaluate((x) => x === document.activeElement && x.getAttribute('aria-expanded') === 'false') &&
++      (await p.inputValue('#ask-q')) === draft && (await p.evaluate(() => window.__prompts.length)) === 3);
+     // A proposal: shown in words; Confirm only offers text to copy.
+     await p.check('#ask-agent');
+     await p.fill('#ask-q', 'Put tidying the stages on the board'); await p.click('#ask-go');
+@@ -89,6 +109,23 @@ const SCRIPT = [
+     check(tag, 'Confirm by keyboard keeps focus in the card, on its result line', await p.evaluate(() => document.activeElement.matches('.ask-proposal p.small') && /Copy this/.test(document.activeElement.textContent)));
+     const copy = await p.textContent('.ask-proposal .ask-copy');
+     check(tag, 'Confirm offers the crm.task/1 record to copy and changes nothing else', /^crm\/tasks\/org-task\d{4}\.json\n/.test(copy) && JSON.parse(copy.slice(copy.indexOf('\n') + 1)).schema === 'crm.task/1' && (await p.evaluate(() => location.hash)) === hash);
++    const prompts = await p.evaluate(() => window.__prompts.length);
++    await p.locator('#ask-latest').press('Enter');
++    check(tag, 'the shortcut skips earlier replies and focuses the latest result without another call',
++      await p.evaluate((n) => document.activeElement === document.querySelector('.ask-answers > li:last-child .ask-text') && window.__prompts.length === n, prompts));
++    const agentTurns = p.locator('.ask-agent-turn');
++    await agentTurns.last().locator('.ask-replay-btn').press('Enter');
++    const history = agentTurns.last().locator('.ask-replay');
++    for (let i = 0; i < 30 && await history.locator('.ask-replay-next').isEnabled(); i++) await p.keyboard.press('Enter');
++    const suggestion = await history.locator('.ask-task-step').innerText();
++    check(tag, 'a preview is history, with its turn and a way to check the save',
++      suggestion.includes('Turn 2') && suggestion.includes('draft_board_item') && suggestion.includes('Check the task list') &&
++      !/waits for you|Source expired/.test(suggestion) && await history.locator('.ask-confirm,.ask-copy').count() === 0);
++    const taskStep = await history.locator('.ask-task-step').evaluate(el => [...el.parentElement.children].indexOf(el) + 1);
++    check(tag, 'the first draft identifies its replay step without a path reuse warning',
++      suggestion.includes(`Step ${taskStep} · Suggested ID ${JSON.parse(copy.slice(copy.indexOf('\n') + 1)).id}`) &&
++      await history.locator('.ask-reused-path').count() === 0);
++    await p.keyboard.press('Enter');
+     // Another page without an agent view: page_view gives the panel's records for it.
+     const href = await p.$eval('tbody tr a[href^="#/company/"]', (a) => a.getAttribute('href'));
+     await go(p, BASE + href);
+diff --git a/crm/tests/browser-ask-replay-empty.cjs b/crm/tests/browser-ask-replay-empty.cjs
+new file mode 100644
+index 0000000..c6dde96
+--- /dev/null
++++ b/crm/tests/browser-ask-replay-empty.cjs
+@@ -0,0 +1,61 @@
++// Browser check of Ask's session replay when the session log has no steps (crm.workflow gen 2's review of the ChatGPT
++// team's PR #22: Next step lost its guard, so a 0-step log threw on the first press). The real crm/llm/panel.mjs and
++// llm.mjs from the built site are mounted on a bare page with a fake provider and an agent whose turn answers but whose
++// log is empty. Replay must open without an error, say there is nothing to step through, start with Next step disabled
++// and focus on Close replay; a click on Next step does nothing; Close replay returns focus to the Replay button.
++//   node crm/scripts/build-site.mjs && (serve crm/_build/site on 8765) && node crm/tests/browser-ask-replay-empty.cjs
++// By cl-2.crm.llm-dev@dinis gen 13, 22 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++const BASE = 'http://localhost:8765/';
++const failures = [];
++
++const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Replay test</title></head><body>
++<button id="ask-toggle" type="button" aria-expanded="false">Ask</button><aside id="ask" hidden></aside>
++<script type="module">
++import * as llm from './llm.mjs';
++import { mountAsk } from './panel.mjs';
++const provider = { id: 'fake', label: 'a fake model', offDevice: true, available: async () => ({ ok: true }), chat: async () => ({ content: '{"answer":"unused"}' }) };
++const fakeAgent = { log: [], turn: async () => ({ answer: 'Nothing to look up.' }), export: () => ({}) };
++const view = { title: 'Test page', records: [{ name: 'A record' }] };
++window.__panel = mountAsk({ llm, provider, getView: () => view, agent: { create: () => fakeAgent, describe: (e) => e.type } });
++window.__ready = true;
++</script></body></html>`;
++
++(async () => {
++  const b = await chromium.launch();
++  console.log('Chromium', b.version());
++  for (const width of [390, 1366]) {
++    const tag = String(width);
++    const check = (ok, what) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); if (!ok) failures.push(`${tag}: ${what}`); };
++    const p = await b.newPage({ viewport: { width, height: 844 } });
++    p.setDefaultTimeout(4000);
++    const errors = [];
++    p.on('pageerror', (e) => errors.push(String(e)));
++    await p.route(BASE + '__replay-empty.html', (route) => route.fulfill({ contentType: 'text/html', body: page }));
++    try {
++      await p.goto(BASE + '__replay-empty.html');
++      await p.locator('#ask-toggle').waitFor();
++      await p.waitForFunction(() => window.__ready === true, null, { polling: 100 });
++      await p.click('#ask-toggle');
++      await p.check('#ask-agent');
++      await p.fill('#ask-q', 'Anything?');
++      await p.click('#ask-go');
++      await p.locator('.ask-agent-turn .ask-replay-btn').waitFor();
++      await p.locator('.ask-replay-btn').focus();
++      await p.keyboard.press('Enter');
++      await p.locator('.ask-replay').waitFor();
++      check((await p.locator('.ask-replay').innerText()).includes('0 steps in this session'), 'Replay says the session has no steps');
++      check(await p.locator('.ask-replay-next').isDisabled(), 'Next step starts disabled');
++      check(await p.evaluate(() => document.activeElement.classList.contains('ask-replay-close')), 'focus starts on Close replay, inside Ask');
++      await p.locator('.ask-replay-next').dispatchEvent('click');
++      check((await p.locator('.ask-replay ol li').count()) === 0, 'a click on Next step shows nothing and throws nothing');
++      await p.keyboard.press('Enter');
++      check((await p.locator('.ask-replay').count()) === 0 && await p.evaluate(() => document.activeElement.classList.contains('ask-replay-btn')), 'Close replay closes it and returns focus to Replay');
++    } catch (e) { failures.push(`${tag}: ${e.message.split('\n')[0]}`); console.log(tag, 'FAIL', e.message.split('\n')[0]); }
++    check(errors.length === 0, `no page errors ${errors.join('; ')}`);
++    await p.close();
++  }
++  await b.close();
++  console.log('errors:', JSON.stringify(failures));
++  process.exit(failures.length ? 1 : 0);
++})();
+diff --git a/crm/tests/browser-vault-app-agent.cjs b/crm/tests/browser-vault-app-agent.cjs
+index d6c97c0..e54f2d3 100644
+--- a/crm/tests/browser-vault-app-agent.cjs
++++ b/crm/tests/browser-vault-app-agent.cjs
+@@ -35,10 +35,11 @@ function mockVault(opts) {
+   };
+   window.__llm = { calls: [], writes: 0 };
+   const script = opts.script.slice();
++  const hold = opts.hold && new Promise((resolve) => { window.__llm.release = resolve; });
+   const llm = {
+     available: async () => ({ ok: true, model: 'anthropic/claude-sonnet-5.5', remaining: { calls: null, cost: 0.99 } }),
+     models: async () => [{ id: 'anthropic/claude-sonnet-5.5' }],
+-    chat: async (req) => { window.__llm.calls.push(JSON.parse(JSON.stringify(req))); const c = script.shift() || '{"answer":"(script ran out)"}'; return { content: c, model: 'anthropic/claude-sonnet-5.5', usage: { prompt_tokens: 500, completion_tokens: 30 }, cost: { value: 0.0013, source: 'stream usage.cost', estimated: true }, id: 'gen-mock' }; },
++    chat: async (req) => { window.__llm.calls.push(JSON.parse(JSON.stringify(req))); if (hold) await hold; const c = script.shift() || '{"answer":"(script ran out)"}'; return { content: c, model: 'anthropic/claude-sonnet-5.5', usage: { prompt_tokens: 500, completion_tokens: 30 }, cost: { value: 0.0013, source: 'stream usage.cost', estimated: true }, id: 'gen-mock' }; },
+     usage: async () => ({ calls: window.__llm.calls.length, cost: 0.0013 * window.__llm.calls.length, remaining: { cost: 0.99 } }),
+   };
+   window.sg = { vfs: { list, readText: async (p) => { p = p.replace(/^\/+/, ''); if (!(p in files)) throw new Error('ENOENT'); return files[p]; }, write: async () => { window.__llm.writes++; } }, app: { writable: false }, ui: { preview: async () => ({ ok: true }) }, llm };
+@@ -63,7 +64,10 @@ function mockVault(opts) {
+     await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent)); // S12's head line (was "Ready.")
+     check(tag, 'the agent is offered, not ticked', await p.$eval('.ask-agent', (x) => !x.hidden) && !(await p.$eval('#ask-agent', (x) => x.checked)));
+     check(tag, '"Say hello" is offered, and nothing is sent before it is pressed', await p.$eval('#ask-hello', (x) => !x.hidden) && (await p.evaluate(() => window.__llm.calls.length)) === 0);
+-    await p.click('#ask-hello');
++    check(tag, 'the send notice names both actions', (await p.textContent('#ask-status')).includes('press Ask or Say hello'));
++    check(tag, 'the greeting has a full touch target', (await p.locator('#ask-hello').boundingBox()).height >= 44);
++    await p.fill('#ask-q', 'Keep this draft');
++    await p.locator('#ask-hello').press('Enter');
+     await p.waitForFunction(() => /Written by a model with tools/.test(document.querySelector('.ask-agent-turn .ask-label')?.textContent || ''));
+     const steps = await p.$$eval('.ask-agent-turn .ask-steps li', (x) => x.map((e) => e.textContent));
+     check(tag, 'every step is shown: model, tool, model, tool, model', steps.length === 5 && /^Tool crm_summary: to see what is here/.test(steps[1]) && /^Tool board/.test(steps[3]));
+@@ -73,12 +77,27 @@ function mockVault(opts) {
+     const calls = await p.evaluate(() => window.__llm.calls);
+     const all = JSON.stringify(calls);
+     check(tag, 'the model got the tool protocol and the board, and no key code', /Reply with exactly one JSON object/.test(calls[0].messages[0].content) && all.includes('Example Analytics (mock): New') && !all.includes('AAAAAAAAAA') && all.includes('[hidden]'));
+-    check(tag, 'the greeting is marked as asked by the panel', /asked by the panel/.test(await p.textContent('.ask-agent-turn .ask-q')));
++    check(tag, 'the notice drops the one-time action after use', !(await p.textContent('#ask-status')).includes('Say hello'));
++    check(tag, 'the greeting credits the choice', (await p.textContent('.ask-agent-turn .ask-q')) === 'You chose “Say hello”');
++    check(tag, 'focus follows the enabled lookup option', await p.$eval('#ask-agent', (x) => x.checked && x === document.activeElement));
++    check(tag, 'the draft stays in the box and out of the greeting', (await p.inputValue('#ask-q')) === 'Keep this draft' && !all.includes('Keep this draft'));
++    await p.keyboard.press('Escape');
++    check(tag, 'Escape closes Ask and returns focus', await p.isHidden('#ask') && await p.$eval('#ask-toggle', (x) => x === document.activeElement));
++    if (await p.isHidden('#ask')) await p.locator('#ask-toggle').press('Enter');
+     check(tag, '"Say hello" is not offered twice', await p.$eval('#ask-hello', (x) => x.hidden));
+-    await p.click('.ask-replay-btn');
+-    for (let i = 0; i < 12; i++) { const d = await p.$eval('.ask-replay-next', (x) => x.disabled); if (d) break; await p.click('.ask-replay-next'); }
++    const replay = p.locator('.ask-replay-btn');
++    await replay.press('Enter');
++    check(tag, 'Replay opens at Next step', await p.$eval('.ask-replay-next', (x) => x === document.activeElement));
++    for (let i = 0; i < 7; i++) await p.keyboard.press('Enter');
++    check(tag, 'the last step moves focus to Close replay', await p.$eval('.ask-replay-close', (x) => x === document.activeElement && x.getBoundingClientRect().height >= 44));
++    check(tag, 'the count announces the end', (await p.innerText('.ask-replay [role=status]')).includes('Step 7 of 7'));
+     const replayed = await p.$$eval('.ask-replay li', (x) => x.length);
+     check(tag, 'Replay steps through the log and calls nothing', replayed === 7 && (await p.evaluate(() => window.__llm.calls.length)) === 3);
++    await p.keyboard.press('Escape');
++    check(tag, 'Escape at the end of Replay returns to Ask', await p.isHidden('#ask') && await p.$eval('#ask-toggle', (x) => x === document.activeElement));
++    await p.locator('#ask-toggle').press('Enter');
++    await p.locator('.ask-replay-close').press('Enter');
++    check(tag, 'closing Replay restores its opener', await replay.evaluate((x) => x === document.activeElement && x.getAttribute('aria-expanded') === 'false'));
+     await p.click('.ask-export-btn');
+     const exported = JSON.parse(await p.textContent('.ask-export'));
+     check(tag, 'Export gives a crm.agent-log/1 log of the session', exported.schema === 'crm.agent-log/1' && exported.events.length === 7 && !JSON.stringify(exported).includes('AAAAAAAAAA'));
+@@ -101,10 +120,45 @@ function mockVault(opts) {
+     if (shots) await p.screenshot({ path: path.join(shots, `vault-app-agent-${tag}.png`), fullPage: false });
+     await p.close();
+   }
++  // Either entry point can have a request in flight when the person reopens the drawer.
++  for (const first of ['ask-hello', 'ask-go']) {
++    const p = await open(390, { confidential: false, hold: true, script: ['{"answer":"Ready"}'] });
++    await p.locator('#ask-toggle').press('Enter');
++    await p.locator('#ask-hello').waitFor();
++    await p.fill('#ask-q', 'First question');
++    await p.locator('#' + first).press('Enter');
++    await p.waitForFunction(() => window.__llm.calls.length === 1);
++    await p.keyboard.press('Escape');
++    await p.locator('#ask-toggle').press('Enter');
++    await p.fill('#ask-q', 'Next question');
++    check(first, 'reopening keeps both sends disabled and Stop available',
++      await p.isDisabled('#ask-go') && await p.isDisabled('#ask-hello') && await p.isVisible('#ask-stop'));
++    check(first, 'no result shortcut while waiting', await p.isHidden('#ask-latest'));
++    check(first, 'waiting is explained beside the draft', (await p.innerText('.ask-form')).includes('Waiting for a reply'));
++    await p.keyboard.press('Enter');
++    await p.locator('.ask-form').evaluate((form) => form.requestSubmit());
++    await p.locator('#ask-stop').focus();
++    await p.evaluate(() => window.__llm.release());
++    await p.waitForSelector('#ask-stop', { state: 'hidden' });
++    check(first, 'one request, next draft intact', (await p.evaluate(() => window.__llm.calls.length)) === 1 && (await p.inputValue('#ask-q')) === 'Next question');
++    check(first, 'focus returns from Stop and sending resumes', await p.$eval('#ask-q', (q) => document.activeElement === q) && await p.isEnabled('#ask-go'));
++    await p.keyboard.press('Tab'); // Ask
++    await p.keyboard.press('Tab'); // Go to latest result
++    check(first, 'the result shortcut follows Ask and has a full touch target', await p.$eval('#ask-latest', (x) => x === document.activeElement && x.getBoundingClientRect().height >= 44));
++    await p.keyboard.press('Enter');
++    check(first, 'focus moves to the result without sending the draft', await p.evaluate(() =>
++      document.activeElement === document.querySelector('.ask-answers > li:last-child .ask-text') &&
++      document.querySelector('#ask-q').value === 'Next question' && window.__llm.calls.length === 1));
++    check(first, 'only an unused greeting is offered again', (await p.isVisible('#ask-hello')) === (first === 'ask-go') && await p.isEnabled('#ask-hello'));
++    await p.keyboard.press('Escape');
++    check(first, 'Escape still closes Ask', await p.isHidden('#ask'));
++    await p.close();
++  }
+   {
+     const p = await open(1200, { confidential: true, script: ['{"answer":"never"}'] });
+     await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
+     await p.waitForFunction(() => /Nothing is sent until you press Ask/.test(document.querySelector('#ask-status').textContent)); // S12's head line (was "Ready.")
++    check('confidential', 'no greeting in the send notice', !(await p.textContent('#ask-status')).includes('Say hello'));
+     check('confidential', 'no "Say hello", Ask off, nothing sent', await p.$eval('#ask-hello', (x) => x.hidden) && await p.$eval('#ask-go', (x) => x.disabled) && (await p.evaluate(() => window.__llm.calls.length)) === 0);
+     await p.close();
+   }
+diff --git a/crm/tests/browser-vault-app-ask.cjs b/crm/tests/browser-vault-app-ask.cjs
+index eaaca08..7ba7cd3 100644
+--- a/crm/tests/browser-vault-app-ask.cjs
++++ b/crm/tests/browser-vault-app-ask.cjs
+@@ -123,6 +123,7 @@ function mockVault(llmMode) {
+     await p.click('nav button[data-view="orgs"]');
+     await p.waitForFunction(() => window.__crmView && window.__crmView.view === 'orgs');
+     if (width < 1100) await p.click('#ask-toggle');
++    check(tag, 'a new view drops the old result shortcut', await p.isHidden('#ask-latest'));
+     check(tag, 'a new view starts a new conversation', (await p.$$('.ask-answers li')).length === 0);
+     await p.close();
+   }
+diff --git a/crm/tests/browser-vault-task-refresh.cjs b/crm/tests/browser-vault-task-refresh.cjs
+index e5e0f4c..3ba38cc 100644
+--- a/crm/tests/browser-vault-task-refresh.cjs
++++ b/crm/tests/browser-vault-task-refresh.cjs
+@@ -63,6 +63,12 @@ window.sg = {
+       const check = (ok, what) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); if (!ok) failures.push(`${tag}: ${what}`); };
+       const press = async (selector, key = 'Enter') => { await p.locator(selector).last().focus(); await p.keyboard.press(key); };
+       const toggle = async () => press((await p.isHidden('#ask')) ? '#ask-toggle' : '.ask-head button');
++      const replayAll = async () => {
++        await press('.ask-replay-btn');
++        const next = p.locator('.ask-replay-next');
++        for (let i = 0; i < 20 && await next.isEnabled(); i++) await p.keyboard.press('Enter');
++        check(await p.locator('.ask-replay-close').evaluate(el => el === document.activeElement), 'keyboard reached the end of replay');
++      };
+       const finished = () => p.locator('.ask-agent-turn .ask-text').last().filter({ hasText: 'Finished' }).waitFor({ state: 'attached' });
+       const ask = async (delay = false) => {
+         if (await p.isHidden('#ask')) await toggle();
+@@ -112,6 +118,14 @@ window.sg = {
+           check(await p.inputValue('#ask-q') === 'Keep this question', 'the unsent question survives the trip');
+         }
+         await ask(kase === 'delayed');
++        // A second suggestion before refresh and the first one after it both use org-task0002.
++        if (kase === 'changed') await ask();
++        if (kase === 'one') {
++          await press('.ask-proposal button.quiet');
++          await replayAll();
++          const step = await p.locator('.ask-replay .ask-task-step').innerText();
++          check(step.includes('Turn 1') && !/waits for you|Source expired/.test(step), 'a dismissed task is history');
++        }
+         if (kase === 'held' || kase === 'interrupted') await p.evaluate(() => { window.gate = new Promise((r) => { window.resume = r; }); });
+         await refresh(kase === 'interrupted' ? 'held' : (kase === 'delayed' || kase === 'recover') ? 'changed' : kase);
+         if (kase === 'delayed') {
+@@ -124,6 +138,19 @@ window.sg = {
+           const ok = (await cards.count()) > 0 && (await cards.last().innerText()).includes('org-task0002.json');
+           check(ok, 'after a good read, the new proposal takes the next free ID');
+           if (ok) {
++            if (kase === 'changed') {
++              await replayAll();
++              const steps = p.locator('.ask-replay .ask-task-step');
++              const previous = await steps.nth(1).evaluate(el => [...el.parentElement.children].indexOf(el) + 1);
++              const warning = steps.last().locator('.ask-reused-path');
++              check(await steps.count() === 3 && await steps.locator('.ask-reused-path').count() === 1 &&
++                (await warning.innerText()).includes(`Step ${previous} suggested the same path`),
++                'only the later suggestion points back to the earlier step');
++              check(await steps.filter({ hasText: 'Suggested ID org-task0002' }).count() === 2 &&
++                await steps.nth(1).locator('.ask-earlier').count() === 1 && await steps.last().locator('.ask-earlier').count() === 0,
++                'expiry belongs to the read even when the path repeats');
++              await press('.ask-replay-close');
++            }
+             await confirm();
+             await refresh('one');
+             check((await copies.count()) === 0, 'the copy text goes when the tasks are read again');
+@@ -136,6 +163,14 @@ window.sg = {
+             await p.evaluate(() => window.resume());
+           }
+           await toggle();
++          if (kase === 'one') {
++            const notes = await p.locator('.ask-task-step').allTextContents();
++            check(notes.length === 2 && notes.every(s => s.includes('Source expired')), 'the original and open replay both show expiry after a failed read');
++            await press('.ask-replay-close');
++            await replayAll();
++            check((await p.locator('.ask-replay .ask-task-step').innerText()).includes('Source expired'), 'a new replay also shows expiry');
++            await press('.ask-replay-close');
++          }
+           if (await p.locator('.ask-confirm:enabled').count()) await press('.ask-confirm:enabled');
+           await ask();
+           const ok = (await copies.count()) === 0 && (await cards.count()) === 1 && (await p.locator('.ask-confirm:enabled').count()) === 0;
+diff --git a/crm/vault-app/app.html b/crm/vault-app/app.html
+index 6472675..a6441d2 100644
+--- a/crm/vault-app/app.html
++++ b/crm/vault-app/app.html
+@@ -90,12 +90,16 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;ove
+ .ask :focus-visible,.ask-toggle:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+ .ask-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+ .ask-answers{list-style:none;padding:0}.ask-answers li{border-top:1px solid var(--line);padding:8px 0}
+-.ask-q{font-weight:600;margin:0 0 4px}.ask-text{white-space:pre-wrap;margin:0 0 4px}.ask-label{margin:0 0 4px}
++.ask-q{font-weight:600;margin:0 0 4px}.ask-text{white-space:pre-wrap;margin:0 0 4px;scroll-margin-top:12px;overflow-wrap:anywhere}.ask-label{margin:0 0 4px}
+ .ask-voice select{font:inherit;max-width:100%}
+ .ask-agent{display:block;margin:6px 0}.ask-sent pre{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.ask-steps{margin:4px 0 6px;padding-left:20px}.ask-steps li{margin:2px 0}
+ .ask-proposal{border:1px solid var(--warn);border-radius:6px;padding:6px 8px;margin:6px 0}
+-.ask-replay{border-top:1px dashed var(--line);margin-top:6px;padding-top:6px}
++.ask-replay{border-top:1px dashed var(--line);margin-top:6px;padding-top:6px;overflow-wrap:anywhere}
++.ask-agent-turn > .ask-buttons button,.ask-replay button{min-height:44px}
++.ask-replay .ask-buttons{padding-block:8px}
+ .ask-export{max-height:200px}
++#ask-hello,#ask-latest{min-height:44px;margin-top:8px}
++#ask-latest{margin-right:8px}
+ /* ---------- end of the Ask panel's CSS ---------- */
+ .task-panel{overflow-wrap:anywhere}
+ .task-index{display:flex;align-items:center;justify-content:space-between;gap:0 16px;flex-wrap:wrap}
+diff --git a/site/app/llm.mjs b/site/app/llm.mjs
+index 37e5d2c..3a5149c 100644
+--- a/site/app/llm.mjs
++++ b/site/app/llm.mjs
+@@ -370,9 +370,12 @@ export function searchLabel(sources) {
+ // D1a: the one line at the head of Ask that says what answers here. state: the provider's available() result.
+ // provider: the panel's provider. An off-device one (the vault app's SG/Vault host) is named, never called "built into this
+ // browser" (cl-2.crm.llm-dev gen 12, 16 Dec 2026: the vault app's Ask said "on this device" while it sends to OpenRouter).
+-export function headLine(state, provider = null) {
+-  if (state?.ok && provider?.offDevice) return `Answers with ${provider.label}: your question and this page's records leave this device. Nothing is sent until you press Ask.`;
+-  if (state?.ok) return 'Answers with the model built into this browser, on this device. Nothing is sent until you press Ask.';
++export function headLine(state, provider = null, offersGreeting = false) {
++  const notice = offersGreeting
++    ? 'Nothing is sent until you press Ask or Say hello. Say hello turns on lookups to find what needs your attention.'
++    : 'Nothing is sent until you press Ask.';
++  if (state?.ok && provider?.offDevice) return `Answers with ${provider.label}: your question and this page's records leave this device. ${notice}`;
++  if (state?.ok) return `Answers with the model built into this browser, on this device. ${notice}`;
+   if (provider?.offDevice) return `No model is available here: ${state?.reason || 'the host did not say why'} Until then, Ask answers by searching this page's records.`; // the host's own reason (no key, no consent), not the browser's
+   if (state?.canDownload) return 'Answers by searching the site\'s data until you download the browser\'s model (below).';
+   return 'Answers by searching the site\'s data: this browser has no built-in model.';
+diff --git a/site/app/panel.mjs b/site/app/panel.mjs
+index eb33ce5..1908a8c 100644
+--- a/site/app/panel.mjs
++++ b/site/app/panel.mjs
+@@ -46,7 +46,15 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   const agentBox = el('input', { type: 'checkbox', id: 'ask-agent', onchange: () => refresh() });
+   const agentWrap = el('label', { class: 'small ask-agent', hidden: !agent }, agentBox, ' ', 'Let it look things up (an agent: a model with tools on a loop; every step is shown)');
+   const useAgent = () => !!(agent && agentBox.checked);
+-  const hello = el('button', { type: 'button', class: 'quiet small', id: 'ask-hello', hidden: true, onclick: () => { agentBox.checked = true; greeted = true; hello.hidden = true; run(agent.greet, { greeting: true }); } }, 'Say hello');
++  const hello = el('button', { type: 'button', class: 'quiet small', id: 'ask-hello', hidden: true, onclick: () => {
++    agentBox.checked = true;
++    // Keep Escape in the drawer and expose the setting this action just enabled.
++    if (doc.activeElement === hello) agentBox.focus();
++    greeted = true;
++    hello.hidden = true;
++    updateReadyNotice();
++    run(agent.greet, { greeting: true });
++  } }, 'Say hello');
+   const q = el('textarea', { id: 'ask-q', rows: '3', placeholder: 'Ask about this page, for example: summarise this, or what should I do next?', 'aria-label': 'Your question' });
+   const go = el('button', { type: 'submit', id: 'ask-go' }, 'Ask');
+   const stop = el('button', { type: 'button', class: 'quiet', id: 'ask-stop', hidden: true, onclick: () => controller?.abort() }, 'Stop');
+@@ -58,7 +66,32 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   // D1c: Enter sends, Shift+Enter makes a new line (not while an input method is composing).
+   // While a question runs, Ask is disabled; a disabled button that holds focus drops it to the page (Chromium 131), and then
+   // the drawer hears no Escape (crm.security T2-1). So focus moves to the question box first.
+-  const busy = () => { if (doc.activeElement === go) q.focus(); go.disabled = true; stop.hidden = false; };
++  const waiting = el('div', { class: 'small', role: 'status' });
++  // Results can land below the fold. Leave the draft in focus until the reader asks to move.
++  const latest = el('button', { type: 'button', class: 'quiet small', id: 'ask-latest', hidden: true, onclick: () => {
++    const result = answers.lastElementChild?.querySelector('.ask-text');
++    if (!result) return;
++    result.tabIndex = -1;
++    result.focus({ preventScroll: true });
++    result.scrollIntoView({ block: 'start' });
++  } }, 'Go to latest result');
++  function busy() {
++    latest.hidden = true;
++    if (doc.activeElement === go) focusQuestion();
++    go.disabled = hello.disabled = true;
++    stop.hidden = false;
++    waiting.append(el('p', {}, 'Waiting for a reply. You can edit your next question.'));
++  }
++  function finishRequest() {
++    controller = null;
++    if (doc.activeElement === stop) focusQuestion();
++    stop.hidden = true;
++    waiting.replaceChildren();
++    refresh();
++  }
++  function focusQuestion() {
++    (q.disabled ? panel.querySelector('.ask-head button') : q).focus();
++  }
+   q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!go.disabled) e.target.form?.requestSubmit(); } });
+   const download = el('button', { type: 'button', class: 'quiet', hidden: true, id: 'ask-download', onclick: downloadModel }, 'Download the browser\'s model');
+   // The site's public data (org-task0002 for the team; then the decisions and the repositories): each loaded once, on first
+@@ -111,14 +144,24 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     el('div', { class: 'ask-head' }, el('h2', {}, 'Ask about this page'), el('button', { type: 'button', class: 'quiet small', onclick: close, 'aria-label': 'Close the Ask panel' }, 'Close')),
+     status, download, why, who,
+     gateLine, sent, el('details', { id: 'ask-details' }, el('summary', {}, 'Show what is sent'), shown),
+-    el('form', { class: 'ask-form', onsubmit: (e) => { e.preventDefault(); run(); } }, el('div', { class: 'ask-row' }, q, el('div', { class: 'ask-buttons' }, go, stop)), hello, agentWrap, ...srcs.map((s) => s.wrap)),
++    el('form', { class: 'ask-form', onsubmit: (e) => { e.preventDefault(); run(); } }, el('div', { class: 'ask-row' }, q, el('div', { class: 'ask-buttons' }, go, stop)), waiting, latest, hello, agentWrap, ...srcs.map((s) => s.wrap)),
+     answers, total,
+     el('details', { class: 'ask-voice' }, el('summary', {}, 'Reading aloud'), voicePick, voiceNote),
+   );
+ 
+   // onOpen and onClose: the page's drawer slot (crm/site/drawers.mjs), when it has one; focus: back to the toggle (Escape).
+   function close({ focus = false } = {}) { if (panel.hidden) return; panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); doc.body.classList.remove('ask-open'); onClose?.(); if (focus) toggle.focus(); }
+-  function open() { panel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); doc.body.classList.add('ask-open'); onOpen?.(); refresh(); q.focus(); loadSources(); }
++  function open() {
++    panel.hidden = false;
++    toggle.setAttribute('aria-expanded', 'true');
++    doc.body.classList.add('ask-open');
++    onOpen?.();
++    refresh();
++    q.focus();
++    // A refresh warning can push the actions below the phone viewport. Only reposition on reopen.
++    if (doc.activeElement === q && (controller || !latest.hidden)) q.scrollIntoView({ block: 'center' });
++    loadSources();
++  }
+   toggle.addEventListener('click', () => (panel.hidden ? open() : close()));
+ 
+   async function checkProvider() {
+@@ -127,10 +170,17 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     download.hidden = !state.canDownload;
+     refresh();
+     status.className = 'small ' + (state.ok ? 'ok' : 'warn');
+-    status.textContent = llm.headLine ? llm.headLine(state, provider) : state.ok ? 'Ready. Nothing is sent until you press Ask.' : `No model is available here: ${state.reason}${noModelHint ? ' ' + noModelHint : ''}`;
++    if (!state.ok) status.textContent = llm.headLine ? llm.headLine(state, provider)
++      : `No model is available here: ${state.reason}${noModelHint ? ' ' + noModelHint : ''}`;
+     why.hidden = !llm.headLine || state.ok; who.hidden = !!llm.headLine && !state.ok; // no model: no "who sees it" line to puzzle over
+   }
+ 
++  function updateReadyNotice() {
++    const notice = llm.headLine ? llm.headLine(state, provider, !hello.hidden)
++      : hello.hidden ? 'Ready. Nothing is sent until you press Ask.' : 'Ready. Nothing is sent until you press Ask or Say hello.';
++    if (status.textContent !== notice) status.textContent = notice;
++  }
++
+   async function downloadModel() {
+     status.textContent = 'Downloading the browser\'s model. This can take some minutes, and happens once.';
+     try { const s = await globalThis.LanguageModel.create({ monitor(m) { m.addEventListener('downloadprogress', (e) => { status.textContent = `Downloading the browser's model: ${Math.round((e.loaded || 0) * 100)}%`; }); } }); s.destroy?.(); }
+@@ -156,8 +206,12 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     gateLine.textContent = g.refuse || g.caution || '';
+     gateLine.hidden = !gateLine.textContent;
+     q.disabled = (!c.records && !loaded().length) || blocked;
+-    go.disabled = blocked || !(state?.ok || canSearch());
++    // Reopening the drawer or toggling lookups must keep both sends locked during a request.
++    go.disabled = !!controller || blocked || !(state?.ok || canSearch());
++    hello.disabled = !!controller;
++    latest.hidden = !!controller || !answers.lastElementChild;
+     hello.hidden = !(agent?.greet && state?.ok && !blocked && !greeted);
++    if (state?.ok) updateReadyNotice();
+     go.textContent = state?.ok || !loaded().length ? 'Ask' : on.length === 1 ? `Search ${on[0].def.noun}` : on.length > 1 ? 'Search the site\'s data' : 'Search';
+     return { view };
+   }
+@@ -189,6 +243,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     return mine ? l.replace('a search of ', 'a search of this page\'s records and ') : l;
+   };
+   async function run(asked, { greeting = false } = {}) {
++    if (controller) return;
+     const question = (typeof asked === 'string' ? asked : q.value).trim();
+     if (!question || blocked) return;
+     if (untickAuto()) refresh();
+@@ -198,6 +253,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       const parts = on.map((s) => { const t = llm.dataSearchText(s.def, llm.searchData(s.def, s.data, question)); return llm.readLabel ? `${llm.readLabel(s.def, s.data)}:\n${t}` : on.length > 1 ? `${s.def.title}:\n${t}` : t; });
+       if (llm.searchPage && (page.records || []).length) parts.unshift(`On this page (${page.title || 'this page'}):\n${llm.pageSearchText(llm.searchPage(page, question))}`);
+       answers.append(el('li', { class: 'ask-search' }, el('p', { class: 'ask-q' }, question), el('p', { class: 'ask-text' }, parts.join('\n\n')), el('p', { class: 'small muted ask-label' }, searchedLabel(on, page))));
++      latest.hidden = false;
+       q.value = '';
+       return;
+     }
+@@ -219,7 +275,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       text.textContent = e.name === 'AbortError' || e.code === 'EABORT' ? 'Stopped.' : e.code === 'ECONSENT' ? 'Not sent: you declined the host\'s consent prompt.' : 'No answer: ' + e.message;
+       label.textContent = '';
+     } finally {
+-      controller = null; stop.hidden = true; refresh();
++      finishRequest();
+       const t = book.total();
+       let line = t.n ? `This panel: ${t.n} question${t.n === 1 ? '' : 's'}, ${formatCost({ usd: t.usd, estimated: t.estimated })}${t.unknown ? `, ${t.unknown} of unknown cost` : ''}. Kept in this tab only.` : '';
+       if (usage) { try { const u = await usage(); if (u) line += (line ? ' ' : '') + u; } catch {} }
+@@ -233,7 +289,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     const steps = el('ol', { class: 'ask-steps small muted' });
+     const text = el('p', { class: 'ask-text' }, '…');
+     const label = el('p', { class: 'small muted ask-label' }, `Asking ${provider.label}, with tools…`);
+-    const item = el('li', { class: 'ask-agent-turn' }, el('p', { class: 'ask-q' }, greeting ? 'Hello (asked by the panel when you opened it)' : question), el('details', { class: 'ask-steps-box', open: true }, el('summary', {}, 'What it did'), steps), text, label);
++    const item = el('li', { class: 'ask-agent-turn' }, el('p', { class: 'ask-q' }, greeting ? 'You chose “Say hello”' : question), el('details', { class: 'ask-steps-box', open: true }, el('summary', {}, 'What it did'), steps), text, label);
+     answers.append(item);
+     const events = [];
+     controller = new AbortController(); busy(); if (!greeting) q.value = '';
+@@ -255,21 +311,65 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       label.textContent = `Written by a model with tools: ${models.join(', ') || 'unknown model'} via ${provider.label}, ${when}, ${calls} model call${calls === 1 ? '' : 's'}, ${formatCost(cost)}`;
+       item.append(el('div', { class: 'ask-buttons' },
+         el('button', { type: 'button', class: 'quiet small', onclick: () => speak(r.answer) }, 'Read aloud'),
+-        el('button', { type: 'button', class: 'quiet small ask-replay-btn', onclick: () => replay(item) }, 'Replay'),
++        el('button', { type: 'button', class: 'quiet small ask-replay-btn', 'aria-expanded': 'false', onclick: () => replay(item) }, 'Replay session'),
+         el('button', { type: 'button', class: 'quiet small ask-export-btn', onclick: () => exportLog(item) }, 'Export the log')));
+     } catch (e) {
+       text.textContent = e.name === 'AbortError' || e.code === 'EABORT' ? 'Stopped.' : e.code === 'ECONSENT' ? 'Not sent: you declined the host\'s consent prompt.' : 'No answer: ' + e.message;
+       label.textContent = '';
+     } finally {
+-      controller = null; stop.hidden = true; refresh();
++      finishRequest();
+       const t = book.total();
+       let line = t.n ? `This panel: ${t.n} question${t.n === 1 ? '' : 's'}, ${formatCost({ usd: t.usd, estimated: t.estimated })}${t.unknown ? `, ${t.unknown} of unknown cost` : ''}. Kept in this tab only.` : '';
+       if (usage) { try { const u = await usage(); if (u) line += (line ? ' ' : '') + u; } catch {} }
+       total.textContent = line;
+     }
+   }
++  // A suggestion can appear in several replays. Watch each task read once, without
++  // retaining closed replays or tying the source to a potentially reused task ID.
++  const taskReads = new WeakMap();
++  let readNumber = 0;
++  function taskStep(e) {
++    const heading = el('strong', {}, `Turn ${e.turn} · Task draft suggested`);
++    const note = el('p', { class: 'small' }, 'Check the task list to verify a save.');
++    const signal = agent.proposalSignal?.(e.proposal);
++    function markExpired(line) {
++      line.classList.add('ask-earlier');
++      line.textContent = 'Source expired. Refresh tasks and check for a saved copy before asking again.';
++    }
++    if (signal?.aborted) markExpired(note);
++    else if (signal) {
++      if (!taskReads.has(signal)) {
++        const key = String(++readNumber);
++        taskReads.set(signal, key);
++        signal.addEventListener('abort', () => {
++          for (const line of answers.querySelectorAll(`[data-task-read="${key}"]`)) markExpired(line);
++        }, { once: true });
++      }
++      note.setAttribute('data-task-read', taskReads.get(signal));
++    }
++    // Match only earlier suggestions in this session. A shared path says nothing
++    // about which read expired, which draft was reviewed or whether either was saved.
++    const log = agentInstance.log;
++    const index = log.indexOf(e);
++    const { path, after } = e.proposal;
++    const row = el('li', { class: 'ask-task-step' }, heading, ` by ${e.tool}${e.why ? ' · ' + e.why : ''}`);
++    if (index >= 0) {
++      const id = after?.id ? ` · Suggested ID ${after.id}` : '';
++      row.append(el('p', { class: 'small' }, `Step ${index + 1}${id}`));
++      const earlier = log.slice(0, index).findLastIndex(event =>
++        path && event.type === 'proposal' && event.proposal?.kind === 'task' && event.proposal.path === path);
++      if (earlier >= 0) {
++        row.append(el('p', { class: 'small ask-reused-path' },
++          el('strong', {}, `Step ${earlier + 1} suggested the same path. `),
++          'Compare the drafts before saving.'));
++      }
++    }
++    row.append(note);
++    return row;
++  }
+   // One step, in words; a tool's step also holds the exact text that went back to the model, folded (show what is sent).
+   function stepItem(e) {
++    if (e.type === 'proposal' && e.proposal?.kind === 'task') return taskStep(e);
+     const li = el('li', {}, (agent.describe || ((x) => x.type))(e));
+     if (e.type === 'tool' && typeof e.result === 'string') li.append(el('details', { class: 'ask-sent' }, el('summary', {}, 'What went to the model'), el('pre', { class: 'ask-context' }, e.result)));
+     return li;
+@@ -328,13 +428,41 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   }
+   // Replay: the session's log again, one step per press, calling nothing.
+   function replay(item) {
++    const trigger = item.querySelector('.ask-replay-btn');
++    const open = item.querySelector('.ask-replay');
++    if (open) {
++      open.remove();
++      trigger.setAttribute('aria-expanded', 'false');
++      trigger.focus();
++      trigger.scrollIntoView({ block: 'nearest' });
++      return;
++    }
+     const log = agentInstance ? agentInstance.log.slice() : [];
+     let i = 0;
+     const list = el('ol', { class: 'ask-steps small' });
++    const progress = el('p', { class: 'small', role: 'status' }, `${log.length} steps in this session.`);
+     const next = el('button', { type: 'button', class: 'quiet small ask-replay-next' }, 'Next step');
+-    const box = el('div', { class: 'ask-replay' }, el('p', { class: 'small' }, `Replay of this session: ${log.length} steps. Nothing is sent.`), list, next);
+-    next.addEventListener('click', () => { if (i < log.length) list.append(stepItem(log[i++])); if (i >= log.length) { next.disabled = true; next.textContent = 'End of the log'; } });
++    const closeReplay = el('button', { type: 'button', class: 'quiet small ask-replay-close', onclick: () => replay(item) }, 'Close replay');
++    const controls = el('div', { class: 'ask-buttons' }, next, closeReplay);
++    const box = el('div', { class: 'ask-replay' },
++      el('p', { class: 'small' }, 'Recorded steps from this session. Replay sends nothing and makes no changes.'),
++      list, progress, controls);
++    next.addEventListener('click', () => {
++      if (i >= log.length) return; // a log with no steps (or a stray press at its end) has nothing to show
++      list.append(stepItem(log[i++]));
++      progress.textContent = `Step ${i} of ${log.length}` + (i === log.length ? ' · End of the log' : '');
++      if (i === log.length) {
++        // Keep Escape inside the drawer before disabling the focused control.
++        if (doc.activeElement === next) closeReplay.focus();
++        next.disabled = true;
++      }
++      controls.scrollIntoView({ block: 'nearest' });
++    });
+     item.append(box);
++    trigger.setAttribute('aria-expanded', 'true');
++    // No steps: nothing to step through, so Next step starts disabled and focus goes to Close replay.
++    if (!log.length) { next.disabled = true; closeReplay.focus(); } else next.focus();
++    controls.scrollIntoView({ block: 'nearest' });
+   }
+   // Export: the log as JSON (crm.agent-log/1), to copy into a board item or a bug report. Stays in the page.
+   function exportLog(item) {
+diff --git a/site/app/style.css b/site/app/style.css
+index 92a4776..fe61711 100644
+--- a/site/app/style.css
++++ b/site/app/style.css
+@@ -477,15 +477,21 @@ body.drawer-push main, body.drawer-push .bar, body.drawer-push .foot, body.drawe
+ .ask-buttons { display: flex; gap: 8px; margin-top: 6px; }
+ .ask-row { display: flex; gap: 8px; align-items: flex-end; } /* D1c: Send beside the box, on the drawer's first screen */
+ .ask-row textarea { flex: 1 1 auto; min-width: 0; }
++#ask-hello, #ask-latest { min-height: 44px; margin-top: 8px; }
++#ask-latest { margin-right: 8px; }
+ .ask-row .ask-buttons { margin-top: 0; flex-direction: column; }
+ .ask-why summary { cursor: pointer; }
+ .ask-answers { list-style: none; padding: 0; }
+ .ask-answers li { border-top: 1px solid var(--line); padding: 8px 0; }
+ .ask-q { font-weight: 600; margin: 0 0 4px; }
+-.ask-text { white-space: pre-wrap; margin: 0 0 4px; }
++.ask-text { white-space: pre-wrap; margin: 0 0 4px; scroll-margin-top: 12px; overflow-wrap: anywhere; }
+ .ask-label { margin: 0 0 4px; }
+ .ask .ok { color: var(--accent); }
+ .ask-voice select { font: inherit; max-width: 100%; }
++.ask-agent-turn .ask-buttons { flex-wrap: wrap; }
++.ask-replay { border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 6px; overflow-wrap: anywhere; }
++.ask-agent-turn > .ask-buttons button, .ask-replay button { min-height: 44px; }
++.ask-replay .ask-buttons { padding-block: 8px; }
+ .ask [hidden] { display: none !important; }
+ .send-key { display: flex; flex-wrap: wrap; gap: 8px; } .send-key a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; border: 2px solid var(--accent); background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 600; } .send-key a.button.quiet { background: transparent; color: var(--accent); }
+ .welcome { border: 2px solid var(--accent); border-radius: 12px; padding: 10px 16px; margin: 4px 0 16px; background: var(--accent-soft); } .welcome p { margin: 6px 0; } .welcome-ways { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .welcome-ways a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 700; }
+-- 
+2.43.0
+
